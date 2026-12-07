@@ -1,9 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { jourDe, mercatoOuvert } from '../src/dates';
-import { prixDemande, reponseClubTransfert, salaireDemande } from '../src/marche/negociation';
+import { prixDemande, reponseClubTransfert, salaireDemande, utiliteOffre } from '../src/marche/negociation';
 import { conclure, deposerOffre, finDesPrets, libererJoueur, traiterOffres } from '../src/marche/offres';
 import { calculerValeur, salaireMarche } from '../src/marche/valeur';
 import type { EtatJeu, Joueur, Offre } from '../src/types';
+import { mettreAJourPartie } from '../src/partie';
 import { cloner, nouvellePartie } from './aide';
 
 let etatBase: EtatJeu;
@@ -191,6 +192,52 @@ describe('cycle des offres', () => {
     expect(o.statut).toBe('conclue');
     expect(j.clubId).toBe('aj-auxerre');
     expect(j.libreDepuis).toBeNull();
+  });
+
+  it("un joueur libre ne coûte que son salaire et sa prime à la signature", () => {
+    const etat = cloner(etatBase);
+    const j = joueurMoyen(etat, 'as-monaco');
+    libererJoueur(etat, etat.clubs['as-monaco'], j);
+    const club = etat.clubs['aj-auxerre'];
+    club.finances.solde = 3e6;
+    const salaire = 3 * salaireDemande(etat, j, club);
+    // Une prime au-delà de la trésorerie est refusée.
+    expect(typeof deposerOffre(etat, club.id, { joueur: j.id, type: 'libre', montant: 50e6, salaire, primeSignature: 4e6, duree: 2 })).toBe('string');
+    const o = deposerOffre(etat, club.id, { joueur: j.id, type: 'libre', montant: 50e6, salaire, primeSignature: 1e6, duree: 2 }) as Offre;
+    expect(o.montant).toBe(0);
+    expect(o.primeSignature).toBe(1e6);
+    const avant = club.finances.solde;
+    conclure(etat, o);
+    expect(j.clubId).toBe(club.id);
+    expect(avant - club.finances.solde).toBeCloseTo(1e6, -3);
+  });
+
+  it('une prime à la signature rend une offre plus attractive', () => {
+    const etat = cloner(etatBase);
+    const j = joueurMoyen(etat, 'as-monaco');
+    libererJoueur(etat, etat.clubs['as-monaco'], j);
+    const salaire = salaireDemande(etat, j, etat.clubs['aj-auxerre']) * 0.7;
+    riche(etat, 'aj-auxerre');
+    const o = deposerOffre(etat, 'aj-auxerre', { joueur: j.id, type: 'libre', montant: 0, salaire, duree: 3 }) as Offre;
+    const sans = utiliteOffre(etat, o);
+    o.primeSignature = salaire * 2;
+    expect(utiliteOffre(etat, o)).toBeGreaterThan(sans + 0.2);
+  });
+
+  it('dès le premier jour, des joueurs sont à vendre ou à prêter', () => {
+    const js = Object.values(etatBase.joueurs).filter((j) => j.clubId && !etatBase.clubs[j.clubId].manager);
+    expect(js.filter((j) => j.enVente).length).toBeGreaterThan(200);
+    expect(js.filter((j) => j.enPret).length).toBeGreaterThan(200);
+    // Les clubs humains ne mettent rien en vente à leur place.
+    const humains = Object.values(etatBase.joueurs).filter((j) => j.clubId && etatBase.clubs[j.clubId].manager);
+    expect(humains.some((j) => j.enVente || j.enPret)).toBe(false);
+  });
+
+  it("une ancienne sauvegarde sans joueur sur le marché est remplie à l'ouverture", () => {
+    const etat = cloner(etatBase);
+    for (const j of Object.values(etat.joueurs)) { j.enVente = false; j.enPret = false; }
+    mettreAJourPartie(etat);
+    expect(Object.values(etat.joueurs).filter((j) => j.enVente).length).toBeGreaterThan(200);
   });
 
   it('hors mercato, une offre de transfert est refusée', () => {

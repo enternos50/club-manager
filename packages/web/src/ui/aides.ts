@@ -1,0 +1,30 @@
+import type { ClubId, EtatJeu, Match } from '@club-manager/engine';
+
+export function matchsDe(etat: EtatJeu, club: ClubId): Match[] {
+  return Object.values(etat.matchs).filter((m) => m.dom === club || m.ext === club).sort((a, b) => a.jour - b.jour);
+}
+
+/** Résultat vu par un club (tirs au but compris). */
+export function resultat(m: Match, club: ClubId): 'V' | 'N' | 'D' | null {
+  if (!m.score) return null;
+  const dom = m.dom === club;
+  const [a, b] = dom ? m.score : [m.score[1], m.score[0]];
+  if (a !== b) return a > b ? 'V' : 'D';
+  if (m.tab) {
+    const [ta, tb] = dom ? m.tab : [m.tab[1], m.tab[0]];
+    return ta > tb ? 'V' : 'D';
+  }
+  return 'N';
+}
+
+export function scoreTexte(m: Match): string {
+  if (!m.score) return '–';
+  let s = `${m.score[0]} - ${m.score[1]}`;
+  if (m.tab) s += ` (${m.tab[0]}-${m.tab[1]} tab)`;
+  else if (m.prolongation) s += ' a.p.';
+  return s;
+}
+
+export function pourcent(x: number): string {
+  return `${Math.round(x * 100)} %`;
+}

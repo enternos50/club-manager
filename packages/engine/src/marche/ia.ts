@@ -102,7 +102,7 @@ function actionPret(etat: EtatJeu, club: Club, idx: Index, niv: Record<string, n
 }
 
 /** Mise en vente / au prêt des joueurs en trop. */
-function actionVente(etat: EtatJeu, club: Club): void {
+export function actionVente(etat: EtatJeu, club: Club): void {
   const joueurs = joueursDuClub(etat, club.id).sort((a, b) => b.note - a.note);
   joueurs.forEach((j, i) => {
     if (j.pret) return;

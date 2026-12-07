@@ -102,7 +102,9 @@ export function utiliteOffre(etat: EtatJeu, o: Offre): number {
     return gain + (acheteur.reputation - (actuel?.reputation ?? 30)) / 100 + r.normal(0, 0.1);
   }
   const demande = salaireDemande(etat, j, acheteur);
-  let u = 1.2 * Math.log(Math.max(0.05, o.salaire / demande));
+  // La prime à la signature compte comme du salaire étalé sur le contrat (un peu plus, car versée tout de suite).
+  const salaireEffectif = o.salaire + 1.15 * (o.primeSignature ?? 0) / Math.max(1, o.duree);
+  let u = 1.2 * Math.log(Math.max(0.05, salaireEffectif / demande));
   const repActuelle = actuel?.reputation ?? Math.min(40, reputationAttendue(j) - 15);
   u += j.traits.ambition * (acheteur.reputation - repActuelle) / 25;
   u += (acheteur.reputation - reputationAttendue(j)) / 60;
@@ -116,7 +118,9 @@ export function utiliteOffre(etat: EtatJeu, o: Offre): number {
 
 /** Salaire qui rendrait l'offre acceptable pour le joueur. */
 export function salairePourAccord(o: Offre, u: number): number {
-  return arrondiMarche(o.salaire * Math.exp((0.05 - u) / 1.2));
+  const partPrime = 1.15 * (o.primeSignature ?? 0) / Math.max(1, o.duree);
+  const effectifVoulu = (o.salaire + partPrime) * Math.exp((0.05 - u) / 1.2);
+  return arrondiMarche(Math.max(o.salaire, effectifVoulu - partPrime));
 }
 
 export type ReponseJoueur = { type: 'accepte' } | { type: 'contre'; salaire: number } | { type: 'refuse'; raison: string };

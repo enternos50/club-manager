@@ -10,7 +10,7 @@ Solo, multijoueur en ligne entre amis, mode « Créer mon club » et mode specta
 | Étape | Contenu | État |
 |---|---|---|
 | 1 | Moteur de jeu solo complet + tests + simulation 20 saisons | ✅ terminé |
-| 2 | Interface web solo (PC et mobile, PWA) | à faire |
+| 2 | Interface web solo (PC et mobile, installable, hors connexion) | ✅ terminé |
 | 3 | Serveur multijoueur (Node + `ws`), sauvegardes JSON | à faire |
 | 4 | Scripts de lancement, tunnel Cloudflare, dépôt GitHub privé, Render | à faire |
 
@@ -18,9 +18,29 @@ Solo, multijoueur en ligne entre amis, mode « Créer mon club » et mode specta
 
 - Node.js 20 ou plus (testé avec Node 24)
 
-## Commandes
+## Jouer
 
-À lancer depuis le dossier du projet :
+À lancer depuis le dossier du projet (la première fois : `npm install`) :
+
+```powershell
+npm run jouer
+```
+Construit le jeu et l'ouvre dans le navigateur (http://localhost:4173). Le jeu tourne entièrement dans le navigateur ;
+les parties y sont enregistrées automatiquement (menu « Exporter » pour les copier ailleurs).
+
+```powershell
+npm run jouer:reseau
+```
+Pareil, mais accessible depuis un téléphone sur le même Wi-Fi (adresse « Network » affichée dans le terminal).
+Sur téléphone, l'installation sur l'écran d'accueil et le jeu hors connexion demandent une adresse en HTTPS :
+ce sera le cas une fois le jeu mis en ligne (étape 4).
+
+```powershell
+npm run web
+```
+Version de développement (rechargement automatique à chaque modification du code), sur http://localhost:5173.
+
+## Commandes du moteur
 
 ```powershell
 npm install
@@ -61,14 +81,22 @@ packages/engine/src/
   types.ts, reglages.ts     modèle de données et toutes les constantes d'équilibrage
   partie.ts, jeu.ts         création d'une partie, avancée jour par jour
   commandes.ts, vues.ts     actions d'un manager humain, vues filtrées (ce qu'un manager a le droit de voir)
-  match/                    moteur de match (Poisson, énergie, cartons, blessures, prolongation, tirs au but)
+  match/                    moteur de match (Poisson, énergie, blessures, remplacements, prolongation, tirs au but)
   competitions/             championnats, coupes nationales, coupes d'Europe (format à 36), barrages
   joueurs/                  progression, potentiel caché, blessures, recrutement, retraites, jeunes
   marche/                   valeur, négociation, offres, prêts, IA du mercato
   club/                     composition, finances, installations, board et objectifs
   simulation/cotes.ts       cotes de titre / top 4 / relégation
   outils/                   CLI de simulation et de démo, indicateurs d'équilibre
+  interface.ts              aides pour l'interface (cotes avant match, décisions en attente, finances)
 packages/engine/test/       tests unitaires ; test/long/ pour la simulation 20 saisons
+packages/web/               interface (Vite + Preact) : le moteur tourne dans le navigateur
+  src/jeu/session.ts        partie en cours, bouton « Continuer », sauvegarde automatique
+  src/jeu/sauvegarde.ts     sauvegardes IndexedDB compressées, export / import (.cmsave)
+  src/ecrans/               accueil, nouvelle partie, tableau de bord, effectif, joueur, tactique, calendrier,
+                            match en direct, compétitions, mercato, club, actualités
+  sw-modele.js              service worker (hors connexion), complété à la construction par vite.config.ts
+tools/icones.ts             génère les icônes PNG de l'application
 ```
 
 Le moteur est pur et déterministe : même graine + mêmes commandes = même partie. L'état complet (`EtatJeu`) est du JSON

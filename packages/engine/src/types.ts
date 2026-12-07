@@ -258,6 +258,8 @@ export interface Offre {
   type: TypeOffre;
   montant: number;
   salaire: number;
+  /** Prime à la signature versée au joueur (pas au club vendeur). */
+  primeSignature?: number;
   duree: number; // saisons
   tempsDeJeu: TempsDeJeu;
   pret: { partSalaire: number; optionAchat: number | null; obligationAchat: boolean } | null;

@@ -1,0 +1,198 @@
+/**
+ * Partie en cours dans le navigateur : l'état du moteur, les commandes du joueur,
+ * l'avancée du temps et la sauvegarde automatique.
+ */
+import { useEffect, useState } from 'preact/hooks';
+import {
+  actionsEnAttente, appliquerCommande, avancerJour, creerPartie, mettreAJourPartie, prochainMatch,
+  type Commande, type ConfigPartie, type DonneesBase, type EtatJeu, type MatchId, type ResultatCommande,
+} from '@club-manager/engine';
+import baseUrl from '../../../../data/base-2025-26.json?url';
+import { enregistrer } from './sauvegarde';
+
+export const MOI = 'moi';
+
+let etat: EtatJeu | null = null;
+let partieId: string | null = null;
+let version = 0;
+let occupe = false;
+const ecouteurs = new Set<() => void>();
+
+export interface Message { id: number; texte: string; type: 'ok' | 'erreur' | 'info' }
+let messages: Message[] = [];
+let compteurMessages = 0;
+
+function notifier(): void {
+  version++;
+  for (const f of ecouteurs) f();
+}
+
+/** Abonne le composant aux changements de la partie. */
+export function useJeu(): { etat: EtatJeu | null; version: number; occupe: boolean; messages: Message[] } {
+  const [, maj] = useState(0);
+  useEffect(() => {
+    const f = () => maj((x) => x + 1);
+    ecouteurs.add(f);
+    return () => { ecouteurs.delete(f); };
+  }, []);
+  return { etat, version, occupe, messages };
+}
+
+export function partie(): EtatJeu {
+  if (!etat) throw new Error('Aucune partie ouverte.');
+  return etat;
+}
+
+export function idPartie(): string | null {
+  return partieId;
+}
+
+export function afficherMessage(texte: string, type: Message['type'] = 'info'): void {
+  const m = { id: ++compteurMessages, texte, type };
+  messages = [...messages.slice(-3), m];
+  notifier();
+  setTimeout(() => { messages = messages.filter((x) => x !== m); notifier(); }, type === 'erreur' ? 6000 : 4000);
+}
+
+// ───────────────────────── Base de données de départ ─────────────────────────
+
+let basePromesse: Promise<string> | null = null;
+
+/** Base 2025-26 (copie neuve à chaque appel : creerPartie la modifie). */
+export async function chargerBase(): Promise<DonneesBase> {
+  basePromesse ??= fetch(baseUrl).then((r) => {
+    if (!r.ok) throw new Error('Impossible de charger la base de joueurs.');
+    return r.text();
+  });
+  return JSON.parse(await basePromesse) as DonneesBase;
+}
+
+// ───────────────────────── Ouverture / fermeture ─────────────────────────
+
+export async function nouvellePartie(config: Partial<ConfigPartie>): Promise<void> {
+  const base = await chargerBase();
+  etat = creerPartie(base, { mode: 'solo', ...config });
+  partieId = `partie-${Date.now()}`;
+  notifier();
+  await sauvegarderMaintenant();
+}
+
+export function ouvrir(id: string, e: EtatJeu): void {
+  mettreAJourPartie(e);
+  etat = e;
+  partieId = id;
+  notifier();
+}
+
+export function fermer(): void {
+  etat = null;
+  partieId = null;
+  notifier();
+}
+
+// ───────────────────────── Sauvegarde ─────────────────────────
+
+let minuterie: ReturnType<typeof setTimeout> | null = null;
+let sauvegardeEnCours: Promise<void> | null = null;
+
+export async function sauvegarderMaintenant(): Promise<void> {
+  if (!etat || !partieId) return;
+  if (minuterie) { clearTimeout(minuterie); minuterie = null; }
+  await sauvegardeEnCours;
+  sauvegardeEnCours = enregistrer(partieId, etat, MOI).catch((e) => {
+    afficherMessage(`Sauvegarde impossible : ${(e as Error).message}`, 'erreur');
+  });
+  await sauvegardeEnCours;
+}
+
+function sauvegarderBientot(): void {
+  if (minuterie) clearTimeout(minuterie);
+  minuterie = setTimeout(() => { void sauvegarderMaintenant(); }, 1500);
+}
+
+// ───────────────────────── Commandes ─────────────────────────
+
+export function commande(cmd: Commande, silencieux = false): ResultatCommande {
+  const res = appliquerCommande(partie(), MOI, cmd);
+  if (!silencieux) afficherMessage(res.message, res.ok ? 'ok' : 'erreur');
+  notifier();
+  sauvegarderBientot();
+  return res;
+}
+
+// ───────────────────────── Avancée du temps ─────────────────────────
+
+export interface ResultatAvancee {
+  match: MatchId | null;
+  /** raison de l'arrêt avant le match (offre reçue, contre-proposition, fin de saison…) */
+  arret: string | null;
+  nouvelleSaison: boolean;
+}
+
+const pause = () => new Promise<void>((r) => setTimeout(r, 0));
+
+/**
+ * Avance jusqu'au prochain match du club (joué inclus). S'arrête plus tôt si une décision
+ * nous attend (offre reçue, contre-proposition, offre d'emploi).
+ */
+export async function continuer(): Promise<ResultatAvancee> {
+  const e = partie();
+  if (occupe) return { match: null, arret: null, nouvelleSaison: false };
+  occupe = true;
+  notifier();
+  const res: ResultatAvancee = { match: null, arret: null, nouvelleSaison: false };
+  try {
+    const moi = e.managers[MOI];
+    const saison = e.saison;
+    // Décisions qui méritent d'interrompre la simulation (les petites offres expirent sans arrêt).
+    const importantes = () => {
+      const a = actionsEnAttente(e, MOI);
+      const recues = a.offresRecues.filter((o) => {
+        const j = e.joueurs[o.joueur];
+        return !!j && (j.enVente || j.enPret || o.montant >= j.valeur * 0.9);
+      });
+      return new Set([...recues, ...a.contrePropositions].map((o) => o.id).concat(a.offresEmploi.map((o) => o.id)));
+    };
+    const deja = importantes();
+    const clubInitial = moi.club;
+    const cible = clubInitial ? prochainMatch(e, clubInitial) : null;
+    // sans match prévu (intersaison) : jusqu'au début de la saison suivante ; sans club : une semaine
+    const maxJours = cible ? 120 : clubInitial ? 70 : 7;
+    for (let i = 0; i < maxJours; i++) {
+      const r = avancerJour(e);
+      if (cible && r.matchs.includes(cible.id)) { res.match = cible.id; break; }
+      if (e.saison !== saison) { res.nouvelleSaison = true; res.arret = `Nouvelle saison ${e.saison}-${String((e.saison + 1) % 100).padStart(2, '0')} !`; break; }
+      if ([...importantes()].some((id) => !deja.has(id))) { res.arret = 'Une décision vous attend.'; break; }
+      // le club a pu changer (licenciement, nouvel emploi)
+      if (moi.club !== clubInitial) { res.arret = 'Votre situation a changé.'; break; }
+      if (i % 2 === 1) { notifier(); await pause(); }
+    }
+    if (!res.match && !res.arret && !clubInitial) res.arret = 'Une semaine est passée.';
+  } finally {
+    occupe = false;
+    notifier();
+    sauvegarderBientot();
+  }
+  return res;
+}
+
+/** Simule plusieurs jours d'un coup (par exemple jusqu'à la fin du mercato). */
+export async function avancerJours(n: number): Promise<void> {
+  const e = partie();
+  if (occupe) return;
+  occupe = true;
+  try {
+    for (let i = 0; i < n; i++) {
+      avancerJour(e);
+      if (i % 2 === 1) { notifier(); await pause(); }
+    }
+  } finally {
+    occupe = false;
+    notifier();
+    sauvegarderBientot();
+  }
+}
+
+export function rafraichir(): void {
+  notifier();
+}

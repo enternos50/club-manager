@@ -2,7 +2,7 @@
  * Moteur de jeu « Club Manager » : module pur et déterministe, partagé par le serveur et les tests.
  */
 export * from './types';
-export { creerPartie, configParDefaut, idClubCree, clubsDisponibles, VERSION_ETAT, type DonneesBase } from './partie';
+export { creerPartie, mettreAJourPartie, configParDefaut, idClubCree, clubsDisponibles, VERSION_ETAT, type DonneesBase } from './partie';
 export { avancerJour, avancerJusquAuProchainMatch, avancerJusqua, matchsDuJour, prochainMatch, simulerSaisons } from './jeu';
 export { appliquerCommande, type Commande, type ResultatCommande } from './commandes';
 export { cotesChampionnat } from './simulation/cotes';
@@ -15,6 +15,7 @@ export { formaterDate, libelleSaison, mercatoOuvert, dateDe, jourDe } from './da
 export { formaterMontant } from './util';
 export { nationaliteFr } from './donnees/nationalites';
 export { rng, Rng, hacher } from './rng';
+export * from './interface';
 
 import type { EtatJeu } from './types';
 

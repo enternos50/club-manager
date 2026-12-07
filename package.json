@@ -13,7 +13,11 @@
     "test:long": "vitest run --config vitest.long.config.ts",
     "sim": "tsx packages/engine/src/outils/sim-cli.ts",
     "demo": "tsx packages/engine/src/outils/demo-cli.ts",
-    "typecheck": "tsc -p packages/engine --noEmit"
+    "typecheck": "tsc -p packages/engine --noEmit && tsc -p packages/web --noEmit",
+    "web": "npm run dev -w @club-manager/web",
+    "build:web": "npm run build -w @club-manager/web",
+    "jouer": "npm run build:web && npm run preview -w @club-manager/web -- --port 4173 --open",
+    "jouer:reseau": "npm run build:web && npm run preview -w @club-manager/web -- --port 4173 --host"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

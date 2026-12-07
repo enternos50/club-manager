@@ -1,0 +1,126 @@
+import {
+  coutAmelioration, joueursDuClub, libelleSaison, resumeFinances,
+  type EtatJeu, type Installations,
+} from '@club-manager/engine';
+import { commande, MOI, useJeu } from '../jeu/session';
+import { Barre, Carte, Ecusson, montant, NomClub, nomCompetition, Vide } from '../ui/commun';
+import { TableJoueurs } from '../ui/table-joueurs';
+
+const INSTALLATIONS: [keyof Installations, string, string][] = [
+  ['stade', '🏟️ Stade', 'Plus de places (+15 %) et de recettes les jours de match.'],
+  ['formation', '🌱 Centre de formation', 'De meilleurs jeunes chaque printemps.'],
+  ['medical', '🩺 Centre médical', 'Moins de blessures, retours plus rapides.'],
+  ['recrutement', '🔍 Cellule de recrutement', 'Potentiels mieux estimés, supervisions plus efficaces.'],
+];
+
+export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
+  const { etat } = useJeu();
+  const e = etat!;
+  if (!id || !e.clubs[id]) return <Vide>Club introuvable.</Vide>;
+  const club = e.clubs[id];
+  const comp = club.ligue ? e.competitions[club.ligue] : null;
+  const rang = comp ? comp.classement.findIndex((l) => l.club === id) + 1 : 0;
+  const trophees = e.palmares.filter((p) => p.vainqueur === id);
+  const man = e.managers[MOI];
+
+  return (
+    <div class="pile">
+      <section class="carte entete-club" style={{ borderTop: `4px solid ${club.couleurs[0]}` }}>
+        <Ecusson club={club} taille={64} />
+        <div>
+          <h1>{club.nom}</h1>
+          <p>{club.stade.nom} · {club.stade.capacite.toLocaleString('fr-FR')} places</p>
+          <p class="muet">{club.ligue ? `${nomCompetition(e, club.ligue)}${rang ? ` · ${rang}e` : ''}` : 'Club européen invité'} · réputation {club.reputation}/100{club.manager && club.manager !== MOI ? ' · entraîné par un humain' : ''}</p>
+        </div>
+      </section>
+
+      {moi && <Finances etat={e} id={id} />}
+
+      {moi && (
+        <Carte titre="Installations">
+          <div class="installations">
+            {INSTALLATIONS.map(([cle, nom, desc]) => {
+              const niveau = club.installations[cle];
+              const cout = coutAmelioration(club, cle);
+              return (
+                <div class="installation" key={cle}>
+                  <div><strong>{nom}</strong><small class="muet">{desc}</small></div>
+                  <div class="etoiles">{'★'.repeat(niveau)}<span class="muet">{'★'.repeat(5 - niveau)}</span></div>
+                  {cout === null ? <span class="muet">Niveau max</span> : (
+                    <button class="petit" disabled={club.finances.solde < cout}
+                      onClick={() => { if (confirm(`Améliorer ${nom.slice(2).trim().toLowerCase()} pour ${montant(cout)} ?`)) commande({ type: 'installation', installation: cle }); }}>
+                      Améliorer · {montant(cout)}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Carte>
+      )}
+
+      {moi && man.objectif && (
+        <Carte titre="Direction">
+          <p>Objectif de la saison : <strong>{man.objectif.libelle}</strong></p>
+          <div class="jauge"><span>Confiance</span><Barre valeur={man.confiance} /><strong>{Math.round(man.confiance)}</strong></div>
+          <p class="muet">Réputation d'entraîneur : {man.reputation}/100{e.config.licenciement ? '' : ' · licenciement désactivé'}</p>
+          {man.historique.length > 0 && (
+            <table class="table">
+              <thead><tr><th>Saison</th><th>Club</th><th class="num">Rang</th><th>Objectif</th></tr></thead>
+              <tbody>
+                {[...man.historique].reverse().map((h) => (
+                  <tr key={h.saison}><td>{libelleSaison(h.saison)}</td><td><NomClub etat={e} id={h.club} court /></td><td class="num">{h.rang ?? '–'}</td><td>{h.atteint ? '✅' : '❌'} {h.objectif}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Carte>
+      )}
+
+      {!moi && (
+        <Carte titre="Effectif">
+          <TableJoueurs etat={e} joueurs={joueursDuClub(e, id)} options={{ monClub: man.club, stats: true }} />
+        </Carte>
+      )}
+
+      <Carte titre="Palmarès et historique">
+        {trophees.length === 0 ? <p class="muet">Aucun trophée remporté depuis le début de la partie.</p> : (
+          <ul class="palmares-saison">{trophees.map((p) => <li key={`${p.saison}-${p.comp}`}><span>{libelleSaison(p.saison)}</span> 🏆 {p.nom}</li>)}</ul>
+        )}
+        {club.historique.length > 0 && (
+          <ul class="palmares-saison">{[...club.historique].reverse().map((h) => <li key={`${h.saison}-${h.comp}`}><span>{libelleSaison(h.saison)}</span> {h.rang}e de {nomCompetition(e, h.comp)}</li>)}</ul>
+        )}
+      </Carte>
+    </div>
+  );
+}
+
+const poste = (k: string) => (k === 'sponsors' ? 'Sponsors et boutique' : k[0].toUpperCase() + k.slice(1));
+
+function Finances({ etat, id }: { etat: EtatJeu; id: string }) {
+  const club = etat.clubs[id];
+  const f = resumeFinances(etat, club);
+  const lignes = (o: Record<string, number>) => Object.entries(o).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const total = (o: Record<string, number>) => Object.values(o).reduce((s, v) => s + v, 0);
+  return (
+    <Carte titre="Finances">
+      <div class="resume-chiffres">
+        <div><strong class={f.solde < 0 ? 'rouge' : ''}>{montant(f.solde)}</strong><small>trésorerie</small></div>
+        <div><strong>{montant(f.masseSalariale)}</strong><small>salaires / an</small></div>
+        <div><strong>{montant(f.budgetSalarial)}</strong><small>budget salarial</small></div>
+        <div><strong>{montant(f.revenusAnnuels)}</strong><small>revenus annuels estimés</small></div>
+      </div>
+      <div class="grille-2">
+        <div>
+          <h4>Recettes de la saison <small class="muet">{montant(total(f.saison.recettes))}</small></h4>
+          <ul class="liste-simple">{lignes(f.saison.recettes).map(([k, v]) => <li key={k}><span>{poste(k)}</span><span>{montant(v)}</span></li>)}</ul>
+        </div>
+        <div>
+          <h4>Dépenses de la saison <small class="muet">{montant(total(f.saison.depenses))}</small></h4>
+          <ul class="liste-simple">{lignes(f.saison.depenses).map(([k, v]) => <li key={k}><span>{poste(k)}</span><span>{montant(v)}</span></li>)}</ul>
+        </div>
+      </div>
+      {f.margeSalariale < 0 && <p class="rouge">⚠️ La masse salariale dépasse le budget : la direction n'apprécie pas.</p>}
+    </Carte>
+  );
+}

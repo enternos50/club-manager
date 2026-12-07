@@ -1,0 +1,15 @@
+import { render } from 'preact';
+import { App } from './app';
+import './style.css';
+
+render(<App />, document.getElementById('app')!);
+
+// Hors connexion et installation (seulement dans la version construite).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+}
+
+// Outils de test (version de développement uniquement).
+if (import.meta.env.DEV) {
+  void import('./jeu/session').then((s) => { (window as unknown as { __session: typeof s }).__session = s; });
+}

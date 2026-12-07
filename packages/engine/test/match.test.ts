@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { compoAuto, forceEquipe, type Force } from '../src/club/compo';
 import { cotes, lambdas, simulerMatch } from '../src/match/simulation';
+import { avancerJour } from '../src/jeu';
 import { FORMATIONS, MATCH, STYLES } from '../src/reglages';
 import type { EtatJeu, Ligne, Match } from '../src/types';
 import { cloner, moyenne, nouvellePartie } from './aide';
@@ -203,5 +204,21 @@ describe('simulation de matchs', () => {
     const b = laboratoire(75, 72).jouer();
     expect(a.score).toEqual(b.score);
     expect(a.evenements).toEqual(b.evenements);
+  });
+});
+
+describe('remplacements', () => {
+  it("un joueur n'est jamais remplacé deux fois et n'entre qu'une fois", () => {
+    const etat = cloner(etatBase);
+    while (etat.jour < 60) avancerJour(etat);
+    const matchs = Object.values(etat.matchs).filter((m) => m.joue);
+    expect(matchs.length).toBeGreaterThan(100);
+    for (const m of matchs) {
+      const sortants = m.evenements.filter((ev) => ev.type === 'remplacement').map((ev) => ev.remplace);
+      const entrants = m.evenements.filter((ev) => ev.type === 'remplacement').map((ev) => ev.joueur);
+      expect(new Set(sortants).size).toBe(sortants.length);
+      expect(new Set(entrants).size).toBe(entrants.length);
+      expect(sortants.filter((id) => entrants.includes(id))).toEqual([]);
+    }
   });
 });

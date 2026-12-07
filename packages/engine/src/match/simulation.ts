@@ -152,9 +152,11 @@ export function simulerMatch(etat: EtatJeu, m: Match): void {
       }
     }
     const nbChangements = r.entier(2, 4);
-    for (let k = 0; k < nbChangements && e.changements < 5; k++) {
-      const minute = r.entier(55, 85);
-      const fatigues = surLeTerrain(e, minute).filter((id) => e.lignes[id] !== 'G' && e.entree[id] === 0)
+    // minutes dans l'ordre, et jamais un joueur déjà sorti (blessé ou remplacé plus tard dans le match)
+    const minutes = Array.from({ length: nbChangements }, () => r.entier(55, 85)).sort((a, b) => a - b);
+    for (const minute of minutes) {
+      if (e.changements >= 5) break;
+      const fatigues = surLeTerrain(e, minute).filter((id) => e.lignes[id] !== 'G' && e.entree[id] === 0 && !(id in e.sortie))
         .sort((a, b) => etat.joueurs[a].energie - etat.joueurs[b].energie);
       if (fatigues.length) remplacer(etat, e, fatigues[0], minute, evts);
     }

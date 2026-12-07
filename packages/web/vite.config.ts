@@ -1,0 +1,33 @@
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
+import preact from '@preact/preset-vite';
+
+/**
+ * Génère sw.js à la construction : le service worker met en cache tous les fichiers de l'app
+ * dès la première visite (jeu jouable hors connexion), et sa version change à chaque construction.
+ */
+function serviceWorker(): Plugin {
+  return {
+    name: 'club-manager-sw',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const publics = readdirSync(join(__dirname, 'public')).map((f) => `./${f}`);
+      const construits = Object.keys(bundle).map((f) => `./${f}`);
+      const fichiers = ['./', './index.html', ...new Set([...publics, ...construits])].filter((f) => !f.endsWith('.map'));
+      const version = createHash('sha1').update(fichiers.join('|')).digest('hex').slice(0, 10);
+      const source = readFileSync(join(__dirname, 'sw-modele.js'), 'utf8')
+        .replace('__VERSION__', version)
+        .replace('__FICHIERS__', JSON.stringify(fichiers));
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+    },
+  };
+}
+
+// base relative : l'app fonctionne quel que soit le dossier d'hébergement (Pages, sous-dossier…)
+export default defineConfig({
+  base: './',
+  plugins: [preact(), serviceWorker()],
+  build: { target: 'es2022', chunkSizeWarningLimit: 2000 },
+});

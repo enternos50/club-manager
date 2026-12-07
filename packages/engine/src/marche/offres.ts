@@ -25,6 +25,8 @@ export interface ParamsOffre {
   type: TypeOffre;
   montant: number;
   salaire: number;
+  /** Prime à la signature (versée au joueur). */
+  primeSignature?: number;
   duree: number;
   tempsDeJeu?: TempsDeJeu;
   pret?: { partSalaire: number; optionAchat: number | null; obligationAchat: boolean };
@@ -47,8 +49,8 @@ export function deposerOffre(etat: EtatJeu, acheteurId: ClubId, p: ParamsOffre):
   if (!libre && !mercatoOuvert(etat.jour)) return 'Le mercato est fermé (été : juillet-août, hiver : janvier).';
   if (type === 'clause' && !j.contrat?.clause) return "Ce joueur n'a pas de clause libératoire.";
   const montant = type === 'clause' ? j.contrat!.clause! : type === 'libre' ? 0 : Math.max(0, Math.round(p.montant));
-  const frais = type === 'pret' ? montant : montant;
-  if (frais > Math.max(0, acheteur.finances.solde)) return 'Fonds insuffisants pour cette offre.';
+  const prime = type === 'pret' ? 0 : Math.max(0, Math.round(p.primeSignature ?? 0));
+  if (montant + prime > Math.max(0, acheteur.finances.solde)) return 'Fonds insuffisants pour cette offre.';
   if (p.salaire <= 0 || p.duree < 1 || p.duree > 5) return 'Salaire ou durée de contrat invalide.';
   if (acheteur.effectif.length >= 34) return 'Effectif complet (34 joueurs maximum).';
   if (etat.offres.some((o) => o.joueur === j.id && o.acheteur === acheteurId && offreActive(o))) return 'Vous avez déjà une offre en cours pour ce joueur.';
@@ -58,7 +60,7 @@ export function deposerOffre(etat: EtatJeu, acheteurId: ClubId, p: ParamsOffre):
   const concurrente = etat.offres.find((o) => o.joueur === j.id && o.statut === 'attente_club');
   const o: Offre = {
     id: `o${etat.compteurs.offre}`, joueur: j.id, acheteur: acheteurId, vendeur, type, montant,
-    salaire: Math.round(p.salaire), duree: p.duree, tempsDeJeu: p.tempsDeJeu ?? 'rotation',
+    salaire: Math.round(p.salaire), ...(prime > 0 ? { primeSignature: prime } : {}), duree: p.duree, tempsDeJeu: p.tempsDeJeu ?? 'rotation',
     pret: type === 'pret' ? (p.pret ?? { partSalaire: 1, optionAchat: null, obligationAchat: false }) : null,
     statut: type === 'clause' || type === 'libre' ? 'attente_joueur' : 'attente_club',
     creee: etat.jour,
@@ -71,7 +73,7 @@ export function deposerOffre(etat: EtatJeu, acheteurId: ClubId, p: ParamsOffre):
     if (estHumain(etat, vendeur)) actualite(etat, 'offre', `${acheteur.nom} fait une offre pour ${j.nom} : ${type === 'pret' ? 'prêt' : formaterMontant(montant)}.`, [vendeur!], etat.clubs[vendeur!].manager);
   } else {
     o.decision = etat.jour + r.entier(1, 2);
-    journal(etat, o, type === 'clause' ? `Clause libératoire de ${formaterMontant(montant)} payée : le joueur doit donner son accord.` : 'Proposition de contrat envoyée au joueur libre.');
+    journal(etat, o, type === 'clause' ? `Clause libératoire de ${formaterMontant(montant)} payée : le joueur doit donner son accord.` : `Proposition de contrat envoyée au joueur libre${prime > 0 ? ` (prime à la signature : ${formaterMontant(prime)})` : ''}.`);
   }
   etat.offres.push(o);
   return o;
@@ -218,6 +220,7 @@ export function conclure(etat: EtatJeu, o: Offre): void {
     enregistrerMouvement(etat, acheteur, 'depenses', o.type === 'pret' ? 'prêts' : 'transferts', o.montant);
     if (vendeur) enregistrerMouvement(etat, vendeur, 'recettes', o.type === 'pret' ? 'prêts' : 'transferts', o.montant);
   }
+  if ((o.primeSignature ?? 0) > 0) enregistrerMouvement(etat, acheteur, 'depenses', 'primes de signature', o.primeSignature!);
   o.statut = 'conclue';
   if (o.type === 'pret') {
     const fin = debutSaison(etat.saison + 1) - 1;

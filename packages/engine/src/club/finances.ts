@@ -125,7 +125,7 @@ export function financesHebdo(etat: EtatJeu): void {
 }
 
 /**
- * Chaque mois, les clubs très riches réinvestissent une partie de leur trésorerie
+ * Chaque mois, les clubs très riches gérés par l'ordinateur réinvestissent une partie de leur trésorerie
  * (staff, rénovations) ; l'ordinateur améliore aussi ses installations.
  * Évite que les budgets divergent sur de longues carrières.
  */
@@ -133,7 +133,8 @@ export function investissementsMensuels(etat: EtatJeu): void {
   for (const club of Object.values(etat.clubs)) {
     const revenu = revenusAnnuelsEstimes(etat, club);
     const exces = club.finances.solde - 0.4 * revenu;
-    if (exces > 0) enregistrerMouvement(etat, club, 'depenses', 'investissements', exces * 0.04);
+    // les clubs humains gèrent eux-mêmes leur argent (transferts, installations)
+    if (exces > 0 && !club.manager) enregistrerMouvement(etat, club, 'depenses', 'investissements', exces * 0.04);
     if (!club.manager && club.finances.solde > 0.6 * revenu) {
       const types: (keyof Installations)[] = ['formation', 'medical', 'stade', 'recrutement'];
       for (const t of types) {

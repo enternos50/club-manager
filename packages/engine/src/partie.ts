@@ -6,6 +6,7 @@ import { forceReference, meilleureFormation } from './club/compo';
 import { initialiserFinances, primeParticipationEurope } from './club/finances';
 import { clubsDuChampionnat, creerCompetitionsSaison } from './competitions/creation';
 import { contratInitial, creerJoueurInvente, genererPlafond, genererTraits, joueurVierge, nationaliteJeune } from './joueurs/generation';
+import { actionVente } from './marche/ia';
 import { calculerValeur, facteurEconomique, mettreAJourValeurs } from './marche/valeur';
 import { borner, rng } from './rng';
 import { actualite, joueursDuClub, nouvellesStats } from './util';
@@ -150,6 +151,8 @@ export function creerPartie(base: DonneesBase, configPartielle: Partial<ConfigPa
   creerCompetitionsSaison(etat, saison);
   for (const id of ['LDC', 'LE', 'LC'] as const) for (const c of etat.competitions[id].clubs) primeParticipationEurope(etat, id, c);
   fixerObjectifs(etat);
+  // Dès le 1er juillet, les clubs de l'ordinateur ont déjà mis leurs joueurs en trop sur le marché.
+  for (const club of Object.values(etat.clubs)) if (!club.manager) actionVente(etat, club);
   actualite(etat, 'info', base.meta.avertissement);
   actualite(etat, 'saison', "La saison 2025-26 commence. Le mercato d'été est ouvert jusqu'au 31 août.");
   return etat;
@@ -223,3 +226,13 @@ export function clubsDisponibles(etat: EtatJeu, ligue: string): Club[] {
 }
 
 export { joueursDuClub, objectifPour };
+
+/**
+ * Mise à niveau d'une partie sauvegardée avec une version plus ancienne du jeu.
+ * Parties d'avant la mise en vente initiale : si aucun club de l'ordinateur n'a de joueur sur le marché, on le remplit.
+ */
+export function mettreAJourPartie(etat: EtatJeu): void {
+  const ia = Object.values(etat.clubs).filter((c) => !c.manager);
+  const marcheVide = !ia.some((c) => c.effectif.some((id) => etat.joueurs[id]?.enVente || etat.joueurs[id]?.enPret));
+  if (marcheVide) for (const club of ia) actionVente(etat, club);
+}
