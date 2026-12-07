@@ -2,6 +2,7 @@
  * Composition d'équipe : note effective, choix automatique des onze, force d'équipe.
  */
 import { ENERGIE, FORMATIONS, MATCH, STYLES } from '../reglages';
+import { bonusProfil } from '../joueurs/attributs';
 import { disponible, joueursDuClub, moyenne } from '../util';
 import type { Club, EtatJeu, Formation, Joueur, JoueurId, Ligne, Style } from '../types';
 
@@ -12,9 +13,9 @@ export function besoinsFormation(f: Formation): Record<Ligne, number> {
   return { G: 1, D: x.D, M: x.M, A: x.A };
 }
 
-/** Note effective d'un joueur à une ligne donnée (forme, moral, énergie, poste). */
+/** Note effective d'un joueur à une ligne donnée (forme, moral, énergie, poste, profil d'attributs pour cette ligne). */
 export function noteEffective(j: Joueur, ligneJouee: Ligne = j.ligne): number {
-  let n = j.note + j.forme + (j.moral - 50) / 25;
+  let n = j.note + j.forme + (j.moral - 50) / 25 + bonusProfil(j, ligneJouee);
   n -= Math.max(0, ENERGIE.seuilPenalite - j.energie) * ENERGIE.penaliteParPoint;
   if (ligneJouee !== j.ligne) {
     if (ligneJouee === 'G' || j.ligne === 'G') n -= MATCH.horsPoste.gardien;
@@ -120,6 +121,24 @@ export function compoAuto(etat: EtatJeu, club: Club, formation = club.tactique.f
   if (g) remplacants.push(g.id);
   for (const j of reste) { if (remplacants.length >= 7) break; if (!remplacants.includes(j.id) && j.ligne !== 'G') remplacants.push(j.id); }
   return { titulaires, remplacants };
+}
+
+/**
+ * Range onze joueurs déjà choisis dans l'ordre des postes d'une formation (G, D, M, A),
+ * chacun là où il joue le mieux. Sert aux changements de formation en cours de match.
+ */
+export function ordonnerOnze(etat: EtatJeu, ids: JoueurId[], formation: Formation): JoueurId[] {
+  const besoins = besoinsFormation(formation);
+  const restants = ids.map((id) => etat.joueurs[id]).filter(Boolean);
+  const res: JoueurId[] = [];
+  for (const l of ORDRE_LIGNES) {
+    const choisis = restants.sort((a, b) => scoreSelection(b, l) - scoreSelection(a, l)).slice(0, besoins[l]);
+    for (const j of choisis) { res.push(j.id); restants.splice(restants.indexOf(j), 1); }
+  }
+  for (const j of restants) res.push(j.id);
+  const lignes = lignesDesTitulaires(formation);
+  if (res.length === lignes.length) ameliorerCompo(etat, res, lignes, [], new Set(res));
+  return res;
 }
 
 /**

@@ -1,9 +1,12 @@
 import { useState } from 'preact/hooks';
-import { actionsEnAttente, formaterDate, libelleSaison, mercatoOuvert, nbActionsEnAttente } from '@club-manager/engine';
-import { afficherMessage, continuer, fermer, MOI, sauvegarderMaintenant, useJeu } from './jeu/session';
+import { ArrowLeftRight, Building2, CalendarDays, ClipboardList, Download, House, ChevronLeft, LogOut, Mail, Menu, Newspaper, Play, Save, Trophy, Users } from 'lucide-preact';
+import type { LucideIcon } from 'lucide-preact';
+import { actionsEnAttente, formaterDate, nbNonLus, libelleSaison, mercatoOuvert, nbActionsEnAttente } from '@club-manager/engine';
+import { afficherMessage, fermer, MOI, sauvegarderMaintenant, useJeu } from './jeu/session';
 import { exporter } from './jeu/sauvegarde';
 import { Ecusson, montant } from './ui/commun';
-import { aller, lien, useRoute } from './ui/routeur';
+import { aller, lien, retour, useRoute } from './ui/routeur';
+import { lancerContinuer } from './ui/continuer';
 import { Accueil } from './ecrans/accueil';
 import { NouvellePartie } from './ecrans/nouvelle-partie';
 import { Tableau } from './ecrans/tableau';
@@ -16,18 +19,21 @@ import { Classements } from './ecrans/classements';
 import { Mercato } from './ecrans/mercato';
 import { EcranClub } from './ecrans/club';
 import { Actualites } from './ecrans/actualites';
+import { EcranBoite } from './ecrans/boite';
 
-const NAV: [string, string, string][] = [
-  ['tableau', 'Accueil', '🏠'],
-  ['effectif', 'Effectif', '👥'],
-  ['tactique', 'Tactique', '📋'],
-  ['calendrier', 'Calendrier', '📅'],
-  ['classements', 'Compétitions', '🏆'],
-  ['mercato', 'Mercato', '💼'],
-  ['monclub', 'Club', '🏟️'],
-  ['actualites', 'Actualités', '📰'],
+type NavItem = [string, string, LucideIcon];
+const NAV: NavItem[] = [
+  ['tableau', 'Accueil', House],
+  ['boite', 'Messages', Mail],
+  ['effectif', 'Effectif', Users],
+  ['tactique', 'Tactique', ClipboardList],
+  ['calendrier', 'Calendrier', CalendarDays],
+  ['classements', 'Compétitions', Trophy],
+  ['mercato', 'Mercato', ArrowLeftRight],
+  ['monclub', 'Club', Building2],
+  ['actualites', 'Actualités', Newspaper],
 ];
-const NAV_MOBILE = ['tableau', 'effectif', 'tactique', 'mercato'];
+const NAV_MOBILE = ['tableau', 'boite', 'effectif', 'mercato'];
 
 export function App() {
   const { etat, messages } = useJeu();
@@ -51,15 +57,9 @@ function Coque() {
   const club = man.club ? e.clubs[man.club] : null;
   const attente = nbActionsEnAttente(actionsEnAttente(e, MOI));
   const mercato = mercatoOuvert(e.jour);
+  const nonLus = nbNonLus(e, MOI);
 
-  async function onContinuer() {
-    const res = await continuer();
-    if (res.match) aller(`match/${res.match}?direct=1`);
-    else {
-      if (res.arret) afficherMessage(res.arret, 'info');
-      if (route.ecran !== 'tableau') aller('tableau');
-    }
-  }
+  const onContinuer = () => lancerContinuer(route.ecran || 'tableau');
 
   async function quitter() {
     await sauvegarderMaintenant();
@@ -80,13 +80,21 @@ function Coque() {
     case 'monclub': contenu = <EcranClub id={club?.id ?? null} moi />; break;
     case 'club': contenu = <EcranClub id={route.params[0]} moi={route.params[0] === club?.id} />; break;
     case 'actualites': contenu = <Actualites />; break;
+    case 'boite': contenu = <EcranBoite id={route.params[0]} />; break;
     default: contenu = <Tableau />;
   }
 
-  const lienNav = ([id, libelle, icone]: [string, string, string]) => (
+  // pages de détail : un bouton « Retour » (page précédente, sinon page parente)
+  const PARENTS: Record<string, string> = { joueur: 'effectif', club: 'classements', match: 'calendrier', boite: 'boite', classements: 'classements', mercato: 'mercato' };
+  const enDirect = ecran === 'match' && route.query.get('direct') === '1';
+  const detail = ecran === 'joueur' || ecran === 'club' || (ecran === 'match' && !enDirect);
+  const parent = detail ? PARENTS[ecran] : null;
+
+  const lienNav = ([id, libelle, Icone]: NavItem) => (
     <a href={lien(id)} class={ecran === id || (id === 'monclub' && ecran === 'club' && route.params[0] === club?.id) ? 'actif' : ''} onClick={() => setMenu(false)}>
-      <span class="ico">{icone}</span><span>{libelle}</span>
+      <span class="ico"><Icone size={18} strokeWidth={2} /></span><span>{libelle}</span>
       {id === 'tableau' && attente > 0 && <span class="pastille">{attente}</span>}
+      {id === 'boite' && nonLus > 0 && <span class="pastille">{nonLus > 99 ? '99+' : nonLus}</span>}
     </a>
   );
 
@@ -100,33 +108,38 @@ function Coque() {
             <small>{formaterDate(e.jour, true)} · {libelleSaison(e.saison)}{mercato ? ' · mercato ouvert' : ''}</small>
           </span>
         </a>
+        <nav class="nav-haut">
+          {NAV.map(lienNav)}
+        </nav>
+        <span class="outils-haut">
+          <button class="icone" title="Sauvegarder" onClick={() => { void sauvegarderMaintenant().then(() => afficherMessage('Partie sauvegardée.', 'ok')); }}><Save size={18} /></button>
+          <button class="icone" title="Exporter la partie" onClick={() => void exporter(e, `club-manager-${libelleSaison(e.saison)}.cmsave`)}><Download size={18} /></button>
+          <button class="icone" title="Quitter (menu principal)" onClick={quitter}><LogOut size={18} /></button>
+        </span>
         {club && <span class="solde" title="Trésorerie">{montant(club.finances.solde)}</span>}
         <button class="continuer" onClick={onContinuer} disabled={occupe}>
-          {occupe ? <span class="roue" /> : null}{occupe ? 'Simulation…' : 'Continuer ▶'}
+          {occupe ? <span class="roue" /> : null}{occupe ? 'Simulation…' : <>Continuer <Play size={14} class="ic" fill="currentColor" /></>}
         </button>
       </header>
 
-      <nav class="nav-laterale">
-        {NAV.map(lienNav)}
-        <hr />
-        <button class="lien" onClick={() => { void sauvegarderMaintenant().then(() => afficherMessage('Partie sauvegardée.', 'ok')); }}>💾 Sauvegarder</button>
-        <button class="lien" onClick={() => void exporter(e, `club-manager-${libelleSaison(e.saison)}.cmsave`)}>⬇️ Exporter</button>
-        <button class="lien" onClick={quitter}>🚪 Quitter</button>
-      </nav>
-
-      <main class="principal">{contenu}</main>
+      <main class="principal">
+        {parent !== null && (
+          <button class="retour-haut secondaire petit" onClick={() => retour(parent)}><ChevronLeft size={18} class="ic" /> Retour</button>
+        )}
+        {contenu}
+      </main>
 
       <nav class="nav-bas">
         {NAV.filter(([id]) => NAV_MOBILE.includes(id)).map(lienNav)}
-        <button class={menu ? 'actif' : ''} onClick={() => setMenu(!menu)}><span class="ico">☰</span><span>Plus</span></button>
+        <button class={menu ? 'actif' : ''} onClick={() => setMenu(!menu)}><span class="ico"><Menu size={20} /></span><span>Plus</span></button>
       </nav>
       {menu && (
         <div class="voile" onClick={() => setMenu(false)}>
           <div class="menu-plus" onClick={(ev) => ev.stopPropagation()}>
             {NAV.filter(([id]) => !NAV_MOBILE.includes(id)).map(lienNav)}
-            <button class="lien" onClick={() => { setMenu(false); void sauvegarderMaintenant().then(() => afficherMessage('Partie sauvegardée.', 'ok')); }}>💾 Sauvegarder</button>
-            <button class="lien" onClick={() => { setMenu(false); void exporter(e, `club-manager-${libelleSaison(e.saison)}.cmsave`); }}>⬇️ Exporter la partie</button>
-            <button class="lien" onClick={quitter}>🚪 Quitter (menu principal)</button>
+            <button class="lien" onClick={() => { setMenu(false); void sauvegarderMaintenant().then(() => afficherMessage('Partie sauvegardée.', 'ok')); }}><Save size={16} class="ic" /> Sauvegarder</button>
+            <button class="lien" onClick={() => { setMenu(false); void exporter(e, `club-manager-${libelleSaison(e.saison)}.cmsave`); }}><Download size={16} class="ic" /> Exporter la partie</button>
+            <button class="lien" onClick={quitter}><LogOut size={16} class="ic" /> Quitter (menu principal)</button>
           </div>
         </div>
       )}

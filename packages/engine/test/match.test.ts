@@ -222,3 +222,35 @@ describe('remplacements', () => {
     }
   });
 });
+
+describe('interventions en direct', () => {
+  it('ne changent rien avant leur minute, et peuvent changer la suite', () => {
+    const base = cloner(etatBase);
+    const club = base.clubs['paris-saint-germain'];
+    const m0: Match = {
+      id: 'direct-1', comp: 'LABO', tour: 'test', jour: base.jour, dom: club.id, ext: 'olympique-de-marseille', neutre: false, joue: false,
+      score: null, prolongation: false, tab: null, aller: null, elimination: false, evenements: [], compos: null, notes: null, cotes: null,
+    };
+    const a = cloner(base);
+    a.matchs[m0.id] = cloner(m0);
+    simulerMatch(a, a.matchs[m0.id]);
+    const ref = a.matchs[m0.id];
+
+    // à la 46e : passage en 5-3-2 défensif, deux remplaçants entrent
+    const presents = ref.compos!.dom.slice(0, 11);
+    const banc = a.clubs[club.id].tactique.remplacants.filter((id) => !ref.compos!.dom.slice(0, 11).includes(id));
+    const titulaires = [...presents.slice(0, 9), banc[0], banc[1]];
+    let differents = 0;
+    for (const minute of [20, 46, 52]) {
+      const b = cloner(base);
+      b.matchs[m0.id] = { ...cloner(m0), interventions: [{ minute, club: club.id, formation: '5-3-2', style: 'defensif', titulaires }] };
+      simulerMatch(b, b.matchs[m0.id]);
+      const m = b.matchs[m0.id];
+      const avant = (x: Match) => x.evenements.filter((e) => e.minute < minute && e.type !== 'remplacement');
+      expect(avant(m)).toEqual(avant(ref));
+      expect(m.evenements.filter((e) => e.type === 'remplacement' && e.minute === minute && e.club === club.id).length).toBeGreaterThan(0);
+      if (JSON.stringify(m.evenements) !== JSON.stringify(ref.evenements)) differents++;
+    }
+    expect(differents).toBeGreaterThan(0);
+  });
+});

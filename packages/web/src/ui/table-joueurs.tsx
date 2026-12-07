@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Ambulance, ArrowUpRight, ChevronDown, ChevronUp, Coins, FileText, Repeat, Send } from 'lucide-preact';
 import { estimation, nationaliteFr, salaireDemande, type EtatJeu, type Joueur } from '@club-manager/engine';
 import { Barre, Ecusson, Forme, Ligne, montant, Note, poste } from './commun';
 import { aller } from './routeur';
@@ -23,12 +24,12 @@ export interface OptionsTable {
 
 export function iconesStatut(etat: EtatJeu, j: Joueur, monClub: string | null) {
   const res = [];
-  if (j.blessure && j.blessure.jusqua > etat.jour) res.push(<span title={`${j.blessure.libelle} (${j.blessure.jusqua - etat.jour} j)`} class="statut rouge">🚑{j.blessure.jusqua - etat.jour}j</span>);
-  if (j.pret && j.pret.clubPreteur === monClub) res.push(<span title={`Prêté à ${etat.clubs[j.clubId!]?.nom}`} class="statut">↗ prêté</span>);
-  else if (j.pret) res.push(<span title={`Prêté par ${etat.clubs[j.pret.clubPreteur]?.nom}`} class="statut">🔁</span>);
-  if (j.enVente) res.push(<span title="Sur la liste des transferts" class="statut">💰</span>);
-  if (j.enPret) res.push(<span title="Proposé au prêt" class="statut">📤</span>);
-  if (j.contrat && j.contrat.fin <= etat.saison && j.clubId === monClub) res.push(<span title="Contrat se terminant en fin de saison" class="statut orange">📄</span>);
+  if (j.blessure && j.blessure.jusqua > etat.jour) res.push(<span title={`${j.blessure.libelle} (${j.blessure.jusqua - etat.jour} j)`} class="statut rouge"><Ambulance size={14} class="ic" /> {j.blessure.jusqua - etat.jour}j</span>);
+  if (j.pret && j.pret.clubPreteur === monClub) res.push(<span title={`Prêté à ${etat.clubs[j.clubId!]?.nom}`} class="statut"><ArrowUpRight size={14} class="ic" /> prêté</span>);
+  else if (j.pret) res.push(<span title={`Prêté par ${etat.clubs[j.pret.clubPreteur]?.nom}`} class="statut"><Repeat size={14} class="ic" /></span>);
+  if (j.enVente) res.push(<span title="Sur la liste des transferts" class="statut"><Coins size={14} class="ic" /></span>);
+  if (j.enPret) res.push(<span title="Proposé au prêt" class="statut"><Send size={14} class="ic" /></span>);
+  if (j.contrat && j.contrat.fin <= etat.saison && j.clubId === monClub) res.push(<span title="Contrat se terminant en fin de saison" class="statut orange"><FileText size={14} class="ic" /></span>);
   return res;
 }
 
@@ -60,7 +61,7 @@ export function TableJoueurs({ etat, joueurs, options }: { etat: EtatJeu; joueur
 
   const th = (col: Colonne, libelle: string, classe = '') => (
     <th class={`triable ${classe} ${tri.col === col ? 'trie' : ''}`} onClick={() => setTri({ col, desc: tri.col === col ? !tri.desc : col !== 'nom' && col !== 'ligne' && col !== 'age' && col !== 'club' })}>
-      {libelle}{tri.col === col ? (tri.desc ? ' ▾' : ' ▴') : ''}
+      {libelle}{tri.col === col ? (tri.desc ? <ChevronDown size={14} class="ic" /> : <ChevronUp size={14} class="ic" />) : null}
     </th>
   );
 
@@ -110,7 +111,7 @@ export function TableJoueurs({ etat, joueurs, options }: { etat: EtatJeu; joueur
         </tbody>
       </table>
       {joueurs.length > tries.length && <p class="muet">… {joueurs.length - tries.length} autres joueurs (affine la recherche).</p>}
-      {tries.length > 0 && <p class="muet legende">💰 à vendre · 📤 à prêter · 🔁 prêté · 🚑 blessé · 📄 fin de contrat en juin</p>}
+      {tries.length > 0 && <p class="muet legende"><Coins size={14} class="ic" /> à vendre · <Send size={14} class="ic" /> à prêter · <Repeat size={14} class="ic" /> prêté · <Ambulance size={14} class="ic" /> blessé · <FileText size={14} class="ic" /> fin de contrat en juin</p>}
     </div>
   );
 }

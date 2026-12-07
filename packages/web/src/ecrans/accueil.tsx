@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { ChevronRight, Trash2, TriangleAlert } from 'lucide-preact';
 import { formaterDate, libelleSaison } from '@club-manager/engine';
 import { charger, importer, listerParties, supprimer, type InfosPartie } from '../jeu/sauvegarde';
 import { afficherMessage, CLE_PARTIE_OUVERTE, MOI, ouvrir, sauvegarderMaintenant } from '../jeu/session';
@@ -58,7 +59,7 @@ export function Accueil() {
         <h1>Club Manager</h1>
         <p>Prends les commandes d'un club et écris ta légende.</p>
       </div>
-      <p class="avertissement">⚠️ Effectifs du début de saison 2025-26 (EA FC 26) : les transferts récents ne sont pas pris en compte.</p>
+      <p class="avertissement"><TriangleAlert size={16} class="ic" /> Effectifs du début de saison 2025-26 (EA FC 26) : les transferts récents ne sont pas pris en compte.</p>
 
       <button class="principal-bouton" onClick={() => aller('nouvelle')}>Nouvelle partie</button>
 
@@ -74,9 +75,9 @@ export function Accueil() {
                     <strong>{p.club}</strong>
                     <small>{p.nom} · {libelleSaison(p.saison)} · {formaterDate(p.jour)}</small>
                   </span>
-                  <span class="muet">{chargement === p.id ? 'Chargement…' : '▶'}</span>
+                  <span class="muet">{chargement === p.id ? 'Chargement…' : <ChevronRight size={18} class="ic" />}</span>
                 </button>
-                <button class="icone danger" onClick={() => effacer(p)} aria-label="Supprimer">🗑</button>
+                <button class="icone danger" onClick={() => effacer(p)} aria-label="Supprimer"><Trash2 size={16} /></button>
               </li>
             ))}
           </ul>

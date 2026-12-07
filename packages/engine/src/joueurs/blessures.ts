@@ -2,6 +2,7 @@
  * Blessures : risque (énergie, âge, historique, fragilité, centre médical, entraînement)
  * et durée selon le réglage choisi à la création de la partie.
  */
+import { boiteBlessure } from '../boite';
 import { BLESSURES } from '../reglages';
 import { borner, type Rng } from '../rng';
 import { actualiteSiHumain } from '../util';
@@ -86,5 +87,6 @@ export function blesser(etat: EtatJeu, j: Joueur, r: Rng, contexte: 'match' | 'e
     actualiteSiHumain(etat, 'blessure',
       `${j.nom} (${club.court}) : ${libelle} ${contexte === 'entrainement' ? "à l'entraînement" : 'en match'}, absent ${formaterAbsence(jours)}.`,
       [club.id]);
+    boiteBlessure(etat, j, libelle, formaterAbsence(jours));
   }
 }

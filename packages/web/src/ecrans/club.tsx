@@ -1,3 +1,5 @@
+import { Building2, CircleCheck, CircleX, Search, Sprout, Star, Stethoscope, Trophy, TriangleAlert } from 'lucide-preact';
+import type { LucideIcon } from 'lucide-preact';
 import {
   coutAmelioration, joueursDuClub, libelleSaison, resumeFinances,
   type EtatJeu, type Installations,
@@ -6,11 +8,11 @@ import { commande, MOI, useJeu } from '../jeu/session';
 import { Barre, Carte, Ecusson, montant, NomClub, nomCompetition, Vide } from '../ui/commun';
 import { TableJoueurs } from '../ui/table-joueurs';
 
-const INSTALLATIONS: [keyof Installations, string, string][] = [
-  ['stade', '🏟️ Stade', 'Plus de places (+15 %) et de recettes les jours de match.'],
-  ['formation', '🌱 Centre de formation', 'De meilleurs jeunes chaque printemps.'],
-  ['medical', '🩺 Centre médical', 'Moins de blessures, retours plus rapides.'],
-  ['recrutement', '🔍 Cellule de recrutement', 'Potentiels mieux estimés, supervisions plus efficaces.'],
+const INSTALLATIONS: [keyof Installations, string, string, LucideIcon][] = [
+  ['stade', 'Stade', 'Plus de places (+15 %) et de recettes les jours de match.', Building2],
+  ['formation', 'Centre de formation', 'De meilleurs jeunes chaque printemps.', Sprout],
+  ['medical', 'Centre médical', 'Moins de blessures, retours plus rapides.', Stethoscope],
+  ['recrutement', 'Cellule de recrutement', 'Potentiels mieux estimés, supervisions plus efficaces.', Search],
 ];
 
 export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
@@ -40,16 +42,16 @@ export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
       {moi && (
         <Carte titre="Installations">
           <div class="installations">
-            {INSTALLATIONS.map(([cle, nom, desc]) => {
+            {INSTALLATIONS.map(([cle, nom, desc, Icone]) => {
               const niveau = club.installations[cle];
               const cout = coutAmelioration(club, cle);
               return (
                 <div class="installation" key={cle}>
-                  <div><strong>{nom}</strong><small class="muet">{desc}</small></div>
-                  <div class="etoiles">{'★'.repeat(niveau)}<span class="muet">{'★'.repeat(5 - niveau)}</span></div>
+                  <div><strong><Icone size={16} class="ic" /> {nom}</strong><small class="muet">{desc}</small></div>
+                  <div class="etoiles">{Array.from({ length: 5 }, (_, k) => <Star key={k} size={15} class={k < niveau ? 'ic' : 'ic muet'} fill={k < niveau ? 'currentColor' : 'none'} />)}</div>
                   {cout === null ? <span class="muet">Niveau max</span> : (
                     <button class="petit" disabled={club.finances.solde < cout}
-                      onClick={() => { if (confirm(`Améliorer ${nom.slice(2).trim().toLowerCase()} pour ${montant(cout)} ?`)) commande({ type: 'installation', installation: cle }); }}>
+                      onClick={() => { if (confirm(`Améliorer ${nom.toLowerCase()} pour ${montant(cout)} ?`)) commande({ type: 'installation', installation: cle }); }}>
                       Améliorer · {montant(cout)}
                     </button>
                   )}
@@ -70,7 +72,7 @@ export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
               <thead><tr><th>Saison</th><th>Club</th><th class="num">Rang</th><th>Objectif</th></tr></thead>
               <tbody>
                 {[...man.historique].reverse().map((h) => (
-                  <tr key={h.saison}><td>{libelleSaison(h.saison)}</td><td><NomClub etat={e} id={h.club} court /></td><td class="num">{h.rang ?? '–'}</td><td>{h.atteint ? '✅' : '❌'} {h.objectif}</td></tr>
+                  <tr key={h.saison}><td>{libelleSaison(h.saison)}</td><td><NomClub etat={e} id={h.club} court /></td><td class="num">{h.rang ?? '–'}</td><td>{h.atteint ? <CircleCheck size={16} class="ic vert" /> : <CircleX size={16} class="ic rouge" />} {h.objectif}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -86,7 +88,7 @@ export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
 
       <Carte titre="Palmarès et historique">
         {trophees.length === 0 ? <p class="muet">Aucun trophée remporté depuis le début de la partie.</p> : (
-          <ul class="palmares-saison">{trophees.map((p) => <li key={`${p.saison}-${p.comp}`}><span>{libelleSaison(p.saison)}</span> 🏆 {p.nom}</li>)}</ul>
+          <ul class="palmares-saison">{trophees.map((p) => <li key={`${p.saison}-${p.comp}`}><span>{libelleSaison(p.saison)}</span> <Trophy size={16} class="ic" /> {p.nom}</li>)}</ul>
         )}
         {club.historique.length > 0 && (
           <ul class="palmares-saison">{[...club.historique].reverse().map((h) => <li key={`${h.saison}-${h.comp}`}><span>{libelleSaison(h.saison)}</span> {h.rang}e de {nomCompetition(e, h.comp)}</li>)}</ul>
@@ -121,7 +123,7 @@ function Finances({ etat, id }: { etat: EtatJeu; id: string }) {
           <ul class="liste-simple">{lignes(f.saison.depenses).map(([k, v]) => <li key={k}><span>{poste(k)}</span><span>{montant(v)}</span></li>)}</ul>
         </div>
       </div>
-      {f.margeSalariale < 0 && <p class="rouge">⚠️ La masse salariale dépasse le budget : la direction n'apprécie pas.</p>}
+      {f.margeSalariale < 0 && <p class="rouge"><TriangleAlert size={16} class="ic" /> La masse salariale dépasse le budget : la direction n'apprécie pas.</p>}
     </Carte>
   );
 }

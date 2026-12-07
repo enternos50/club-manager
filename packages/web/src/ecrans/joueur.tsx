@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Ambulance, Coins, FilePen, PenLine, Search, Send, X } from 'lucide-preact';
 import {
   estimation, mercatoOuvert, nationaliteFr, offreActive, resumeFinances, salaireDemande, tempsDeJeuProbable,
   type Club, type EtatJeu, type Joueur, type TempsDeJeu, type TypeOffre,
@@ -44,7 +45,7 @@ export function FicheJoueur({ id }: { id: string }) {
               <p class="gros-texte">{est.type === 'potentiel' ? `${est.min}${est.max !== est.min ? ` – ${est.max}` : ''}` : `${est.min} – ${est.max} dans 2 ans`}</p>
               <p class="muet">{est.type === 'potentiel' ? 'Note maximale estimée par tes recruteurs.' : 'Projection : le joueur a passé son pic.'}</p>
               <div class="jauge"><span>Connaissance</span><Barre valeur={est.connaissance} classe="b-bleu" /><strong>{Math.round(est.connaissance)} %</strong></div>
-              {!mien && <button class="secondaire" onClick={() => commande({ type: 'superviser', joueur: j.id })}>🔍 Superviser ({montant(coutSupervision)})</button>}
+              {!mien && <button class="secondaire" onClick={() => commande({ type: 'superviser', joueur: j.id })}><Search size={16} class="ic" /> Superviser ({montant(coutSupervision)})</button>}
             </>
           ) : <p class="muet">—</p>}
         </Carte>
@@ -54,7 +55,7 @@ export function FicheJoueur({ id }: { id: string }) {
           <div class="jauge"><span>Moral</span><Barre valeur={j.moral} /><strong>{Math.round(j.moral)}</strong></div>
           <div class="jauge"><span>Temps de jeu</span><Barre valeur={j.tempsJeu * 100} classe="b-bleu" /><strong>{Math.round(j.tempsJeu * 100)} %</strong></div>
           <p>Forme : <Forme f={j.forme} /> {j.forme > 0.4 ? 'en forme' : j.forme < -0.4 ? 'en méforme' : 'normale'}</p>
-          {j.blessure && j.blessure.jusqua > e.jour && <p class="rouge">🚑 {j.blessure.libelle} — encore {j.blessure.jusqua - e.jour} jour(s)</p>}
+          {j.blessure && j.blessure.jusqua > e.jour && <p class="rouge"><Ambulance size={16} class="ic" /> {j.blessure.libelle} — encore {j.blessure.jusqua - e.jour} jour(s)</p>}
           {j.historiqueBlessures.length > 0 && <p class="muet">{j.historiqueBlessures.length} blessure(s) dans sa carrière.</p>}
         </Carte>
 
@@ -82,9 +83,9 @@ export function FicheJoueur({ id }: { id: string }) {
       {mien && monClub && (
         <Carte titre="Actions">
           <div class="boutons-actions">
-            {!j.pret && j.contrat && <button onClick={() => setModale('prolonger')}>✍️ Prolonger</button>}
-            {!j.pret && <button class="secondaire" onClick={() => j.enVente ? commande({ type: 'mettreEnVente', joueur: j.id, enVente: false }) : setModale('vente')}>{j.enVente ? '✖ Retirer de la vente' : '💰 Mettre en vente'}</button>}
-            {!j.pret && <button class="secondaire" onClick={() => commande({ type: 'mettreEnPret', joueur: j.id, enPret: !j.enPret })}>{j.enPret ? '✖ Ne plus proposer au prêt' : '📤 Proposer au prêt'}</button>}
+            {!j.pret && j.contrat && <button onClick={() => setModale('prolonger')}><PenLine size={16} class="ic" /> Prolonger</button>}
+            {!j.pret && <button class="secondaire" onClick={() => j.enVente ? commande({ type: 'mettreEnVente', joueur: j.id, enVente: false }) : setModale('vente')}>{j.enVente ? <><X size={16} class="ic" /> Retirer de la vente</> : <><Coins size={16} class="ic" /> Mettre en vente</>}</button>}
+            {!j.pret && <button class="secondaire" onClick={() => commande({ type: 'mettreEnPret', joueur: j.id, enPret: !j.enPret })}>{j.enPret ? <><X size={16} class="ic" /> Ne plus proposer au prêt</> : <><Send size={16} class="ic" /> Proposer au prêt</>}</button>}
             {j.pret && j.clubId === monClub.id && j.pret.optionAchat !== null && !j.pret.obligationAchat && (
               <button onClick={() => commande({ type: 'leverOption', joueur: j.id, lever: !j.pret!.optionLevee })}>{j.pret.optionLevee ? "Annuler la levée d'option" : `Lever l'option (${montant(j.pret.optionAchat)})`}</button>
             )}
@@ -105,7 +106,7 @@ export function FicheJoueur({ id }: { id: string }) {
           ) : (
             <>
               {!j.clubId ? <p>Joueur libre : aucune indemnité, seulement un salaire et une prime à la signature si tu veux. Recrutable à tout moment.</p> : !mercatoOuvert(e.jour) ? <p class="muet">Mercato fermé : tu pourras faire une offre en été (juillet-août) ou en janvier.</p> : !j.enVente && !j.enPret ? <p class="muet">Ce joueur n'est pas sur le marché : son club peut refuser ou réclamer bien plus que sa valeur.</p> : null}
-              {(j.clubId === null || mercatoOuvert(e.jour)) && <button onClick={() => setModale('offre')}>📝 Faire une offre</button>}
+              {(j.clubId === null || mercatoOuvert(e.jour)) && <button onClick={() => setModale('offre')}><FilePen size={16} class="ic" /> Faire une offre</button>}
             </>
           )}
           {mesOffres.filter((o) => !offreActive(o)).slice(-1).map((o) => <p class="muet" key={o.id}>Dernière offre : {libelleStatut(o.statut)}.</p>)}

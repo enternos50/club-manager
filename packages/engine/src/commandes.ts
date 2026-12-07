@@ -2,6 +2,7 @@
  * Commandes des managers humains. Le client n'envoie que des intentions ; le moteur
  * les valide et les applique (c'est ce que fera le serveur en multijoueur).
  */
+import { lireMessage, repondre, toutLire } from './boite';
 import { accepterEmploi } from './club/board';
 import { besoinsFormation, lignesDesTitulaires } from './club/compo';
 import { ameliorerInstallation, coutAmelioration } from './club/finances';
@@ -27,7 +28,10 @@ export type Commande =
   | { type: 'superviser'; joueur: JoueurId }
   | { type: 'installation'; installation: keyof Installations }
   | { type: 'leverOption'; joueur: JoueurId; lever: boolean }
-  | { type: 'emploi'; offre: string; accepter: boolean };
+  | { type: 'emploi'; offre: string; accepter: boolean }
+  | { type: 'lireMessage'; message: string }
+  | { type: 'toutLire' }
+  | { type: 'repondreMessage'; message: string; reponse: string };
 
 export interface ResultatCommande {
   ok: boolean;
@@ -50,6 +54,9 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
     accepterEmploi(etat, man, o.club);
     return ok(`Vous êtes le nouvel entraîneur de ${etat.clubs[o.club].nom}.`);
   }
+  if (cmd.type === 'lireMessage') return lireMessage(etat, managerId, cmd.message) ? ok('Message lu.') : erreur('Message introuvable.');
+  if (cmd.type === 'toutLire') { toutLire(etat, managerId); return ok('Tous les messages sont lus.'); }
+  if (cmd.type === 'repondreMessage') return repondre(etat, managerId, cmd.message, cmd.reponse);
   if (!man.club) return erreur("Vous n'avez pas de club pour le moment.");
   const club = etat.clubs[man.club];
   const monJoueur = (id: JoueurId) => {

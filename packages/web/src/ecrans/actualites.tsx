@@ -1,11 +1,13 @@
 import { useState } from 'preact/hooks';
+import { Ambulance, Banknote, Briefcase, CalendarDays, Circle, FilePen, Globe, Hand, Info, Landmark, LogOut, PenLine, Repeat, Sprout, Swords, TrendingDown, TrendingUp, Trophy } from 'lucide-preact';
+import type { LucideIcon } from 'lucide-preact';
 import { actualitesPour, formaterDate } from '@club-manager/engine';
 import { MOI, useJeu } from '../jeu/session';
 import { Carte, Onglets, Vide } from '../ui/commun';
 
-const ICONES: Record<string, string> = {
-  transfert: '💸', pret: '🔁', offre: '📝', contrat: '✍️', blessure: '🚑', board: '🏛️', emploi: '💼', licenciement: '🚪',
-  trophee: '🏆', europe: '🌍', promotion: '⬆️', relegation: '⬇️', barrage: '⚔️', retraite: '👋', jeunes: '🌱', saison: '📅', info: 'ℹ️',
+const ICONES: Record<string, LucideIcon> = {
+  transfert: Banknote, pret: Repeat, offre: FilePen, contrat: PenLine, blessure: Ambulance, board: Landmark, emploi: Briefcase, licenciement: LogOut,
+  trophee: Trophy, europe: Globe, promotion: TrendingUp, relegation: TrendingDown, barrage: Swords, retraite: Hand, jeunes: Sprout, saison: CalendarDays, info: Info,
 };
 
 export function Actualites() {
@@ -20,7 +22,7 @@ export function Actualites() {
       {liste.length === 0 ? <Vide>Aucune actualité.</Vide> : (
         <ul class="liste-actus">
           {liste.map((a, i) => (
-            <li key={i}><span class="ico">{ICONES[a.type] ?? '•'}</span><small class="muet">{formaterDate(a.jour)}</small> {a.texte}</li>
+            <li key={i}><span class="ico">{(() => { const I = ICONES[a.type] ?? Circle; return <I size={16} />; })()}</span><small class="muet">{formaterDate(a.jour)}</small> {a.texte}</li>
           ))}
         </ul>
       )}

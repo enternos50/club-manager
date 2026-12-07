@@ -45,7 +45,7 @@ export function creerPartie(base: DonneesBase, configPartielle: Partial<ConfigPa
   const etat: EtatJeu = {
     version: VERSION_ETAT, config, graine, jour: 0, saison, avertissement: base.meta.avertissement,
     joueurs: {}, clubs: {}, competitions: {}, matchs: {}, offres: [], offresEmploi: [], managers: {},
-    actualites: [], palmares: [], compteurs: { joueur: 0, offre: 0, match: 0 },
+    actualites: [], boite: [], palmares: [], compteurs: { joueur: 0, offre: 0, match: 0 },
     stats: { blessures: 0, joursBlessure: 0, retraites: 0, jeunes: 0, transferts: 0, prets: 0, libres: 0, depuisSaison: saison },
     qualifiesEurope: base.europe2025, nomsParNationalite: {},
   };
@@ -232,6 +232,7 @@ export { joueursDuClub, objectifPour };
  * Parties d'avant la mise en vente initiale : si aucun club de l'ordinateur n'a de joueur sur le marché, on le remplit.
  */
 export function mettreAJourPartie(etat: EtatJeu): void {
+  etat.boite ??= [];
   const ia = Object.values(etat.clubs).filter((c) => !c.manager);
   const marcheVide = !ia.some((c) => c.effectif.some((id) => etat.joueurs[id]?.enVente || etat.joueurs[id]?.enPret));
   if (marcheVide) for (const club of ia) actionVente(etat, club);

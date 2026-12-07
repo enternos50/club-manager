@@ -1,5 +1,6 @@
 /** Petits composants partagés : écussons, notes, barres, fenêtres. */
 import type { ComponentChildren } from 'preact';
+import { ArrowDown, ArrowDownRight, ArrowRight, ArrowUp, ArrowUpRight, X } from 'lucide-preact';
 import {
   CHAMPIONNATS, COUPES_EUROPE, COUPES_NATIONALES, formaterMontant,
   type Club, type EtatJeu, type Joueur, type Ligne,
@@ -76,9 +77,9 @@ export function Barre({ valeur, max = 100, classe = '' }: { valeur: number; max?
 }
 
 export function Forme({ f }: { f: number }) {
-  const s = f >= 1.2 ? '⬆' : f >= 0.4 ? '⬈' : f > -0.4 ? '➡' : f > -1.2 ? '⬊' : '⬇';
+  const I = f >= 1.2 ? ArrowUp : f >= 0.4 ? ArrowUpRight : f > -0.4 ? ArrowRight : f > -1.2 ? ArrowDownRight : ArrowDown;
   const c = f >= 0.4 ? 'vert' : f > -0.4 ? 'muet' : 'rouge';
-  return <span class={`forme ${c}`} title={`Forme ${f.toFixed(1)}`}>{s}</span>;
+  return <span class={`forme ${c}`} title={`Forme ${f.toFixed(1)}`}><I size={14} class="ic" strokeWidth={2.5} /></span>;
 }
 
 export function nomCompetition(etat: EtatJeu, id: string): string {
@@ -93,7 +94,7 @@ export function Modale({ titre, fermer, children, large = false }: { titre: stri
   return (
     <div class="voile" onClick={(e) => { if (e.target === e.currentTarget) fermer(); }}>
       <div class={`modale ${large ? 'large' : ''}`} role="dialog" aria-label={titre}>
-        <header><h2>{titre}</h2><button class="icone" onClick={fermer} aria-label="Fermer">✕</button></header>
+        <header><h2>{titre}</h2><button class="icone" onClick={fermer} aria-label="Fermer"><X size={18} /></button></header>
         <div class="contenu">{children}</div>
       </div>
     </div>

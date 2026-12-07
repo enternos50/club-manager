@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { ArrowLeft, CircleDot, Sparkles } from 'lucide-preact';
 import {
   CHAMPIONNATS, clubsDisponibles, cotesChampionnat, creerPartie, forceReference, objectifPour,
   type ClubCreeConfig, type EtatJeu, type NiveauBlessures, type NiveauClubCree,
@@ -75,15 +76,15 @@ export function NouvellePartie() {
   if (!mode) {
     return (
       <div class="ecran-accueil">
-        <button class="retour" onClick={() => aller('')}>← Retour</button>
+        <button class="retour" onClick={() => aller('')}><ArrowLeft size={16} class="ic" /> Retour</button>
         <h1>Nouvelle partie</h1>
         <div class="choix-mode">
           <button class="carte-choix" onClick={() => setMode('existant')}>
-            <span class="gros">⚽</span><strong>Prendre un club</strong>
+            <span class="gros"><CircleDot size={36} /></span><strong>Prendre un club</strong>
             <small>Un club des 5 grands championnats ou de leurs deuxièmes divisions, avec son vrai effectif.</small>
           </button>
           <button class="carte-choix" onClick={() => setMode('cree')}>
-            <span class="gros">✨</span><strong>Créer mon club</strong>
+            <span class="gros"><Sparkles size={36} /></span><strong>Créer mon club</strong>
             <small>Ton nom, tes couleurs, un effectif inventé. Il remplace un club existant, dont les joueurs deviennent libres.</small>
           </button>
         </div>
@@ -93,7 +94,7 @@ export function NouvellePartie() {
 
   return (
     <div class="ecran-nouvelle">
-      <button class="retour" onClick={() => { setMode(null); setClub(null); }}>← Retour</button>
+      <button class="retour" onClick={() => { setMode(null); setClub(null); }}><ArrowLeft size={16} class="ic" /> Retour</button>
       <h1>{mode === 'existant' ? 'Choisis ton club' : 'Crée ton club'}</h1>
 
       {mode === 'cree' && (

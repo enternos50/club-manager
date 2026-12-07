@@ -1,6 +1,7 @@
 /**
  * Boucle de jeu : avancer d'un jour, jusqu'au prochain match, ou jusqu'à une date.
  */
+import { boiteApresMatch, boiteJour } from './boite';
 import { confianceMensuelle, genererOffresEmploi } from './club/board';
 import { meilleureFormation } from './club/compo';
 import { financesHebdo, investissementsMensuels, masseSalariale } from './club/finances';
@@ -38,6 +39,7 @@ export function avancerJour(etat: EtatJeu): RapportJour {
   for (const m of matchsDuJour(etat)) {
     simulerMatch(etat, m);
     apresMatch(etat, m);
+    boiteApresMatch(etat, m);
     joues.push(m.id);
   }
   if (joues.length) verifierBarrages(etat);
@@ -63,6 +65,7 @@ export function avancerJour(etat: EtatJeu): RapportJour {
     nettoyerLibres(etat);
     for (const c of Object.values(etat.clubs)) if (!c.manager) c.tactique.formation = meilleureFormation(etat, c);
   }
+  boiteJour(etat);
   if (etat.jour === jourFinSaison(etat.saison)) finDeSaison(etat);
   const rapport = { jour: etat.jour, matchs: joues };
   etat.jour += 1;

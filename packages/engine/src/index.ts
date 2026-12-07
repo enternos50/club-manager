@@ -6,9 +6,10 @@ export { creerPartie, mettreAJourPartie, configParDefaut, idClubCree, clubsDispo
 export { avancerJour, avancerJusquAuProchainMatch, avancerJusqua, matchsDuJour, prochainMatch, simulerSaisons } from './jeu';
 export { appliquerCommande, type Commande, type ResultatCommande } from './commandes';
 export { cotesChampionnat } from './simulation/cotes';
+export { messagesPour, nbNonLus, CATEGORIES_BOITE } from './boite';
 export { actualitesPour, fichePour, offresPour } from './vues';
 export { estimation, projection } from './joueurs/recrutement';
-export { compoAuto, forceEquipe, forceReference, noteEffective } from './club/compo';
+export { compoAuto, forceEquipe, forceReference, lignesDesTitulaires, noteEffective, ordonnerOnze } from './club/compo';
 export { cotes, lambdas, simulerMatch } from './match/simulation';
 export { CHAMPIONNATS, COUPES_NATIONALES, COUPES_EUROPE } from './competitions/creation';
 export { formaterDate, libelleSaison, mercatoOuvert, dateDe, jourDe } from './dates';

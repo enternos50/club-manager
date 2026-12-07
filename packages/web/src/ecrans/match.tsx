@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
+import { Ambulance, CircleCheck, CircleDot, CircleX, Goal, RefreshCw, Star } from 'lucide-preact';
+import type { LucideIcon } from 'lucide-preact';
 import { coteAvantMatch, formaterDate, type EtatJeu, type EvenementMatch, type Match } from '@club-manager/engine';
-import { MOI, useJeu } from '../jeu/session';
+import { intervenir, matchModifiable, MOI, useJeu } from '../jeu/session';
 import { Carte, Ecusson, NoteMatch, nomCompetition, Vide } from '../ui/commun';
 import { pourcent } from '../ui/aides';
 import { aller, lien } from '../ui/routeur';
@@ -23,6 +25,18 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
   const score = m.joue ? (enCours ? [buts(m.dom), buts(m.ext)] : m.score!) : null;
   const monClub = e.managers[MOI].club;
 
+  // En direct : le match en 2D occupe l'écran ; le récapitulatif vient après.
+  if (enCours) {
+    return (
+      <div class="pile">
+        <p class="m2d-titre muet">{nomCompetition(e, m.comp)} · {m.tour} · {m.neutre ? 'Terrain neutre' : dom.stade.nom}</p>
+        <Match2D etat={e} m={m} monClub={monClub} modifiable={matchModifiable() === m.id}
+          onMinute={setMinute} onPasser={() => setMinute(999)}
+          onIntervenir={(iv) => { if (monClub) intervenir({ ...iv, club: monClub }); }} />
+      </div>
+    );
+  }
+
   return (
     <div class="pile">
       <section class="carte tableau-score">
@@ -38,11 +52,8 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
           <a class="equipe" href={lien(`club/${ext.id}`)}><Ecusson club={ext} taille={56} /><strong>{ext.nom}</strong></a>
         </div>
         <p class="muet">{m.neutre ? 'Terrain neutre' : dom.stade.nom}</p>
-        {enCours && <button class="secondaire" onClick={() => setMinute(999)}>Passer ⏩</button>}
         {!m.joue && <Pronostic etat={e} m={m} />}
       </section>
-
-      {enCours && <Match2D etat={e} m={m} onMinute={setMinute} />}
 
       {m.joue && (
         <div class="grille-2">
@@ -86,7 +97,7 @@ function Pronostic({ etat, m }: { etat: EtatJeu; m: Match }) {
   );
 }
 
-const ICONES: Partial<Record<EvenementMatch['type'], string>> = { but: '⚽', blessure: '🚑', remplacement: '🔄', poteau: '🥅' };
+const ICONES: Partial<Record<EvenementMatch['type'], LucideIcon>> = { but: CircleDot, blessure: Ambulance, remplacement: RefreshCw, poteau: Goal };
 
 function Chronologie({ etat, m, evts }: { etat: EtatJeu; m: Match; evts: EvenementMatch[] }) {
   const nom = (id?: string) => (id ? etat.joueurs[id]?.nom ?? '?' : '');
@@ -99,7 +110,7 @@ function Chronologie({ etat, m, evts }: { etat: EtatJeu; m: Match; evts: Eveneme
         {affiches.map((ev, i) => (
           <li key={i} class={ev.club === m.dom ? 'gauche' : 'droite'}>
             <span class="min">{ev.minute}'</span>
-            <span>{ICONES[ev.type]} {ev.type === 'remplacement'
+            <span>{(() => { const I = ICONES[ev.type]!; return <I size={16} class="ic" />; })()} {ev.type === 'remplacement'
               ? <>{nom(ev.joueur)} <small class="muet">remplace {nom(ev.remplace)}</small></>
               : ev.type === 'but' ? <><strong>{nom(ev.joueur)}</strong>{ev.passeur && <small class="muet"> (passe de {nom(ev.passeur)})</small>}</>
                 : ev.type === 'poteau' ? <>Poteau pour {nom(ev.joueur)}</>
@@ -111,7 +122,7 @@ function Chronologie({ etat, m, evts }: { etat: EtatJeu; m: Match; evts: Eveneme
         <>
           <h4>Tirs au but</h4>
           <ul class="chronologie">
-            {tab.map((ev, i) => <li key={i} class={ev.club === m.dom ? 'gauche' : 'droite'}><span>{ev.reussi ? '✅' : '❌'} {nom(ev.joueur)}</span></li>)}
+            {tab.map((ev, i) => <li key={i} class={ev.club === m.dom ? 'gauche' : 'droite'}><span>{ev.reussi ? <CircleCheck size={16} class="ic vert" /> : <CircleX size={16} class="ic rouge" />} {nom(ev.joueur)}</span></li>)}
           </ul>
         </>
       )}
@@ -154,7 +165,7 @@ function Compo({ etat, m, cote }: { etat: EtatJeu; m: Match; cote: 'dom' | 'ext'
           <li key={id} class={i >= ids.length ? 'entre' : ''}>
             <a href={lien(`joueur/${id}`)}>{j?.nom ?? '?'}</a>
             {i >= ids.length && <small class="muet"> (entré)</small>}
-            {' '}{'⚽'.repeat(butsDe(id))}{id === meilleur ? ' ⭐' : ''}
+            {' '}{Array.from({ length: butsDe(id) }, (_, k) => <CircleDot key={k} size={14} class="ic" />)}{id === meilleur ? <> <Star size={14} class="ic" fill="currentColor" /></> : null}
             {notes[id] !== undefined && <NoteMatch n={notes[id]} />}
           </li>
         );

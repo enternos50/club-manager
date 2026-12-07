@@ -1,12 +1,13 @@
 /**
  * Attributs « de carte » d'un joueur (vitesse, tir, passe, dribble, défense, physique).
  *
- * Le moteur ne raisonne qu'avec la note globale et le poste : ces attributs en sont déduits,
- * de façon stable pour un joueur donné (même joueur = mêmes attributs), pour l'affichage
- * et pour la mise en scène du match en 2D. Ils ne changent pas les résultats.
+ * Ils sont déduits de la note globale et du poste, de façon stable pour un joueur donné (même joueur =
+ * mêmes attributs), avec l'âge et une part individuelle. Ils comptent dans les résultats : le profil d'un
+ * joueur pour la ligne où il joue (bonusProfil) s'ajoute à sa note effective, le tir pèse dans le choix
+ * des buteurs et la passe dans celui des passeurs.
  */
 import { borner, rng } from '../rng';
-import type { Joueur } from '../types';
+import type { Joueur, Ligne } from '../types';
 
 export type CleAttribut = 'VIT' | 'TIR' | 'PAS' | 'DRI' | 'DEF' | 'PHY';
 export type CleAttributGardien = 'PLO' | 'MAI' | 'PIE' | 'REF' | 'VIT' | 'PLA';
@@ -39,7 +40,20 @@ const PROFIL_GARDIEN: Record<CleAttributGardien, number> = { PLO: 1, MAI: -1, PI
 const ORDRE: CleAttribut[] = ['VIT', 'TIR', 'PAS', 'DRI', 'DEF', 'PHY'];
 const ORDRE_GARDIEN: CleAttributGardien[] = ['PLO', 'MAI', 'PIE', 'REF', 'VIT', 'PLA'];
 
+const cache = new Map<string, AttributsCarte>();
+
 export function attributsCarte(j: Joueur): AttributsCarte {
+  const cle = `${j.id}|${j.note}|${j.age}|${j.ligne}|${j.postes[0]}`;
+  let a = cache.get(cle);
+  if (!a) {
+    if (cache.size > 20000) cache.clear();
+    a = calculerAttributs(j);
+    cache.set(cle, a);
+  }
+  return a;
+}
+
+function calculerAttributs(j: Joueur): AttributsCarte {
   const r = rng('attributs', j.id);
   const note = j.note;
   // la vitesse baisse avec l'âge, le physique monte jusqu'à 30 ans
@@ -58,4 +72,38 @@ export function attributsCarte(j: Joueur): AttributsCarte {
 export function attribut(j: Joueur, cle: CleAttribut): number {
   const a = attributsCarte(j);
   return a.valeurs.find(([c]) => c === cle)?.[1] ?? j.note;
+}
+
+/** Poids des attributs selon la ligne jouée. */
+const POIDS_LIGNE: Record<Exclude<Ligne, 'G'>, Partial<Record<CleAttribut, number>>> = {
+  D: { DEF: 0.45, PHY: 0.25, VIT: 0.15, PAS: 0.15 },
+  M: { PAS: 0.4, DRI: 0.2, DEF: 0.15, PHY: 0.15, VIT: 0.1 },
+  A: { TIR: 0.4, DRI: 0.2, VIT: 0.2, PHY: 0.1, PAS: 0.1 },
+};
+/** Poste de référence de chaque ligne : un joueur « type » à ce poste a un bonus nul. */
+const REFERENCE: Record<Exclude<Ligne, 'G'>, string> = { D: 'CB', M: 'CM', A: 'ST' };
+const BONUS_MAX = 4;
+
+/**
+ * Bonus (ou malus) de profil d'un joueur pour une ligne : écart entre ses attributs pondérés pour cette
+ * ligne et ceux d'un joueur type de même note, borné à ±4. Un buteur au tir supérieur à sa note, un
+ * défenseur rapide et costaud, un gardien aux grands réflexes : bonus ; un joueur vieillissant et lent : malus.
+ */
+export function bonusProfil(j: Joueur, ligne: Ligne = j.ligne): number {
+  const a = attributsCarte(j);
+  const v = (c: string) => a.valeurs.find(([k]) => k === c)?.[1] ?? j.note;
+  if (ligne === 'G') {
+    if (!a.gardien) return 0;
+    const score = 0.35 * v('REF') + 0.25 * v('PLO') + 0.25 * v('PLA') + 0.15 * v('MAI');
+    const attendu = j.note + 0.35 * PROFIL_GARDIEN.REF + 0.25 * PROFIL_GARDIEN.PLO + 0.25 * PROFIL_GARDIEN.PLA + 0.15 * PROFIL_GARDIEN.MAI;
+    return borner(score - attendu, -BONUS_MAX, BONUS_MAX);
+  }
+  if (a.gardien) return 0;
+  const poids = POIDS_LIGNE[ligne];
+  // référence : le profil type de son propre poste quand il joue dans sa ligne (seules ses particularités
+  // comptent : âge, points forts, points faibles), sinon le poste type de la ligne jouée
+  const ref = (ligne === j.ligne ? PROFILS[j.postes[0]] : undefined) ?? PROFILS[REFERENCE[ligne]];
+  let score = 0, attendu = 0;
+  for (const [c, w] of Object.entries(poids) as [CleAttribut, number][]) { score += w * v(c); attendu += w * (j.note + ref[c]); }
+  return borner(score - attendu, -BONUS_MAX, BONUS_MAX);
 }

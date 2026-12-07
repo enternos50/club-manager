@@ -1,0 +1,282 @@
+/**
+ * Boîte mail du manager : joueurs, contrats, recrutement, offres reçues, blessures, direction.
+ * Tout est déterministe (tirages via `rng`) et stocké dans `etat.boite`.
+ */
+import { dateDe, mercatoOuvert } from './dates';
+import { rng } from './rng';
+import { moyenne } from './util';
+import type { CategorieBoite, Club, EtatJeu, Joueur, ManagerId, Match, MessageBoite, Offre } from './types';
+
+const MAX_PAR_MANAGER = 150;
+const DELAI_MEME_JOUEUR = 30;
+const MATCHS_PROMESSE = 3;
+
+export type NouveauMessage = Omit<MessageBoite, 'id' | 'jour' | 'lu'>;
+
+function boite(etat: EtatJeu): MessageBoite[] {
+  return (etat.boite ??= []);
+}
+
+/** Ajoute un message ; garde au plus MAX_PAR_MANAGER messages par manager (les plus anciens déjà lus partent d'abord). */
+export function ajouterMessage(etat: EtatJeu, m: NouveauMessage): MessageBoite {
+  const b = boite(etat);
+  let k = 0;
+  while (b.some((x) => x.id === `${m.manager}-${etat.jour}-${k}`)) k++;
+  const msg: MessageBoite = { ...m, id: `${m.manager}-${etat.jour}-${k}`, jour: etat.jour, lu: false };
+  b.push(msg);
+  let nb = b.filter((x) => x.manager === m.manager).length;
+  for (let i = 0; i < b.length && nb > MAX_PAR_MANAGER; ) {
+    const x = b[i];
+    const enAttente = x.suite !== undefined || (x.reponses && !x.reponseChoisie);
+    if (x.manager === m.manager && x.lu && !enAttente) { b.splice(i, 1); nb--; } else i++;
+  }
+  // garde-fou : même non lus, on ne dépasse pas le double
+  for (let i = 0; i < b.length && nb > 2 * MAX_PAR_MANAGER; ) { if (b[i].manager === m.manager) { b.splice(i, 1); nb--; } else i++; }
+  return msg;
+}
+
+export function messagesPour(etat: EtatJeu, manager: ManagerId): MessageBoite[] {
+  return boite(etat).filter((m) => m.manager === manager).reverse();
+}
+
+export function nbNonLus(etat: EtatJeu, manager: ManagerId): number {
+  return boite(etat).filter((m) => m.manager === manager && !m.lu).length;
+}
+
+function dejaRecu(etat: EtatJeu, manager: ManagerId, cle: string, depuis: number): boolean {
+  return boite(etat).some((m) => m.manager === manager && m.cle === cle && m.jour >= depuis);
+}
+
+function managersHumains(etat: EtatJeu): { manager: ManagerId; club: Club }[] {
+  const res: { manager: ManagerId; club: Club }[] = [];
+  for (const man of Object.values(etat.managers)) if (man.club && etat.clubs[man.club]?.manager === man.id) res.push({ manager: man.id, club: etat.clubs[man.club] });
+  return res;
+}
+
+const blesse = (etat: EtatJeu, j: Joueur) => !!j.blessure && j.blessure.jusqua > etat.jour;
+
+// ───────────────────────── Après un match ─────────────────────────
+
+export function boiteApresMatch(etat: EtatJeu, m: Match): void {
+  if (!m.compos || !m.notes) return;
+  for (const cote of ['dom', 'ext'] as const) {
+    const club = etat.clubs[m[cote]];
+    if (!club?.manager) continue;
+    const manager = club.manager;
+    const ont = new Set(m.compos[cote]);
+    traiterPromesses(etat, manager, club, ont);
+
+    // a) un bon joueur resté sur le banc réclame du temps de jeu
+    const r = rng(etat.graine, 'boite-temps', m.id, manager);
+    const top = club.effectif.map((id) => etat.joueurs[id]).filter(Boolean).sort((a, b) => b.note - a.note).slice(0, 15);
+    const candidats = top.filter((j) => !ont.has(j.id) && !blesse(etat, j) && (j.moisBanc >= 1 || j.tempsJeu < 0.45) && j.moral < 75
+      && !dejaRecu(etat, manager, `temps:${j.id}`, etat.jour - DELAI_MEME_JOUEUR));
+    if (candidats.length && r.chance(0.6)) {
+      const j = r.choisir(candidats);
+      ajouterMessage(etat, {
+        manager, categorie: 'joueur', expediteur: j.nom, joueur: j.id, cle: `temps:${j.id}`, lien: `joueur/${j.id}`,
+        sujet: 'Je voudrais jouer davantage',
+        corps: r.choisir([
+          `Coach, je me sens prêt et je commence à trouver le temps long sur le banc. J'aimerais savoir quelle place tu me réserves dans ton équipe.`,
+          `Je m'entraîne dur chaque jour, mais je ne joue pas assez. J'ai besoin de temps de jeu, sinon je vais devoir réfléchir à mon avenir.`,
+        ]),
+        reponses: [
+          { id: 'chance', texte: 'Tu auras ta chance très bientôt' },
+          { id: 'entrainement', texte: "Gagne ta place à l'entraînement" },
+          { id: 'vente', texte: "Si tu n'es pas content, je te mets sur la liste des transferts" },
+        ],
+      });
+    }
+
+    // b) l'homme du match remercie le coach
+    const r2 = rng(etat.graine, 'boite-homme', m.id, manager);
+    let meilleur: Joueur | null = null;
+    for (const id of ont) {
+      const j = etat.joueurs[id];
+      if (!j || j.clubId !== club.id) continue;
+      if (!meilleur || (m.notes[id] ?? 0) > (m.notes[meilleur.id] ?? 0)) meilleur = j;
+    }
+    if (meilleur && (m.notes[meilleur.id] ?? 0) >= 7.8 && r2.chance(0.5)) {
+      const adv = etat.clubs[m.dom === club.id ? m.ext : m.dom];
+      ajouterMessage(etat, {
+        manager, categorie: 'joueur', expediteur: meilleur.nom, joueur: meilleur.id, lien: `joueur/${meilleur.id}`,
+        sujet: 'Merci pour ta confiance',
+        corps: r2.choisir([
+          `Quel match contre ${adv.court} ! Merci de m'avoir fait confiance, je suis fier de porter ce maillot.`,
+          `Content de ma prestation contre ${adv.court}. Je continuerai à tout donner pour l'équipe.`,
+        ]),
+        reponses: [{ id: 'bravo', texte: 'Bravo, continue comme ça' }, { id: 'concentre', texte: 'Reste concentré' }],
+      });
+    }
+  }
+}
+
+/** Promesses de temps de jeu : le joueur doit jouer dans les 3 matchs qui suivent. */
+function traiterPromesses(etat: EtatJeu, manager: ManagerId, club: Club, ont: Set<string>): void {
+  for (const msg of boite(etat)) {
+    if (msg.manager !== manager || msg.suite?.type !== 'promesse-temps') continue;
+    const id = String(msg.suite.donnees?.joueur ?? msg.joueur);
+    const j = etat.joueurs[id];
+    if (!j || j.clubId !== club.id) { msg.suite = undefined; continue; }
+    if (ont.has(id)) { msg.suite = undefined; continue; }
+    const restants = Number(msg.suite.donnees?.restants ?? MATCHS_PROMESSE) - 1;
+    if (restants > 0) { msg.suite.donnees = { ...msg.suite.donnees, restants }; continue; }
+    msg.suite = undefined;
+    j.moral = Math.max(5, j.moral - 15);
+    ajouterMessage(etat, {
+      manager, categorie: 'joueur', expediteur: j.nom, joueur: j.id, lien: `joueur/${j.id}`,
+      sujet: "Tu m'avais promis…",
+      corps: `Tu m'avais promis que j'aurais ma chance et je n'ai toujours pas joué. Je me sens trahi, coach. Je ne comprends pas.`,
+    });
+  }
+}
+
+// ───────────────────────── Jour par jour ─────────────────────────
+
+/** À appeler une fois par jour (contrats, recrutement, direction, promesses périmées). */
+export function boiteJour(etat: EtatJeu): void {
+  const d = dateDe(etat.jour);
+  for (const { manager, club } of managersHumains(etat)) {
+    for (const msg of boite(etat)) {
+      if (msg.manager === manager && msg.suite?.jusqua !== undefined && msg.suite.jusqua < etat.jour) msg.suite = undefined;
+    }
+    const joueurs = club.effectif.map((id) => etat.joueurs[id]).filter(Boolean);
+
+    // Contrats qui se terminent en juin
+    if (d.jour === 1 && (d.mois === 1 || d.mois === 4)) {
+      for (const j of joueurs) {
+        if (j.pret || !j.contrat || j.contrat.fin !== etat.saison) continue;
+        const cle = `contrat:${j.id}:${etat.saison}:${d.mois}`;
+        if (dejaRecu(etat, manager, cle, etat.jour - 10)) continue;
+        const r = rng(etat.graine, 'boite-contrat', j.id, etat.jour);
+        ajouterMessage(etat, {
+          manager, categorie: 'contrat', expediteur: r.chance(0.5) ? j.nom : `Agent de ${j.nom}`, joueur: j.id, cle, lien: `joueur/${j.id}`,
+          sujet: 'Mon contrat se termine en juin',
+          corps: d.mois === 1
+            ? `Mon contrat arrive à échéance en juin prochain. Je voudrais savoir quels sont tes projets me concernant avant que d'autres clubs ne s'intéressent à moi.`
+            : `Il ne reste que quelques mois à mon contrat et nous n'avons toujours pas discuté. Il serait temps de parler de la suite.`,
+          reponses: [{ id: 'bientot', texte: 'On en parle bientôt' }, { id: 'nonprolong', texte: 'Je ne compte pas te prolonger' }],
+        });
+      }
+    }
+
+    // Intérêt d'un joueur pendant le mercato (une fois par semaine)
+    if (d.jourSemaine === 1 && mercatoOuvert(etat.jour)) recrutement(etat, manager, club, joueurs);
+
+    // Direction : confiance en baisse (au plus une fois par mois)
+    const man = etat.managers[manager];
+    if (d.jour === 1 && man.confiance < 35 && !dejaRecu(etat, manager, 'confiance', etat.jour - 28)) {
+      ajouterMessage(etat, {
+        manager, categorie: 'direction', expediteur: 'Direction du club', cle: 'confiance',
+        sujet: 'La direction est inquiète',
+        corps: `La direction commence à douter de ta capacité à atteindre les objectifs fixés pour ${club.nom}. Il faut redresser la situation rapidement.`,
+      });
+    }
+  }
+}
+
+function recrutement(etat: EtatJeu, manager: ManagerId, club: Club, joueurs: Joueur[]): void {
+  const r = rng(etat.graine, 'boite-recrut', manager, etat.jour);
+  if (!r.chance(0.6)) return;
+  const moy = moyenne(joueurs.map((j) => j.note));
+  const candidats = Object.values(etat.joueurs).filter((j) => j.clubId !== club.id && !j.pret && j.note >= moy - 3 && j.note <= moy + 4
+    && !(j.clubId && etat.clubs[j.clubId]?.manager)
+    && (j.clubId === null || j.enVente || j.contrat?.fin === etat.saison)
+    && !dejaRecu(etat, manager, `recrut:${j.id}`, etat.jour - 60));
+  if (!candidats.length) return;
+  const j = r.choisir(candidats);
+  const situation = j.clubId === null ? 'libre de tout contrat' : j.enVente ? 'sur la liste des transferts' : 'en fin de contrat';
+  ajouterMessage(etat, {
+    manager, categorie: 'recrutement', expediteur: `Agent de ${j.nom}`, joueur: j.id, cle: `recrut:${j.id}`, lien: `joueur/${j.id}`,
+    sujet: `${j.nom} aimerait rejoindre ${club.court}`,
+    corps: `Bonjour coach, mon client ${j.nom} (${j.age} ans, ${Math.round(j.note)} de note), ${situation}, serait très intéressé par ${club.nom}. Si tu veux en savoir plus, je suis à ta disposition.`,
+    reponses: [{ id: 'conditions', texte: 'Envoie-moi ses conditions' }, { id: 'pas-interesse', texte: 'Pas intéressé' }],
+  });
+}
+
+// ───────────────────────── Événements ─────────────────────────
+
+/** Une offre vient d'être déposée pour un joueur d'un club humain. */
+export function boiteOffreRecue(etat: EtatJeu, o: Offre): void {
+  const vendeur = o.vendeur ? etat.clubs[o.vendeur] : null;
+  const manager = vendeur?.manager;
+  if (!manager) return;
+  const acheteur = etat.clubs[o.acheteur];
+  const j = etat.joueurs[o.joueur];
+  ajouterMessage(etat, {
+    manager, categorie: 'transfert', expediteur: acheteur.nom, joueur: j.id, lien: 'mercato/recues',
+    sujet: o.type === 'pret' ? `Demande de prêt pour ${j.nom}` : `Offre pour ${j.nom}`,
+    corps: o.type === 'pret'
+      ? `${acheteur.nom} voudrait prendre ${j.nom} en prêt. Tu peux répondre depuis l'écran des offres reçues.`
+      : `${acheteur.nom} a fait une offre pour ${j.nom}. Tu peux l'accepter, la refuser ou faire une contre-proposition depuis l'écran des offres reçues.`,
+  });
+}
+
+/** Un joueur d'un club humain vient de se blesser. */
+export function boiteBlessure(etat: EtatJeu, j: Joueur, libelle: string, duree: string): void {
+  const manager = j.clubId ? etat.clubs[j.clubId]?.manager : null;
+  if (!manager) return;
+  ajouterMessage(etat, {
+    manager, categorie: 'medical', expediteur: 'Staff médical', joueur: j.id, lien: `joueur/${j.id}`,
+    sujet: `${j.nom} est blessé`,
+    corps: `${j.nom} souffre de ${libelle}. Durée d'indisponibilité estimée : ${duree}.`,
+  });
+}
+
+/** Objectif de la direction (début de saison). */
+export function boiteObjectif(etat: EtatJeu, manager: ManagerId, clubNom: string, libelle: string): void {
+  ajouterMessage(etat, {
+    manager, categorie: 'direction', expediteur: 'Direction du club',
+    sujet: 'Objectif de la saison',
+    corps: `Pour cette saison, la direction de ${clubNom} te fixe l'objectif suivant : ${libelle.toLowerCase()}. Nous comptons sur toi.`,
+  });
+}
+
+// ───────────────────────── Réponses ─────────────────────────
+
+export function lireMessage(etat: EtatJeu, manager: ManagerId, id: string): boolean {
+  const m = boite(etat).find((x) => x.id === id && x.manager === manager);
+  if (!m) return false;
+  m.lu = true;
+  return true;
+}
+
+export function toutLire(etat: EtatJeu, manager: ManagerId): void {
+  for (const m of boite(etat)) if (m.manager === manager) m.lu = true;
+}
+
+/** Applique la réponse du manager. Renvoie le message de retour, ou une erreur. */
+export function repondre(etat: EtatJeu, manager: ManagerId, id: string, reponse: string): { ok: boolean; message: string } {
+  const m = boite(etat).find((x) => x.id === id && x.manager === manager);
+  if (!m) return { ok: false, message: 'Message introuvable.' };
+  if (!m.reponses?.length) return { ok: false, message: 'Ce message ne demande pas de réponse.' };
+  if (m.reponseChoisie) return { ok: false, message: 'Tu as déjà répondu à ce message.' };
+  const choix = m.reponses.find((r) => r.id === reponse);
+  if (!choix) return { ok: false, message: 'Réponse inconnue.' };
+  m.reponseChoisie = choix.id;
+  m.lu = true;
+  const j = m.joueur ? etat.joueurs[m.joueur] : undefined;
+  const clubId = etat.managers[manager]?.club;
+  const monJoueur = !!j && !!clubId && j.clubId === clubId;
+  const moral = (delta: number) => { if (monJoueur) j!.moral = Math.max(5, Math.min(100, j!.moral + delta)); };
+
+  switch (choix.id) {
+    case 'chance':
+      moral(8);
+      if (monJoueur) m.suite = { type: 'promesse-temps', jusqua: etat.jour + 90, donnees: { joueur: j!.id, restants: MATCHS_PROMESSE } };
+      break;
+    case 'entrainement': moral(-3); break;
+    case 'vente':
+      moral(-12);
+      if (monJoueur && !j!.pret) { j!.enVente = true; j!.prixVente = Math.round(j!.valeur); }
+      break;
+    case 'bravo': moral(4); break;
+    case 'concentre': moral(1); break;
+    case 'bientot': moral(3); break;
+    case 'nonprolong': moral(-10); break;
+    default: break; // « conditions », « pas intéressé » : simple réponse
+  }
+  return { ok: true, message: 'Réponse envoyée.' };
+}
+
+export const CATEGORIES_BOITE: CategorieBoite[] = ['joueur', 'contrat', 'recrutement', 'transfert', 'direction', 'medical'];

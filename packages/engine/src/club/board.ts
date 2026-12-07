@@ -6,6 +6,7 @@ import { CHAMPIONNATS, clubsDuChampionnat } from '../competitions/creation';
 import { rangDans } from '../competitions/competition';
 import { formaterDate } from '../dates';
 import { borner, rng } from '../rng';
+import { boiteObjectif } from '../boite';
 import { actualite } from '../util';
 import { forceReference } from './compo';
 import type { Club, ClubId, EtatJeu, Manager, Match, Objectif } from '../types';
@@ -117,6 +118,7 @@ export function fixerObjectifs(etat: EtatJeu): void {
     man.objectif = objectifPour(etat, etat.clubs[man.club]);
     man.confiance = Math.max(man.confiance, 45);
     actualite(etat, 'board', `Objectif de la direction : ${man.objectif.libelle}.`, [man.club], man.id);
+    boiteObjectif(etat, man.id, etat.clubs[man.club].nom, man.objectif.libelle);
   }
 }
 

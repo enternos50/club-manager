@@ -5,6 +5,7 @@
 import { debutSaison, mercatoOuvert } from '../dates';
 import { rng } from '../rng';
 import { actualite, actualiteSiHumain, ajouterALEffectif, enregistrerMouvement, estHumain, formaterMontant, retirerDeLEffectif } from '../util';
+import { boiteOffreRecue } from '../boite';
 import { reponseClubPret, reponseClubTransfert, reponseJoueur, utiliteOffre } from './negociation';
 import { budgetTransferts, margeSalariale } from '../club/finances';
 import type { Club, ClubId, EtatJeu, Joueur, Offre, StatutOffre, TempsDeJeu, TypeOffre } from '../types';
@@ -70,7 +71,10 @@ export function deposerOffre(etat: EtatJeu, acheteurId: ClubId, p: ParamsOffre):
     // Les offres concurrentes sont étudiées ensemble.
     o.decision = concurrente ? Math.max(concurrente.decision, etat.jour + 1) : etat.jour + (estHumain(etat, vendeur) ? 3 : r.entier(1, 3));
     journal(etat, o, type === 'pret' ? `Proposition de prêt envoyée (${Math.round(o.pret!.partSalaire * 100)} % du salaire).` : `Offre de ${formaterMontant(montant)} envoyée.`);
-    if (estHumain(etat, vendeur)) actualite(etat, 'offre', `${acheteur.nom} fait une offre pour ${j.nom} : ${type === 'pret' ? 'prêt' : formaterMontant(montant)}.`, [vendeur!], etat.clubs[vendeur!].manager);
+    if (estHumain(etat, vendeur)) {
+      actualite(etat, 'offre', `${acheteur.nom} fait une offre pour ${j.nom} : ${type === 'pret' ? 'prêt' : formaterMontant(montant)}.`, [vendeur!], etat.clubs[vendeur!].manager);
+      boiteOffreRecue(etat, o);
+    }
   } else {
     o.decision = etat.jour + r.entier(1, 2);
     journal(etat, o, type === 'clause' ? `Clause libératoire de ${formaterMontant(montant)} payée : le joueur doit donner son accord.` : `Proposition de contrat envoyée au joueur libre${prime > 0 ? ` (prime à la signature : ${formaterMontant(prime)})` : ''}.`);

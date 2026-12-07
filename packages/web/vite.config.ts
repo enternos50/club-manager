@@ -29,5 +29,7 @@ function serviceWorker(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [preact(), serviceWorker()],
+  // lucide-preact tire preact 11 à la racine : une seule copie, sinon ses icônes ne s'affichent pas
+  resolve: { dedupe: ['preact'] },
   build: { target: 'es2022', chunkSizeWarningLimit: 2000 },
 });

@@ -202,6 +202,18 @@ export interface Match {
   compos: { dom: JoueurId[]; ext: JoueurId[] } | null;
   notes: Record<JoueurId, number> | null;
   cotes: [number, number, number] | null; // V/N/D vues du domicile
+  /** changements faits en direct par un manager humain (tactique, remplacements) */
+  interventions?: Intervention[];
+}
+
+/** Changement fait en direct : à partir de `minute`, le club joue avec ces onze, cette formation et ce style. */
+export interface Intervention {
+  minute: number;
+  club: ClubId;
+  formation: Formation;
+  style: Style;
+  /** les onze sur le terrain, dans l'ordre des postes de la formation ; les nouveaux entrent depuis le banc */
+  titulaires: JoueurId[];
 }
 
 export interface LigneClassement {
@@ -308,6 +320,31 @@ export interface Actualite {
   prive: ManagerId | null;
 }
 
+// ───────────────────────── Boîte mail ─────────────────────────
+
+export type CategorieBoite = 'joueur' | 'contrat' | 'recrutement' | 'transfert' | 'direction' | 'medical';
+
+export interface MessageBoite {
+  id: string;
+  jour: number;
+  manager: ManagerId;
+  categorie: CategorieBoite;
+  /** nom affiché : joueur, « Direction du club », « Staff médical », « Agent de X »… */
+  expediteur: string;
+  joueur?: JoueurId;
+  sujet: string;
+  corps: string;
+  lu: boolean;
+  reponses?: { id: string; texte: string }[];
+  reponseChoisie?: string;
+  /** route de l'interface, par exemple « joueur/j123 » ou « mercato/recues » */
+  lien?: string;
+  /** engagement en cours (promesse faite au joueur) */
+  suite?: { type: string; jusqua?: number; donnees?: Record<string, unknown> };
+  /** clé interne pour éviter les doublons (même type de message sur la même cause) */
+  cle?: string;
+}
+
 // ───────────────────────── Configuration et état ─────────────────────────
 
 export interface ClubCreeConfig {
@@ -355,6 +392,8 @@ export interface EtatJeu {
   offresEmploi: OffreEmploi[];
   managers: Record<ManagerId, Manager>;
   actualites: Actualite[];
+  /** boîte mail des managers humains */
+  boite: MessageBoite[];
   palmares: Palmares[];
   /** compteurs pour générer des identifiants uniques */
   compteurs: { joueur: number; offre: number; match: number };

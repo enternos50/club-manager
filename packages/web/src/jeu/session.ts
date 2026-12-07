@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import {
   actionsEnAttente, appliquerCommande, avancerJour, creerPartie, mercatoOuvert, mettreAJourPartie, offreActive, prochainMatch,
-  type Commande, type ConfigPartie, type DonneesBase, type EtatJeu, type MatchId, type ResultatCommande,
+  type Commande, type ConfigPartie, type DonneesBase, type EtatJeu, type Intervention, type MatchId, type ResultatCommande,
 } from '@club-manager/engine';
 import baseUrl from '../../../../data/base-2025-26.json?url';
 import { enregistrer } from './sauvegarde';
@@ -145,6 +145,7 @@ export async function continuer(): Promise<ResultatAvancee> {
   occupe = true;
   notifier();
   const res: ResultatAvancee = { match: null, arret: null, nouvelleSaison: false };
+  direct = null;
   try {
     const moi = e.managers[MOI];
     const saison = e.saison;
@@ -166,6 +167,8 @@ export async function continuer(): Promise<ResultatAvancee> {
     const mercatoAuDepart = mercatoOuvert(e.jour) !== null;
     const mesOffres = e.offres.filter((o) => o.acheteur === clubInitial && offreActive(o));
     for (let i = 0; i < maxJours; i++) {
+      // la veille de notre match, on garde une copie pour pouvoir le rejouer avec nos changements en direct
+      if (cible && e.jour === cible.jour) direct = { match: cible.id, avant: structuredClone(e), interventions: [] };
       const r = avancerJour(e);
       if (cible && r.matchs.includes(cible.id)) { res.match = cible.id; break; }
       const finie = mesOffres.find((o) => !offreActive(o));
@@ -196,6 +199,7 @@ export async function continuer(): Promise<ResultatAvancee> {
 export async function avancerJours(n: number): Promise<void> {
   const e = partie();
   if (occupe) return;
+  direct = null;
   occupe = true;
   try {
     for (let i = 0; i < n; i++) {
@@ -207,6 +211,31 @@ export async function avancerJours(n: number): Promise<void> {
     notifier();
     sauvegarderBientot();
   }
+}
+
+// ───────────────────────── Match en direct ─────────────────────────
+
+let direct: { match: MatchId; avant: EtatJeu; interventions: Intervention[] } | null = null;
+
+/** Notre match qu'on peut encore modifier en direct (celui qu'on vient de lancer), ou null. */
+export function matchModifiable(): MatchId | null {
+  return direct?.match ?? null;
+}
+
+/**
+ * Changement en direct (tactique, remplacements) : on rejoue la journée du match à partir de la copie
+ * gardée, avec ce changement. Tout ce qui précède sa minute reste identique.
+ */
+export function intervenir(iv: Intervention): boolean {
+  if (!direct || !etat) return false;
+  direct.interventions = [...direct.interventions.filter((x) => x.club !== iv.club || x.minute < iv.minute), iv];
+  const neuf = structuredClone(direct.avant);
+  neuf.matchs[direct.match].interventions = direct.interventions;
+  avancerJour(neuf);
+  etat = neuf;
+  notifier();
+  sauvegarderBientot();
+  return true;
 }
 
 export function rafraichir(): void {

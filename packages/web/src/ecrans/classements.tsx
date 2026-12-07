@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
+import { ChevronLeft, ChevronRight, Trophy } from 'lucide-preact';
 import {
   CHAMPIONNATS, COUPES_NATIONALES, cotesChampionnat, formaterDate, libelleSaison,
   type Competition, type EtatJeu, type LigneClassement, type Zone,
@@ -145,9 +146,9 @@ function Resultats({ etat, comp }: { etat: EtatJeu; comp: Competition }) {
   return (
     <div>
       <div class="navigation-tour">
-        <button class="petit secondaire" disabled={idx <= 0} onClick={() => setTour(tours[idx - 1])}>◀</button>
+        <button class="petit secondaire" disabled={idx <= 0} onClick={() => setTour(tours[idx - 1])}><ChevronLeft size={16} /></button>
         <strong>{tour}</strong>{liste[0] && <small class="muet"> · {formaterDate(liste[0].jour)}</small>}
-        <button class="petit secondaire" disabled={idx >= tours.length - 1} onClick={() => setTour(tours[idx + 1])}>▶</button>
+        <button class="petit secondaire" disabled={idx >= tours.length - 1} onClick={() => setTour(tours[idx + 1])}><ChevronRight size={16} /></button>
       </div>
       <ul class="liste-resultats">
         {liste.map((m) => (
@@ -189,7 +190,7 @@ function Tours({ etat, comp }: { etat: EtatJeu; comp: Competition }) {
   if (!tours.length) return <Vide>Le tirage n'a pas encore eu lieu.</Vide>;
   return (
     <div class="tours">
-      {comp.vainqueur && <p class="vainqueur">🏆 Vainqueur : <NomClub etat={etat} id={comp.vainqueur} /></p>}
+      {comp.vainqueur && <p class="vainqueur"><Trophy size={18} class="ic" /> Vainqueur : <NomClub etat={etat} id={comp.vainqueur} /></p>}
       {[...tours].reverse().map((t) => (
         <div key={t.nom} class="tour">
           <h4>{t.nom} <small class="muet">{t.jours.map((j) => formaterDate(j)).join(' / ')}</small></h4>
