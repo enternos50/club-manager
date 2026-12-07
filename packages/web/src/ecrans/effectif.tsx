@@ -1,7 +1,9 @@
 import { useState } from 'preact/hooks';
 import { joueursDuClub, resumeFinances, type Ligne } from '@club-manager/engine';
 import { MOI, useJeu } from '../jeu/session';
-import { Carte, montant, Onglets, Vide } from '../ui/commun';
+import { Carte, LIGNES_PLURIEL, montant, Onglets, Vide } from '../ui/commun';
+import { CarteJoueur } from '../ui/carte-joueur';
+import { aller } from '../ui/routeur';
 import { TableJoueurs } from '../ui/table-joueurs';
 
 type Filtre = 'tous' | Ligne | 'pretes';
@@ -11,6 +13,8 @@ export function Effectif() {
   const e = etat!;
   const clubId = e.managers[MOI].club;
   const [filtre, setFiltre] = useState<Filtre>('tous');
+  const [vue, setVue] = useState<'cartes' | 'liste'>(() => (localStorage.getItem('cm-vue-effectif') as 'cartes' | 'liste') ?? 'cartes');
+  const changerVue = (v: 'cartes' | 'liste') => { setVue(v); try { localStorage.setItem('cm-vue-effectif', v); } catch { /* */ } };
   if (!clubId) return <Vide>Tu n'as pas de club.</Vide>;
   const club = e.clubs[clubId];
   const tous = joueursDuClub(e, clubId);
@@ -30,7 +34,23 @@ export function Effectif() {
       </div>
       <Carte>
         <Onglets valeur={filtre} changer={setFiltre} choix={[['tous', 'Tous'], ['G', 'Gardiens'], ['D', 'Défenseurs'], ['M', 'Milieux'], ['A', 'Attaquants'], ['pretes', `Prêtés (${pretes.length})`]]} />
-        {liste.length === 0 ? <Vide>Aucun joueur.</Vide> : (
+        <div class="bascule-vue"><Onglets valeur={vue} changer={changerVue} choix={[['cartes', 'Cartes'], ['liste', 'Liste']]} /></div>
+        {liste.length === 0 ? <Vide>Aucun joueur.</Vide> : vue === 'cartes' ? (
+          <div class="pile">
+            {(['G', 'D', 'M', 'A'] as Ligne[]).map((l) => {
+              const js = liste.filter((j) => j.ligne === l).sort((a, b) => b.note - a.note);
+              if (!js.length) return null;
+              return (
+                <section key={l}>
+                  <h4>{LIGNES_PLURIEL[l]} ({js.length})</h4>
+                  <div class="grille-cartes">
+                    {js.map((j) => <CarteJoueur key={j.id} etat={e} j={j} monClub={clubId} energie={filtre !== 'pretes'} onClick={() => aller(`joueur/${j.id}`)} />)}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        ) : (
           <TableJoueurs etat={e} joueurs={liste} options={{ monClub: clubId, energie: filtre !== 'pretes', salaire: true, stats: true, club: filtre === 'pretes' }} />
         )}
         <p class="muet petit-texte">Pot. = potentiel estimé par tes recruteurs (fourchette). ↘ = déclin attendu pour les joueurs de 29 ans et plus. Touche un joueur pour sa fiche.</p>

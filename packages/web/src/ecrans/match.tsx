@@ -4,8 +4,7 @@ import { MOI, useJeu } from '../jeu/session';
 import { Carte, Ecusson, NoteMatch, nomCompetition, Vide } from '../ui/commun';
 import { pourcent } from '../ui/aides';
 import { aller, lien } from '../ui/routeur';
-
-const DUREE_DIRECT = 14_000; // ms pour un match de 90 minutes
+import { Match2D } from '../match2d/Match2D';
 
 export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
   const { etat } = useJeu();
@@ -14,19 +13,7 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
   const finale = m ? (m.tab ? 125 : m.prolongation ? 120 : 90) : 90;
   const [minute, setMinute] = useState(direct ? 0 : 999);
 
-  useEffect(() => {
-    if (!direct || !m?.joue) return;
-    setMinute(0);
-    const debut = performance.now();
-    let anim = 0;
-    const pas = () => {
-      const mn = Math.floor(((performance.now() - debut) / DUREE_DIRECT) * 90);
-      setMinute(mn);
-      if (mn <= finale) anim = requestAnimationFrame(pas);
-    };
-    anim = requestAnimationFrame(pas);
-    return () => cancelAnimationFrame(anim);
-  }, [id, direct]);
+  useEffect(() => { setMinute(direct ? 0 : 999); }, [id, direct]);
 
   if (!m) return <Vide>Match introuvable (les matchs des saisons passées ne sont pas conservés).</Vide>;
   const dom = e.clubs[m.dom], ext = e.clubs[m.ext];
@@ -54,6 +41,8 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
         {enCours && <button class="secondaire" onClick={() => setMinute(999)}>Passer ⏩</button>}
         {!m.joue && <Pronostic etat={e} m={m} />}
       </section>
+
+      {enCours && <Match2D etat={e} m={m} onMinute={setMinute} />}
 
       {m.joue && (
         <div class="grille-2">
@@ -133,8 +122,8 @@ function Chronologie({ etat, m, evts }: { etat: EtatJeu; m: Match; evts: Eveneme
 function Stats({ m }: { m: Match }) {
   const compte = (club: string, types: EvenementMatch['type'][]) => m.evenements.filter((ev) => ev.club === club && types.includes(ev.type)).length;
   const lignes: [string, number, number][] = [
-    ['Tirs', compte(m.dom, ['but', 'occasion', 'arret', 'poteau']), compte(m.ext, ['but', 'occasion', 'arret', 'poteau'])],
-    ['Tirs cadrés', compte(m.dom, ['but', 'arret']), compte(m.ext, ['but', 'arret'])],
+    ['Occasions', compte(m.dom, ['but', 'occasion', 'arret', 'poteau']), compte(m.ext, ['but', 'occasion', 'arret', 'poteau'])],
+    ['Occasions cadrées', compte(m.dom, ['but', 'arret']), compte(m.ext, ['but', 'arret'])],
     ['Poteaux', compte(m.dom, ['poteau']), compte(m.ext, ['poteau'])],
   ];
   if (m.cotes) lignes.push(['Chances avant match (%)', Math.round(m.cotes[0] * 100), Math.round(m.cotes[2] * 100)]);
@@ -150,9 +139,10 @@ function Stats({ m }: { m: Match }) {
 }
 
 function Compo({ etat, m, cote }: { etat: EtatJeu; m: Match; cote: 'dom' | 'ext' }) {
-  const ids = m.compos![cote];
   const club = m[cote];
   const entres = m.evenements.filter((ev) => ev.type === 'remplacement' && ev.club === club).map((ev) => ev.joueur!);
+  // La compo enregistrée peut déjà contenir les entrants : on ne garde ici que les titulaires.
+  const ids = m.compos![cote].filter((id) => !entres.includes(id)).slice(0, 11);
   const butsDe = (id: string) => m.evenements.filter((ev) => ev.type === 'but' && ev.joueur === id).length;
   const notes = m.notes ?? {};
   const meilleur = Object.entries(notes).sort((a, b) => b[1] - a[1])[0]?.[0];

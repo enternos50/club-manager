@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { estimation, nationaliteFr, type EtatJeu, type Joueur } from '@club-manager/engine';
+import { estimation, nationaliteFr, salaireDemande, type EtatJeu, type Joueur } from '@club-manager/engine';
 import { Barre, Ecusson, Forme, Ligne, montant, Note, poste } from './commun';
 import { aller } from './routeur';
 
@@ -12,6 +12,8 @@ export interface OptionsTable {
   monClub: string | null;
   energie?: boolean;
   salaire?: boolean;
+  /** colonne « salaire demandé » : ce que le joueur réclamerait pour venir dans ce club */
+  demandePour?: string;
   club?: boolean;
   stats?: boolean;
   limite?: number;
@@ -33,6 +35,8 @@ export function iconesStatut(etat: EtatJeu, j: Joueur, monClub: string | null) {
 export function TableJoueurs({ etat, joueurs, options }: { etat: EtatJeu; joueurs: Joueur[]; options: OptionsTable }) {
   const [tri, setTri] = useState<{ col: Colonne; desc: boolean }>(options.triNote ? { col: 'note', desc: true } : { col: 'ligne', desc: false });
   const est = (j: Joueur) => (options.monClub ? estimation(etat, options.monClub, j) : null);
+  const clubDemande = options.demandePour ? etat.clubs[options.demandePour] : null;
+  const demande = (j: Joueur) => (clubDemande ? salaireDemande(etat, j, clubDemande) : 0);
   const cle = (j: Joueur): number | string => {
     switch (tri.col) {
       case 'note': return j.note;
@@ -41,7 +45,7 @@ export function TableJoueurs({ etat, joueurs, options }: { etat: EtatJeu; joueur
       case 'energie': return j.energie;
       case 'valeur': return j.valeur;
       case 'contrat': return j.contrat?.fin ?? 0;
-      case 'salaire': return j.contrat?.salaire ?? 0;
+      case 'salaire': return options.demandePour ? demande(j) : j.contrat?.salaire ?? 0;
       case 'club': return j.clubId ? etat.clubs[j.clubId]?.nom ?? '' : '';
       case 'nom': return j.nom;
       case 'stats': return j.stats.buts * 100 + j.stats.matchs;
@@ -76,6 +80,7 @@ export function TableJoueurs({ etat, joueurs, options }: { etat: EtatJeu; joueur
             {th('valeur', 'Valeur', 'num')}
             {th('contrat', 'Contrat', 'num cache-mobile')}
             {options.salaire && th('salaire', 'Salaire', 'num cache-mobile')}
+            {clubDemande && th('salaire', 'Salaire demandé', 'num')}
           </tr>
         </thead>
         <tbody>
@@ -98,12 +103,14 @@ export function TableJoueurs({ etat, joueurs, options }: { etat: EtatJeu; joueur
                 <td class="num">{montant(j.valeur)}</td>
                 <td class="num cache-mobile">{j.contrat ? j.contrat.fin + 1 : '–'}</td>
                 {options.salaire && <td class="num cache-mobile">{j.contrat ? montant(j.contrat.salaire) : '–'}</td>}
+                {clubDemande && <td class="num">{montant(demande(j))}/an</td>}
               </tr>
             );
           })}
         </tbody>
       </table>
       {joueurs.length > tries.length && <p class="muet">… {joueurs.length - tries.length} autres joueurs (affine la recherche).</p>}
+      {tries.length > 0 && <p class="muet legende">💰 à vendre · 📤 à prêter · 🔁 prêté · 🚑 blessé · 📄 fin de contrat en juin</p>}
     </div>
   );
 }

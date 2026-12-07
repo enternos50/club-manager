@@ -56,6 +56,11 @@ export const LIGNES_PLURIEL: Record<Ligne, string> = { G: 'Gardiens', D: 'Défen
 export function poste(j: Joueur): string {
   return POSTES[j.postes[0]] ?? j.ligne;
 }
+/** Côté du terrain d'un joueur selon son poste principal : 0 gauche, 1 axe, 2 droite. */
+export function cote(j: Joueur): number {
+  const p = j.postes[0] ?? '';
+  return p.startsWith('L') ? 0 : p.startsWith('R') ? 2 : 1;
+}
 export function postes(j: Joueur): string {
   return j.postes.map((p) => POSTES[p] ?? p).join(', ');
 }
@@ -124,8 +129,8 @@ export function ChampMontant({ valeur, changer, pas = 100_000, label }: { valeur
       <span class="saisie-montant">
         <button type="button" class="petit" onClick={() => changer(Math.max(0, valeur - pas))}>−</button>
         <input
-          type="number" inputMode="decimal" step={enMillions ? 0.1 : 1} min={0}
-          value={Number(affiche.toFixed(enMillions ? 1 : 0))}
+          type="number" inputMode="decimal" step={enMillions ? 0.05 : 1} min={0}
+          value={Number(affiche.toFixed(enMillions ? 2 : 0))}
           onChange={(e) => changer(Math.max(0, Math.round(Number((e.target as HTMLInputElement).value) * (enMillions ? 1e6 : 1e3))))}
         />
         <span class="unite">{enMillions ? 'M€' : 'k€'}</span>

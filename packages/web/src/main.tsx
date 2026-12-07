@@ -1,5 +1,7 @@
 import { render } from 'preact';
 import { App } from './app';
+import '@fontsource/barlow-condensed/latin-600.css';
+import '@fontsource/barlow-condensed/latin-700.css';
 import './style.css';
 
 render(<App />, document.getElementById('app')!);

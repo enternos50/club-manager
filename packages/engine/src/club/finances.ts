@@ -62,8 +62,10 @@ export function initialiserFinances(etat: EtatJeu, club: Club, rangAttendu: numb
   const billetterie = recetteBilletterieMatch(etat, club) * nbMatchsDomicile(etat, club);
   club.finances.droitsTV = tv;
   club.finances.revenusCommerciaux = Math.max(cible * 0.1, cible - tv - billetterie);
-  club.finances.budgetSalarial = Math.round(cible * 0.7 / 1e5) * 1e5;
   club.finances.solde = Math.round(cible * 0.35 / 1e5) * 1e5;
+  // Même règle qu'en fin de saison (saison.ts), pour éviter un bond du budget après la première saison.
+  const budgetSaison = revenusAnnuelsEstimes(etat, club) * 0.68 + Math.max(0, club.finances.solde) * 0.05;
+  club.finances.budgetSalarial = Math.round(Math.max(cible * 0.7, budgetSaison) / 1e5) * 1e5;
 }
 
 export function revenusAnnuelsEstimes(etat: EtatJeu, club: Club): number {

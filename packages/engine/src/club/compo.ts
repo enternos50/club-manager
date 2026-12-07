@@ -48,6 +48,60 @@ export function lignesDesTitulaires(f: Formation): Ligne[] {
 }
 
 /** Choisit automatiquement les onze et les remplaçants (ordre : G, D, M, A). */
+/**
+ * Défense à 4 ou 5 : on veut un latéral de chaque côté et des axiaux au centre.
+ * Si la sélection n'a pas de latéral gauche (ou droit) ou n'a pas d'axial, on échange le moins bon joueur
+ * du côté en surnombre contre le meilleur spécialiste disponible, s'il n'est pas beaucoup moins bon.
+ */
+function equilibrerCotes(choix: Joueur[], reste: Joueur[], l: Ligne): Joueur[] {
+  if (l !== 'D' || choix.length < 4) return choix;
+  const cote = (j: Joueur) => (j.postes[0]?.startsWith('L') ? 'G' : j.postes[0]?.startsWith('R') ? 'D' : 'C');
+  const res = [...choix];
+  const dispo = [...reste];
+  for (const besoin of ['G', 'D', 'C'] as const) {
+    const voulu = besoin === 'C' ? 2 : 1;
+    while (res.filter((j) => cote(j) === besoin).length < voulu) {
+      const iRemp = dispo.findIndex((j) => cote(j) === besoin);
+      if (iRemp < 0) break;
+      // joueur à sortir : le moins bon d'un côté en surnombre
+      const surnombre = (c: string) => res.filter((j) => cote(j) === c).length > (c === 'C' ? 2 : 1);
+      const sortants = res.filter((j) => cote(j) !== besoin && surnombre(cote(j))).sort((a, b) => scoreSelection(a, l) - scoreSelection(b, l));
+      const sortant = sortants[0];
+      if (!sortant || scoreSelection(sortant, l) - scoreSelection(dispo[iRemp], l) > 4) break;
+      res[res.indexOf(sortant)] = dispo[iRemp];
+      dispo.splice(iRemp, 1, sortant);
+    }
+  }
+  return res;
+}
+
+/**
+ * Le choix ligne par ligne est glouton : les milieux sont choisis avant les attaquants et peuvent « prendre »
+ * un attaquant jouable au milieu. On corrige en essayant des échanges (entre deux lignes, ou avec un non-titulaire)
+ * tant que la somme des notes à leur poste augmente.
+ */
+function ameliorerCompo(etat: EtatJeu, titulaires: JoueurId[], lignes: Ligne[], dispo: Joueur[], pris: Set<JoueurId>): void {
+  const j = (id: JoueurId) => etat.joueurs[id];
+  for (let passe = 0; passe < 10; passe++) {
+    let mieux = false;
+    for (let a = 1; a < titulaires.length; a++) {
+      for (let b = a + 1; b < titulaires.length; b++) {
+        if (lignes[a] === lignes[b] || lignes[a] === 'G' || lignes[b] === 'G') continue;
+        const ja = j(titulaires[a]), jb = j(titulaires[b]);
+        const gain = scoreSelection(ja, lignes[b]) + scoreSelection(jb, lignes[a]) - scoreSelection(ja, lignes[a]) - scoreSelection(jb, lignes[b]);
+        if (gain > 0.5) { [titulaires[a], titulaires[b]] = [titulaires[b], titulaires[a]]; mieux = true; }
+      }
+      for (const r of dispo) {
+        if (pris.has(r.id) || (r.ligne === 'G') !== (lignes[a] === 'G')) continue;
+        if (scoreSelection(r, lignes[a]) - scoreSelection(j(titulaires[a]), lignes[a]) > 0.5) {
+          pris.delete(titulaires[a]); pris.add(r.id); titulaires[a] = r.id; mieux = true;
+        }
+      }
+    }
+    if (!mieux) break;
+  }
+}
+
 export function compoAuto(etat: EtatJeu, club: Club, formation = club.tactique.formation): { titulaires: JoueurId[]; remplacants: JoueurId[] } {
   const dispo = joueursDuClub(etat, club.id).filter((j) => disponible(j, etat.jour));
   const pris = new Set<JoueurId>();
@@ -55,8 +109,11 @@ export function compoAuto(etat: EtatJeu, club: Club, formation = club.tactique.f
   const besoins = besoinsFormation(formation);
   for (const l of ORDRE_LIGNES) {
     const candidats = dispo.filter((j) => !pris.has(j.id)).sort((a, b) => scoreSelection(b, l) - scoreSelection(a, l));
-    for (let i = 0; i < besoins[l] && i < candidats.length; i++) { titulaires.push(candidats[i].id); pris.add(candidats[i].id); }
+    const choisis = equilibrerCotes(candidats.slice(0, besoins[l]), candidats.slice(besoins[l]), l);
+    for (const j of choisis) { titulaires.push(j.id); pris.add(j.id); }
   }
+  const lignes = lignesDesTitulaires(formation);
+  if (titulaires.length === lignes.length) ameliorerCompo(etat, titulaires, lignes, dispo, pris);
   const reste = dispo.filter((j) => !pris.has(j.id)).sort((a, b) => noteEffective(b) - noteEffective(a));
   const remplacants: JoueurId[] = [];
   const g = reste.find((j) => j.ligne === 'G');

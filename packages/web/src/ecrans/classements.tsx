@@ -54,12 +54,18 @@ export function Classements({ comp: compParam }: { comp?: string }) {
   );
 }
 
+/** Avant la première journée, le classement est affiché par ordre alphabétique. */
+function classementAffiche(etat: EtatJeu, comp: Competition) {
+  if (comp.classement.some((l) => l.j > 0)) return comp.classement;
+  return [...comp.classement].sort((a, b) => (etat.clubs[a.club]?.nom ?? '').localeCompare(etat.clubs[b.club]?.nom ?? '', 'fr'));
+}
+
 export function TableClassement({ etat, comp, monClub, lignes, cotes, compact = false }: {
   etat: EtatJeu; comp: Competition; monClub: string | null; lignes?: { l: LigneClassement; rang: number }[];
   cotes?: Record<string, { titre: number; top4: number; relegation: number }>; compact?: boolean;
 }) {
   const cm = compact ? 'cache' : 'cache-mobile';
-  const rows = lignes ?? comp.classement.map((l, i) => ({ l, rang: i + 1 }));
+  const rows = lignes ?? classementAffiche(etat, comp).map((l, i) => ({ l, rang: i + 1 }));
   return (
     <div class="table-defile">
       <table class="table classement">
@@ -101,9 +107,10 @@ export function TableClassement({ etat, comp, monClub, lignes, cotes, compact = 
 export function MiniClassement({ etat, comp: id, club }: { etat: EtatJeu; comp: string; club: string }) {
   const comp = etat.competitions[id];
   if (!comp) return null;
-  const rang = comp.classement.findIndex((l) => l.club === club);
-  const debut = Math.max(0, Math.min(rang - 2, comp.classement.length - 5));
-  const lignes = comp.classement.map((l, i) => ({ l, rang: i + 1 })).filter((x, i) => i === 0 || (i >= debut && i < debut + 5));
+  const classement = classementAffiche(etat, comp);
+  const rang = classement.findIndex((l) => l.club === club);
+  const debut = Math.max(0, Math.min(rang - 2, classement.length - 5));
+  const lignes = classement.map((l, i) => ({ l, rang: i + 1 })).filter((x, i) => i === 0 || (i >= debut && i < debut + 5));
   return <TableClassement etat={etat} comp={comp} monClub={club} lignes={lignes} compact />;
 }
 

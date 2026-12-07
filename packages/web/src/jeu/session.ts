@@ -4,13 +4,14 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import {
-  actionsEnAttente, appliquerCommande, avancerJour, creerPartie, mettreAJourPartie, prochainMatch,
+  actionsEnAttente, appliquerCommande, avancerJour, creerPartie, mercatoOuvert, mettreAJourPartie, offreActive, prochainMatch,
   type Commande, type ConfigPartie, type DonneesBase, type EtatJeu, type MatchId, type ResultatCommande,
 } from '@club-manager/engine';
 import baseUrl from '../../../../data/base-2025-26.json?url';
 import { enregistrer } from './sauvegarde';
 
 export const MOI = 'moi';
+export const CLE_PARTIE_OUVERTE = 'cm-partie-ouverte';
 
 let etat: EtatJeu | null = null;
 let partieId: string | null = null;
@@ -81,12 +82,15 @@ export function ouvrir(id: string, e: EtatJeu): void {
   mettreAJourPartie(e);
   etat = e;
   partieId = id;
+  // Pour rouvrir la partie si la page est rechargée (ou rouverte par le téléphone).
+  try { sessionStorage.setItem(CLE_PARTIE_OUVERTE, id); } catch { /* navigation privée */ }
   notifier();
 }
 
 export function fermer(): void {
   etat = null;
   partieId = null;
+  try { sessionStorage.removeItem(CLE_PARTIE_OUVERTE); } catch { /* navigation privée */ }
   notifier();
 }
 
@@ -158,9 +162,21 @@ export async function continuer(): Promise<ResultatAvancee> {
     const cible = clubInitial ? prochainMatch(e, clubInitial) : null;
     // sans match prévu (intersaison) : jusqu'au début de la saison suivante ; sans club : une semaine
     const maxJours = cible ? 120 : clubInitial ? 70 : 7;
+    // Pendant le mercato, on avance au plus d'une semaine pour pouvoir suivre ses négociations.
+    const mercatoAuDepart = mercatoOuvert(e.jour) !== null;
+    const mesOffres = e.offres.filter((o) => o.acheteur === clubInitial && offreActive(o));
     for (let i = 0; i < maxJours; i++) {
       const r = avancerJour(e);
       if (cible && r.matchs.includes(cible.id)) { res.match = cible.id; break; }
+      const finie = mesOffres.find((o) => !offreActive(o));
+      if (finie) {
+        const nomJ = e.joueurs[finie.joueur]?.nom ?? 'Le joueur';
+        res.arret = finie.statut === 'conclue' ? `${nomJ} a signé chez vous !` : `Votre offre pour ${nomJ} n'a pas abouti.`;
+        break;
+      }
+      if (mercatoAuDepart && mercatoOuvert(e.jour) === null) { res.arret = 'Le mercato est fermé.'; break; }
+      if (!mercatoAuDepart && mercatoOuvert(e.jour) !== null && e.saison === saison) { res.arret = 'Le mercato est ouvert !'; break; }
+      if (mercatoAuDepart && i >= 6) { res.arret = 'Une semaine de mercato est passée.'; break; }
       if (e.saison !== saison) { res.nouvelleSaison = true; res.arret = `Nouvelle saison ${e.saison}-${String((e.saison + 1) % 100).padStart(2, '0')} !`; break; }
       if ([...importantes()].some((id) => !deja.has(id))) { res.arret = 'Une décision vous attend.'; break; }
       // le club a pu changer (licenciement, nouvel emploi)

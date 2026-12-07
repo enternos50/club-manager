@@ -6,6 +6,7 @@ import {
 import { afficherMessage, commande, MOI, useJeu } from '../jeu/session';
 import { Barre, Carte, ChampMontant, Forme, LIGNES, Modale, montant, NomClub, Note, Onglets, postes, Vide } from '../ui/commun';
 import { iconesStatut } from '../ui/table-joueurs';
+import { CarteJoueur } from '../ui/carte-joueur';
 import { libelleStatut } from './mercato';
 
 export function FicheJoueur({ id }: { id: string }) {
@@ -27,7 +28,7 @@ export function FicheJoueur({ id }: { id: string }) {
   return (
     <div class="pile">
       <section class="carte entete-joueur">
-        <div class="grosse-note"><Note n={j.note} /></div>
+        <CarteJoueur etat={e} j={j} monClub={monClubId} grande />
         <div class="identite-joueur">
           <h1>{j.nomComplet || j.nom}</h1>
           <p>{LIGNES[j.ligne]} ({postes(j)}) · {j.age} ans · {nationaliteFr(j.nationalite)}</p>
@@ -64,7 +65,7 @@ export function FicheJoueur({ id }: { id: string }) {
               {mien && <p>Salaire : <strong>{montant(j.contrat.salaire)}</strong> / an</p>}
               {j.contrat.clause && <p>Clause libératoire : <strong>{montant(j.contrat.clause)}</strong></p>}
             </>
-          ) : <p>Libre de tout contrat{j.libreDepuis !== null ? ` depuis ${Math.max(0, e.jour - j.libreDepuis)} jours` : ''}.</p>}
+          ) : <p>Libre de tout contrat{j.libreDepuis !== null ? (e.jour - j.libreDepuis < 1 ? " depuis aujourd'hui" : ` depuis ${e.jour - j.libreDepuis} jour${e.jour - j.libreDepuis > 1 ? 's' : ''}`) : ''}.</p>}
           {j.pret && <p class="muet">Prêt jusqu'au 30 juin{j.pret.optionAchat ? ` · option d'achat ${montant(j.pret.optionAchat)}${j.pret.obligationAchat ? ' (obligatoire)' : ''}` : ''}</p>}
         </Carte>
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { formaterDate, libelleSaison } from '@club-manager/engine';
 import { charger, importer, listerParties, supprimer, type InfosPartie } from '../jeu/sauvegarde';
-import { afficherMessage, MOI, ouvrir, sauvegarderMaintenant } from '../jeu/session';
+import { afficherMessage, CLE_PARTIE_OUVERTE, MOI, ouvrir, sauvegarderMaintenant } from '../jeu/session';
 import { Ecusson } from '../ui/commun';
 import { aller } from '../ui/routeur';
 
@@ -10,7 +10,16 @@ export function Accueil() {
   const [chargement, setChargement] = useState<string | null>(null);
 
   const rafraichir = () => listerParties().then(setParties).catch(() => setParties([]));
-  useEffect(() => { void rafraichir(); }, []);
+  useEffect(() => {
+    // Page rechargée en pleine partie : on rouvre la partie là où on était.
+    let id: string | null = null;
+    try { id = sessionStorage.getItem(CLE_PARTIE_OUVERTE); } catch { /* navigation privée */ }
+    if (id && location.hash.length > 2) {
+      charger(id).then((e) => ouvrir(id!, e)).catch(() => void rafraichir());
+      return;
+    }
+    void rafraichir();
+  }, []);
 
   async function reprendre(p: InfosPartie) {
     setChargement(p.id);

@@ -8,6 +8,14 @@ import { matchsDe, pourcent, resultat, scoreTexte } from '../ui/aides';
 import { lien } from '../ui/routeur';
 import { MiniClassement } from './classements';
 
+/** Ordre d'affichage des vainqueurs dans le bilan : coupes d'Europe puis grands championnats. */
+const ORDRE_BILAN = ['LDC', 'LE', 'LC', 'L1', 'PL', 'LIGA', 'SA', 'BL'];
+function cleBilan(p: { comp: string; vainqueur: string }, club: { id: string; ligue: string | null } | null): number {
+  if (p.vainqueur === club?.id) return -2;
+  if (p.comp === club?.ligue) return -1;
+  return ORDRE_BILAN.indexOf(p.comp);
+}
+
 export function Tableau() {
   const { etat } = useJeu();
   const e = etat!;
@@ -27,7 +35,7 @@ export function Tableau() {
     <div class="grille-tableau">
       {!club && (
         <Carte titre="Sans club" classe="large">
-          <p>Tu n'as pas de club pour le moment. Réputation d'entraîneur : <strong>{man.reputation}</strong>/100.</p>
+          <p>Tu n'as pas de club pour le moment. Réputation d'entraîneur : <strong>{Math.round(man.reputation)}</strong>/100.</p>
           <p class="muet">Clique sur « Continuer » pour laisser passer le temps : des clubs te feront des propositions.</p>
         </Carte>
       )}
@@ -73,7 +81,8 @@ export function Tableau() {
         <Carte titre={`Bilan ${libelleSaison(bilan.saison)}`}>
           <p>{bilan.rang ? `${bilan.rang}e de ${nomCompetition(e, bilan.comp ?? '')}` : 'Saison terminée'} — objectif « {bilan.objectif} » {bilan.atteint ? <strong class="vert">atteint ✅</strong> : <strong class="rouge">manqué ❌</strong>}</p>
           <ul class="palmares-saison">
-            {e.palmares.filter((p) => p.saison === bilan.saison && (p.vainqueur === club?.id || ['L1', 'PL', 'LIGA', 'SA', 'BL', 'LDC', 'LE', 'LC'].includes(p.comp))).map((p) => (
+            {e.palmares.filter((p) => p.saison === bilan.saison && (p.vainqueur === club?.id || ORDRE_BILAN.includes(p.comp)))
+              .sort((a, b) => cleBilan(a, club) - cleBilan(b, club)).map((p) => (
               <li key={p.comp}><span>{p.nom}</span> <NomClub etat={e} id={p.vainqueur} /></li>
             ))}
           </ul>

@@ -14,7 +14,12 @@ export function rangAttendu(etat: EtatJeu, club: Club): { rang: number; taille: 
   if (!club.ligue) return { rang: 1, taille: 1 };
   const clubs = clubsDuChampionnat(etat, club.ligue).map((id) => etat.clubs[id]);
   const tri = clubs.map((c) => ({ id: c.id, f: forceReference(etat, c) })).sort((a, b) => b.f - a.f);
-  return { rang: tri.findIndex((x) => x.id === club.id) + 1, taille: clubs.length };
+  let rang = tri.findIndex((x) => x.id === club.id) + 1;
+  // Les résultats de la saison passée dans le même championnat comptent aussi : un club qui finit 4e
+  // ne se voit pas fixer « le maintien » l'année suivante.
+  const precedent = club.historique.find((h) => h.saison === etat.saison - 1 && h.comp === club.ligue);
+  if (precedent) rang = Math.max(1, Math.round((2 * rang + precedent.rang) / 3));
+  return { rang, taille: clubs.length };
 }
 
 export function objectifPour(etat: EtatJeu, club: Club): Objectif {

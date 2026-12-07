@@ -13,6 +13,7 @@
     "vite": "^7.3.8"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
     "preact": "^10.29.8"
   }
 }

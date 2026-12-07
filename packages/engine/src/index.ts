@@ -28,3 +28,4 @@ export function deserialiser(texte: string): EtatJeu {
   if (typeof etat.version !== 'number') throw new Error('Sauvegarde invalide.');
   return etat;
 }
+export { attribut, attributsCarte, type AttributsCarte } from './joueurs/attributs';

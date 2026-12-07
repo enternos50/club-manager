@@ -4,7 +4,9 @@ import {
   type Entrainement, type EtatJeu, type Formation, type Joueur, type Ligne, type Style,
 } from '@club-manager/engine';
 import { afficherMessage, commande, MOI, useJeu } from '../jeu/session';
-import { Barre, Carte, Ligne as Pastille, Note, Onglets, poste, Vide } from '../ui/commun';
+import { Barre, Carte, cote, Onglets, poste, Vide } from '../ui/commun';
+import { Buste } from '../ui/buste';
+import { couleursMaillot, rarete } from '../ui/carte-joueur';
 
 const FORMATIONS: Formation[] = ['4-4-2', '4-3-3', '3-5-2', '5-3-2', '4-5-1'];
 
@@ -36,7 +38,9 @@ export function Tactique() {
 
   // Terrain : attaquants en haut, gardien en bas.
   const rangees: { l: Ligne; ids: { id: string; i: number }[] }[] = (['A', 'M', 'D', 'G'] as Ligne[]).map((l) => ({
-    l, ids: feuille.titulaires.map((id, i) => ({ id, i })).filter(({ i }) => lignes[i] === l),
+    l, ids: feuille.titulaires.map((id, i) => ({ id, i })).filter(({ i }) => lignes[i] === l)
+      // de gauche à droite : latéraux et ailiers gauches, puis l'axe, puis la droite
+      .sort((a, b) => (e.joueurs[a.id] ? cote(e.joueurs[a.id]) : 1) - (e.joueurs[b.id] ? cote(e.joueurs[b.id]) : 1) || a.i - b.i),
   }));
 
   return (
@@ -93,11 +97,12 @@ function Pion({ etat, j, ligne, choisi, toucher }: { etat: EtatJeu; j: Joueur | 
   const horsPoste = ligne && ligne !== j.ligne;
   const eff = noteEffective(j, ligne ?? j.ligne);
   return (
-    <button class={`pion ${choisi ? 'choisi' : ''} ${absent ? 'absent' : ''} ${horsPoste ? 'hors-poste' : ''}`} onClick={() => toucher(j.id)}
+    <button class={`mini-carte ${rarete(j.note)} ${choisi ? 'choisi' : ''} ${absent ? 'absent' : ''} ${horsPoste ? 'hors-poste' : ''}`} onClick={() => toucher(j.id)}
       title={`${j.nom} — note ${Math.round(j.note)}, en match ${eff.toFixed(1)}${horsPoste ? ' (hors poste)' : ''}`}>
-      <span class="haut"><Pastille l={j.ligne} /><Note n={j.note} petit /></span>
-      <span class="nom-pion">{j.nom}</span>
-      <small class="muet">{poste(j)}{absent ? ' · blessé' : ''}{horsPoste ? ' · hors poste' : ''}</small>
+      <span class="mc-note">{Math.round(j.note)}</span>
+      <Buste joueur={j} couleurs={couleursMaillot(etat, j)} taille={44} />
+      <span class="mc-nom">{j.nom}</span>
+      <span class="mc-poste">{poste(j)}{absent ? ' · blessé' : ''}{horsPoste ? ' · hors poste' : ''}</span>
       <Barre valeur={j.energie} />
     </button>
   );

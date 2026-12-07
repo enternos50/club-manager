@@ -45,7 +45,11 @@ export function NouvellePartie() {
   }, [apercu, ligue]);
 
   const choisi = club && apercu ? apercu.clubs[club] : null;
-  const pret = !!choisi && nom.trim().length > 0 && (mode === 'existant' || (nomClub.trim().length > 1 && court.trim().length >= 2));
+  // Abréviation automatique (initiales du nom) si le joueur n'en saisit pas.
+  const courtAuto = nomClub.trim().split(/[\s-]+/).filter((m) => m.length > 2 || /^[A-Z]/.test(m)).map((m) => m[0]).join('').toUpperCase().slice(0, 4) || nomClub.trim().slice(0, 3).toUpperCase();
+  const courtFinal = court.trim().length >= 2 ? court.trim() : courtAuto;
+  const manque = !choisi ? (mode === 'cree' ? 'choisis le club à remplacer' : 'choisis un club') : mode === 'cree' && nomClub.trim().length < 2 ? 'donne un nom à ton club' : !nom.trim() ? 'indique ton nom' : null;
+  const pret = !manque && courtFinal.length >= 2;
 
   async function commencer() {
     if (!pret || !choisi) return;
@@ -53,8 +57,8 @@ export function NouvellePartie() {
     try {
       const managers = [{ id: MOI, nom: nom.trim(), club: mode === 'existant' ? choisi.id : undefined }];
       const clubsCrees: ClubCreeConfig[] = mode === 'cree' ? [{
-        manager: MOI, remplace: choisi.id, nom: nomClub.trim(), court: court.trim().toUpperCase().slice(0, 4), ville: ville.trim() || nomClub.trim(),
-        couleurs: [c1, c2], logo: { forme: 'ecu', couleurs: [c1, c2], symbole: court.trim()[0] ?? 'C' },
+        manager: MOI, remplace: choisi.id, nom: nomClub.trim(), court: courtFinal.toUpperCase().slice(0, 4), ville: ville.trim() || nomClub.trim(),
+        couleurs: [c1, c2], logo: { forme: 'ecu', couleurs: [c1, c2], symbole: courtFinal[0] ?? 'C' },
         maillots: { domicile: { couleurs: [c1, c2], motif: 'uni' }, exterieur: { couleurs: [c2, c1], motif: 'uni' } },
         stade: { nom: stade.trim() || `Stade de ${ville.trim() || nomClub.trim()}`, capacite: Math.max(8000, Math.round(choisi.stade.capacite * 0.6)) },
       }] : [];
@@ -96,12 +100,12 @@ export function NouvellePartie() {
         <section class="carte formulaire">
           <header><h3>Identité du club</h3></header>
           <div class="apercu-club">
-            <Ecusson club={{ couleurs: [c1, c2], court }} taille={56} />
+            <Ecusson club={{ couleurs: [c1, c2], court: courtFinal }} taille={56} />
             <div><strong>{nomClub || 'Nom du club'}</strong><small>{ville || 'Ville'}</small></div>
           </div>
           <label class="champ"><span>Nom du club</span><input value={nomClub} maxLength={30} onInput={(e) => setNomClub((e.target as HTMLInputElement).value)} placeholder="ex. Racing Club des Lilas" /></label>
           <div class="ligne-champs">
-            <label class="champ"><span>Abréviation</span><input value={court} maxLength={4} onInput={(e) => setCourt((e.target as HTMLInputElement).value.toUpperCase())} placeholder="RCL" /></label>
+            <label class="champ"><span>Abréviation</span><input value={court} maxLength={4} onInput={(e) => setCourt((e.target as HTMLInputElement).value.toUpperCase())} placeholder={courtAuto || 'RCL'} /></label>
             <label class="champ"><span>Ville</span><input value={ville} maxLength={30} onInput={(e) => setVille((e.target as HTMLInputElement).value)} /></label>
           </div>
           <div class="ligne-champs">
@@ -117,6 +121,7 @@ export function NouvellePartie() {
 
       <section class="carte">
         <header><h3>{mode === 'existant' ? 'Championnat' : 'Club remplacé'}</h3></header>
+        {mode === 'cree' && <p class="muet">Ton club prend la place du club choisi (même championnat, mêmes matchs). La force affichée est celle des clubs actuels : la tienne sera celle du niveau choisi plus haut.</p>}
         <div class="defile-h">
           <Onglets valeur={ligue} changer={(l) => { setLigue(l); setClub(null); }} choix={LIGUES.map((l) => [l, CHAMPIONNATS[l].nom] as [string, string])} />
         </div>
@@ -150,7 +155,7 @@ export function NouvellePartie() {
       </section>
 
       <div class="barre-action">
-        <span class="muet">{choisi ? (mode === 'cree' ? `Remplace ${choisi.nom}` : choisi.nom) : 'Choisis un club'}{choisi && !nom.trim() ? ' · indique ton nom' : ''}</span>
+        <span class="muet">{choisi ? (mode === 'cree' ? `Remplace ${choisi.nom}` : choisi.nom) : ''}{manque ? (choisi ? ` · ${manque}` : manque[0].toUpperCase() + manque.slice(1)) : ''}</span>
         <button class="principal-bouton" disabled={!pret || lancement} onClick={commencer}>{lancement ? 'Création…' : 'Commencer'}</button>
       </div>
     </div>

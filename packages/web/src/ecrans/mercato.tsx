@@ -111,8 +111,8 @@ function Recherche({ etat, clubId }: { etat: EtatJeu; clubId: string }) {
           </select>
         </label>
       </div>
-      <p class="muet">{res.length} joueur(s) sur le marché. Un joueur qui n'y est pas se contacte depuis la page de son club (Classements → club → fiche du joueur).</p>
-      <TableJoueurs etat={etat} joueurs={res} options={{ monClub: clubId, club: true, limite: 150, triNote: true }} />
+      <p class="muet">{res.length} joueur(s) sur le marché. Un joueur qui n'y est pas se contacte depuis la page de son club (Compétitions → club → fiche du joueur).</p>
+      <TableJoueurs etat={etat} joueurs={res} options={{ monClub: clubId, club: true, limite: 150, triNote: true, demandePour: clubId }} />
     </Carte>
   );
 }

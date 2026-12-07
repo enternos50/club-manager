@@ -19,7 +19,8 @@ export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
   if (!id || !e.clubs[id]) return <Vide>Club introuvable.</Vide>;
   const club = e.clubs[id];
   const comp = club.ligue ? e.competitions[club.ligue] : null;
-  const rang = comp ? comp.classement.findIndex((l) => l.club === id) + 1 : 0;
+  // pas de rang avant la première journée
+  const rang = comp && comp.classement.some((l) => l.j > 0) ? comp.classement.findIndex((l) => l.club === id) + 1 : 0;
   const trophees = e.palmares.filter((p) => p.vainqueur === id);
   const man = e.managers[MOI];
 
@@ -30,7 +31,7 @@ export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
         <div>
           <h1>{club.nom}</h1>
           <p>{club.stade.nom} · {club.stade.capacite.toLocaleString('fr-FR')} places</p>
-          <p class="muet">{club.ligue ? `${nomCompetition(e, club.ligue)}${rang ? ` · ${rang}e` : ''}` : 'Club européen invité'} · réputation {club.reputation}/100{club.manager && club.manager !== MOI ? ' · entraîné par un humain' : ''}</p>
+          <p class="muet">{club.ligue ? `${nomCompetition(e, club.ligue)}${rang ? ` · ${rang}e` : ''}` : 'Club européen invité'} · réputation {Math.round(club.reputation)}/100{club.manager && club.manager !== MOI ? ' · entraîné par un humain' : ''}</p>
         </div>
       </section>
 
@@ -63,7 +64,7 @@ export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
         <Carte titre="Direction">
           <p>Objectif de la saison : <strong>{man.objectif.libelle}</strong></p>
           <div class="jauge"><span>Confiance</span><Barre valeur={man.confiance} /><strong>{Math.round(man.confiance)}</strong></div>
-          <p class="muet">Réputation d'entraîneur : {man.reputation}/100{e.config.licenciement ? '' : ' · licenciement désactivé'}</p>
+          <p class="muet">Réputation d'entraîneur : {Math.round(man.reputation)}/100{e.config.licenciement ? '' : ' · licenciement désactivé'}</p>
           {man.historique.length > 0 && (
             <table class="table">
               <thead><tr><th>Saison</th><th>Club</th><th class="num">Rang</th><th>Objectif</th></tr></thead>
