@@ -1,0 +1,24 @@
+{
+  "name": "club-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Club Manager — jeu de carrière football (usage privé)",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "data": "tsx tools/data/build-data.ts",
+    "test": "vitest run",
+    "test:long": "vitest run --config vitest.long.config.ts",
+    "sim": "tsx packages/engine/src/outils/sim-cli.ts",
+    "demo": "tsx packages/engine/src/outils/demo-cli.ts",
+    "typecheck": "tsc -p packages/engine --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

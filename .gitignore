@@ -1,0 +1,7 @@
+node_modules/
+data/raw/
+saves/
+rapports/
+*.log
+.DS_Store
+tmp/

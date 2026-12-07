@@ -1,0 +1,300 @@
+/**
+ * Cycle de vie des offres (transferts, prêts, joueurs libres, clauses libératoires),
+ * conclusion des transferts, fin des prêts, fin des contrats.
+ */
+import { debutSaison, mercatoOuvert } from '../dates';
+import { rng } from '../rng';
+import { actualite, actualiteSiHumain, ajouterALEffectif, enregistrerMouvement, estHumain, formaterMontant, retirerDeLEffectif } from '../util';
+import { reponseClubPret, reponseClubTransfert, reponseJoueur, utiliteOffre } from './negociation';
+import { budgetTransferts, margeSalariale } from '../club/finances';
+import type { Club, ClubId, EtatJeu, Joueur, Offre, StatutOffre, TempsDeJeu, TypeOffre } from '../types';
+
+export const STATUTS_ACTIFS: StatutOffre[] = ['attente_club', 'contre_club', 'attente_joueur', 'contre_joueur'];
+
+export function offreActive(o: Offre): boolean {
+  return STATUTS_ACTIFS.includes(o.statut);
+}
+
+/** Club propriétaire du joueur (le club prêteur si le joueur est prêté). */
+export function proprietaire(j: Joueur): ClubId | null {
+  return j.pret ? j.pret.clubPreteur : j.clubId;
+}
+
+export interface ParamsOffre {
+  joueur: string;
+  type: TypeOffre;
+  montant: number;
+  salaire: number;
+  duree: number;
+  tempsDeJeu?: TempsDeJeu;
+  pret?: { partSalaire: number; optionAchat: number | null; obligationAchat: boolean };
+}
+
+function journal(etat: EtatJeu, o: Offre, texte: string): void {
+  o.journal.push({ jour: etat.jour, texte });
+}
+
+/** Vérifie et enregistre une offre. Renvoie un message d'erreur en cas de refus immédiat. */
+export function deposerOffre(etat: EtatJeu, acheteurId: ClubId, p: ParamsOffre): Offre | string {
+  const j = etat.joueurs[p.joueur];
+  const acheteur = etat.clubs[acheteurId];
+  if (!j || !acheteur) return 'Joueur ou club inconnu.';
+  if (j.clubId === acheteurId) return 'Ce joueur est déjà dans votre effectif.';
+  if (j.pret) return 'Ce joueur est actuellement prêté : impossible de négocier avant la fin du prêt.';
+  if (j.refusNegociationJusqua > etat.jour) return 'Le joueur refuse de négocier pour le moment.';
+  const libre = !j.clubId;
+  const type: TypeOffre = libre ? 'libre' : p.type;
+  if (!libre && !mercatoOuvert(etat.jour)) return 'Le mercato est fermé (été : juillet-août, hiver : janvier).';
+  if (type === 'clause' && !j.contrat?.clause) return "Ce joueur n'a pas de clause libératoire.";
+  const montant = type === 'clause' ? j.contrat!.clause! : type === 'libre' ? 0 : Math.max(0, Math.round(p.montant));
+  const frais = type === 'pret' ? montant : montant;
+  if (frais > Math.max(0, acheteur.finances.solde)) return 'Fonds insuffisants pour cette offre.';
+  if (p.salaire <= 0 || p.duree < 1 || p.duree > 5) return 'Salaire ou durée de contrat invalide.';
+  if (acheteur.effectif.length >= 34) return 'Effectif complet (34 joueurs maximum).';
+  if (etat.offres.some((o) => o.joueur === j.id && o.acheteur === acheteurId && offreActive(o))) return 'Vous avez déjà une offre en cours pour ce joueur.';
+  etat.compteurs.offre += 1;
+  const r = rng(etat.graine, 'offre', etat.compteurs.offre);
+  const vendeur = proprietaire(j);
+  const concurrente = etat.offres.find((o) => o.joueur === j.id && o.statut === 'attente_club');
+  const o: Offre = {
+    id: `o${etat.compteurs.offre}`, joueur: j.id, acheteur: acheteurId, vendeur, type, montant,
+    salaire: Math.round(p.salaire), duree: p.duree, tempsDeJeu: p.tempsDeJeu ?? 'rotation',
+    pret: type === 'pret' ? (p.pret ?? { partSalaire: 1, optionAchat: null, obligationAchat: false }) : null,
+    statut: type === 'clause' || type === 'libre' ? 'attente_joueur' : 'attente_club',
+    creee: etat.jour,
+    decision: 0, contreMontant: null, contreSalaire: null, echanges: 0, journal: [],
+  };
+  if (o.statut === 'attente_club') {
+    // Les offres concurrentes sont étudiées ensemble.
+    o.decision = concurrente ? Math.max(concurrente.decision, etat.jour + 1) : etat.jour + (estHumain(etat, vendeur) ? 3 : r.entier(1, 3));
+    journal(etat, o, type === 'pret' ? `Proposition de prêt envoyée (${Math.round(o.pret!.partSalaire * 100)} % du salaire).` : `Offre de ${formaterMontant(montant)} envoyée.`);
+    if (estHumain(etat, vendeur)) actualite(etat, 'offre', `${acheteur.nom} fait une offre pour ${j.nom} : ${type === 'pret' ? 'prêt' : formaterMontant(montant)}.`, [vendeur!], etat.clubs[vendeur!].manager);
+  } else {
+    o.decision = etat.jour + r.entier(1, 2);
+    journal(etat, o, type === 'clause' ? `Clause libératoire de ${formaterMontant(montant)} payée : le joueur doit donner son accord.` : 'Proposition de contrat envoyée au joueur libre.');
+  }
+  etat.offres.push(o);
+  return o;
+}
+
+/** Réponse d'un vendeur humain à une offre (ou d'un acheteur humain à une contre-proposition). */
+export function repondreOffre(etat: EtatJeu, clubId: ClubId, offreId: string, reponse: 'accepter' | 'refuser' | 'contre', montant?: number, salaire?: number): string | null {
+  const o = etat.offres.find((x) => x.id === offreId);
+  if (!o || !offreActive(o)) return 'Offre introuvable ou terminée.';
+  const r = rng(etat.graine, 'reponse', o.id, o.echanges);
+  if (o.vendeur === clubId && o.statut === 'attente_club') {
+    if (reponse === 'accepter') { passerAuJoueur(etat, o, r.entier(1, 2)); journal(etat, o, 'Le club vendeur accepte.'); }
+    else if (reponse === 'refuser') { o.statut = 'refusee'; journal(etat, o, 'Le club vendeur refuse.'); }
+    else if (montant) { o.statut = 'contre_club'; o.contreMontant = Math.round(montant); o.decision = etat.jour + 3; o.echanges++; journal(etat, o, `Contre-proposition du vendeur : ${formaterMontant(montant)}.`); }
+    return null;
+  }
+  if (o.acheteur === clubId) {
+    if (o.statut === 'contre_club') {
+      if (reponse === 'accepter') { o.montant = o.contreMontant!; passerAuJoueur(etat, o, r.entier(1, 2)); journal(etat, o, 'Contre-proposition acceptée.'); }
+      else if (reponse === 'refuser') { o.statut = 'retiree'; journal(etat, o, 'Négociation abandonnée.'); }
+      else if (montant) {
+        if (montant > etat.clubs[clubId].finances.solde) return 'Fonds insuffisants.';
+        o.montant = Math.round(montant); o.statut = 'attente_club'; o.decision = etat.jour + 1; o.echanges++; journal(etat, o, `Nouvelle offre : ${formaterMontant(montant)}.`);
+      }
+      return null;
+    }
+    if (o.statut === 'contre_joueur') {
+      if (reponse === 'accepter') { o.salaire = o.contreSalaire!; conclure(etat, o); }
+      else if (reponse === 'refuser') { o.statut = 'retiree'; journal(etat, o, 'Négociation abandonnée.'); }
+      else if (salaire) { o.salaire = Math.round(salaire); o.statut = 'attente_joueur'; o.decision = etat.jour + 1; o.echanges++; journal(etat, o, `Nouveau salaire proposé : ${formaterMontant(salaire)}/an.`); }
+      return null;
+    }
+  }
+  return 'Aucune réponse attendue de votre part sur cette offre.';
+}
+
+export function retirerOffre(etat: EtatJeu, clubId: ClubId, offreId: string): string | null {
+  const o = etat.offres.find((x) => x.id === offreId);
+  if (!o || o.acheteur !== clubId || !offreActive(o)) return 'Offre introuvable.';
+  o.statut = 'retiree';
+  journal(etat, o, 'Offre retirée.');
+  return null;
+}
+
+export function passerAuJoueur(etat: EtatJeu, o: Offre, delai: number): void {
+  o.statut = 'attente_joueur';
+  o.decision = etat.jour + delai;
+}
+
+/** Traitement quotidien des offres arrivées à échéance. */
+export function traiterOffres(etat: EtatJeu): void {
+  const aujourdHui = etat.offres.filter((o) => offreActive(o) && o.decision <= etat.jour);
+  // 1. Décisions des clubs vendeurs (gérés par l'ordinateur), offres concurrentes ensemble.
+  const parJoueur = new Map<string, Offre[]>();
+  for (const o of aujourdHui.filter((x) => x.statut === 'attente_club')) {
+    if (estHumain(etat, o.vendeur)) { o.statut = 'expiree'; journal(etat, o, "Pas de réponse du club : l'offre expire."); continue; }
+    if (!parJoueur.has(o.joueur)) parJoueur.set(o.joueur, []);
+    parJoueur.get(o.joueur)!.push(o);
+  }
+  for (const offres of parJoueur.values()) decisionClub(etat, offres);
+
+  // 2. Décisions des joueurs.
+  const parJoueur2 = new Map<string, Offre[]>();
+  for (const o of etat.offres.filter((x) => x.statut === 'attente_joueur' && x.decision <= etat.jour)) {
+    if (!parJoueur2.has(o.joueur)) parJoueur2.set(o.joueur, []);
+    parJoueur2.get(o.joueur)!.push(o);
+  }
+  for (const offres of parJoueur2.values()) decisionJoueur(etat, offres);
+
+  // 3. Contre-propositions sans réponse.
+  for (const o of etat.offres) {
+    if ((o.statut === 'contre_club' || o.statut === 'contre_joueur') && o.decision <= etat.jour && estHumain(etat, o.acheteur)) {
+      o.statut = 'expiree'; journal(etat, o, 'Délai de réponse dépassé.');
+    }
+  }
+  // 4. Mercato fermé : les négociations de transfert s'arrêtent.
+  if (!mercatoOuvert(etat.jour)) {
+    for (const o of etat.offres) if (offreActive(o) && o.type !== 'libre') { o.statut = 'expiree'; journal(etat, o, 'Le mercato est fermé.'); }
+  }
+  // Nettoyage : on garde les offres récentes pour l'historique.
+  etat.offres = etat.offres.filter((o) => offreActive(o) || etat.jour - o.creee < 60);
+}
+
+function decisionClub(etat: EtatJeu, offres: Offre[]): void {
+  const vendeur = etat.clubs[offres[0].vendeur!];
+  const reponses = offres.map((o) => ({ o, rep: o.type === 'pret' ? reponseClubPret(etat, o, vendeur) : reponseClubTransfert(etat, o, vendeur) }));
+  const acceptees = reponses.filter((x) => x.rep.type === 'accepte');
+  const meilleure = Math.max(0, ...acceptees.filter((x) => x.o.type !== 'pret').map((x) => x.o.montant));
+  for (const { o, rep } of reponses) {
+    const r = rng(etat.graine, 'delai', o.id, o.echanges);
+    if (rep.type === 'accepte') {
+      // en cas de concurrence, le club ne garde que les meilleures offres de transfert
+      if (o.type !== 'pret' && o.montant < meilleure * 0.95) {
+        o.statut = 'refusee'; journal(etat, o, 'Le club a accepté une offre plus élevée.'); continue;
+      }
+      journal(etat, o, `${vendeur.nom} accepte. Le joueur va donner sa réponse.`);
+      passerAuJoueur(etat, o, r.entier(1, 2));
+    } else if (rep.type === 'contre') {
+      o.statut = 'contre_club'; o.contreMontant = rep.montant; o.echanges++; o.decision = etat.jour + 3;
+      journal(etat, o, o.type === 'pret' ? `${vendeur.nom} demande que vous preniez tout le salaire.` : `${vendeur.nom} fait une contre-proposition : ${formaterMontant(rep.montant)}.`);
+      if (o.type === 'pret') { o.pret!.partSalaire = 1; }
+    } else {
+      o.statut = 'refusee'; journal(etat, o, `${vendeur.nom} refuse : ${rep.raison}`);
+    }
+    notifierAcheteur(etat, o);
+  }
+}
+
+function decisionJoueur(etat: EtatJeu, offres: Offre[]): void {
+  const j = etat.joueurs[offres[0].joueur];
+  if (offres.some((o) => o.type !== 'libre') && !mercatoOuvert(etat.jour)) return;
+  // Le joueur compare toutes les offres que les clubs ont acceptées.
+  const classees = offres.map((o) => ({ o, u: utiliteOffre(etat, o) })).sort((a, b) => b.u - a.u);
+  const [premiere, ...autres] = classees;
+  for (const { o } of autres) {
+    o.statut = 'refusee_joueur'; journal(etat, o, `${j.nom} a choisi un autre club.`); notifierAcheteur(etat, o);
+  }
+  const o = premiere.o;
+  const rep = reponseJoueur(etat, o);
+  if (rep.type === 'accepte') conclure(etat, o);
+  else if (rep.type === 'contre') {
+    o.statut = 'contre_joueur'; o.contreSalaire = rep.salaire; o.echanges++; o.decision = etat.jour + 3;
+    journal(etat, o, `${j.nom} demande un salaire de ${formaterMontant(rep.salaire)}/an.`);
+  } else {
+    o.statut = 'refusee_joueur'; journal(etat, o, `${j.nom} refuse : ${rep.raison}`);
+  }
+  notifierAcheteur(etat, o);
+}
+
+function notifierAcheteur(etat: EtatJeu, o: Offre): void {
+  const acheteur = etat.clubs[o.acheteur];
+  if (!acheteur.manager) return;
+  const derniere = o.journal[o.journal.length - 1];
+  if (derniere) actualite(etat, 'offre', `${etat.joueurs[o.joueur].nom} : ${derniere.texte}`, [acheteur.id], acheteur.manager);
+}
+
+/** Conclut un transfert, un prêt ou une signature de joueur libre. */
+export function conclure(etat: EtatJeu, o: Offre): void {
+  const j = etat.joueurs[o.joueur];
+  const acheteur = etat.clubs[o.acheteur];
+  const vendeur = o.vendeur ? etat.clubs[o.vendeur] : null;
+  if (o.type !== 'libre' && !mercatoOuvert(etat.jour)) { o.statut = 'expiree'; return; }
+  if (o.montant > 0) {
+    enregistrerMouvement(etat, acheteur, 'depenses', o.type === 'pret' ? 'prêts' : 'transferts', o.montant);
+    if (vendeur) enregistrerMouvement(etat, vendeur, 'recettes', o.type === 'pret' ? 'prêts' : 'transferts', o.montant);
+  }
+  o.statut = 'conclue';
+  if (o.type === 'pret') {
+    const fin = debutSaison(etat.saison + 1) - 1;
+    j.pret = { clubPreteur: vendeur!.id, fin, partSalaire: o.pret!.partSalaire, optionAchat: o.pret!.optionAchat, obligationAchat: o.pret!.obligationAchat, minutesDebut: j.stats.minutes, noteDebut: j.note };
+    ajouterALEffectif(etat, j, acheteur.id);
+    etat.stats.prets++;
+    actualiteSiHumain(etat, 'pret', `${j.nom} est prêté par ${vendeur!.nom} à ${acheteur.nom}.`, [acheteur.id, vendeur!.id]);
+  } else {
+    const saisonContrat = etat.saison;
+    j.contrat = {
+      salaire: o.salaire, fin: saisonContrat + o.duree - 1,
+      clause: acheteur.ligue === 'LIGA' || acheteur.ligue === 'LIGA2' ? Math.round(j.valeur * 3 / 1e5) * 1e5 : null,
+      primeBut: 0,
+    };
+    ajouterALEffectif(etat, j, acheteur.id);
+    j.libreDepuis = null;
+    j.moral = Math.min(100, j.moral + 10);
+    if (o.type === 'libre') etat.stats.libres++; else etat.stats.transferts++;
+    const texte = o.type === 'libre'
+      ? `${j.nom} s'engage librement avec ${acheteur.nom}.`
+      : `${j.nom} quitte ${vendeur?.nom} pour ${acheteur.nom} (${formaterMontant(o.montant)}${o.type === 'clause' ? ', clause libératoire' : ''}).`;
+    if (o.montant >= 25e6 || estHumain(etat, acheteur.id) || estHumain(etat, vendeur?.id ?? null)) actualite(etat, 'transfert', texte, [acheteur.id, ...(vendeur ? [vendeur.id] : [])]);
+  }
+  journal(etat, o, 'Accord conclu !');
+  notifierAcheteur(etat, o);
+  // Les autres offres pour ce joueur deviennent caduques.
+  for (const x of etat.offres) if (x !== o && x.joueur === j.id && offreActive(x)) { x.statut = 'expiree'; journal(etat, x, 'Le joueur a signé ailleurs.'); notifierAcheteur(etat, x); }
+}
+
+/** Fin des prêts (30 juin) : retour, option ou obligation d'achat. */
+export function finDesPrets(etat: EtatJeu, leverOption: (j: Joueur, accueil: Club) => boolean): void {
+  for (const j of Object.values(etat.joueurs)) {
+    if (!j.pret || j.pret.fin > etat.jour) continue;
+    const accueil = etat.clubs[j.clubId!];
+    const preteur = etat.clubs[j.pret.clubPreteur];
+    const pret = j.pret;
+    const achat = pret.optionAchat !== null && (pret.obligationAchat || leverOption(j, accueil));
+    j.pret = null;
+    if (achat && preteur) {
+      enregistrerMouvement(etat, accueil, 'depenses', 'transferts', pret.optionAchat!);
+      enregistrerMouvement(etat, preteur, 'recettes', 'transferts', pret.optionAchat!);
+      actualiteSiHumain(etat, 'transfert', `${accueil.nom} ${pret.obligationAchat ? 'achète' : 'lève l\'option d\'achat de'} ${j.nom} (${formaterMontant(pret.optionAchat!)}).`, [accueil.id, preteur.id]);
+      j.arrivee = etat.jour;
+    } else if (preteur) {
+      ajouterALEffectif(etat, j, preteur.id);
+      const progres = j.note - pret.noteDebut;
+      actualiteSiHumain(etat, 'pret', `Retour de prêt : ${j.nom} revient à ${preteur.nom} (${progres >= 0 ? '+' : ''}${progres.toFixed(1)} de note).`, [preteur.id]);
+    } else {
+      retirerDeLEffectif(etat, j);
+      j.clubId = null; j.contrat = null; j.libreDepuis = etat.jour;
+    }
+  }
+}
+
+/** Contrats arrivés à échéance au 1er juillet : les joueurs deviennent libres. */
+export function finDesContrats(etat: EtatJeu): void {
+  for (const j of Object.values(etat.joueurs)) {
+    if (!j.contrat || j.contrat.fin >= etat.saison || j.pret) continue;
+    const club = j.clubId ? etat.clubs[j.clubId] : null;
+    if (club) actualiteSiHumain(etat, 'contrat', `${j.nom} quitte ${club.nom} libre (fin de contrat).`, [club.id]);
+    retirerDeLEffectif(etat, j);
+    j.clubId = null; j.contrat = null; j.libreDepuis = etat.jour;
+  }
+}
+
+/** Libération d'un joueur sous contrat (indemnité : la moitié du salaire restant). */
+export function libererJoueur(etat: EtatJeu, club: Club, j: Joueur): number {
+  const restant = j.contrat ? (j.contrat.fin - etat.saison + 1) * j.contrat.salaire * 0.5 : 0;
+  enregistrerMouvement(etat, club, 'depenses', 'indemnités', restant);
+  retirerDeLEffectif(etat, j);
+  j.clubId = null; j.contrat = null; j.libreDepuis = etat.jour; j.pret = null;
+  return restant;
+}
+
+export function budgetDisponible(etat: EtatJeu, club: Club): number {
+  const engage = etat.offres.filter((o) => o.acheteur === club.id && offreActive(o)).reduce((s, o) => s + o.montant, 0);
+  return budgetTransferts(etat, club) - engage;
+}
+
+export { margeSalariale };

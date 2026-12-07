@@ -1,0 +1,186 @@
+/**
+ * Commandes des managers humains. Le client n'envoie que des intentions ; le moteur
+ * les valide et les applique (c'est ce que fera le serveur en multijoueur).
+ */
+import { accepterEmploi } from './club/board';
+import { besoinsFormation, lignesDesTitulaires } from './club/compo';
+import { ameliorerInstallation, coutAmelioration } from './club/finances';
+import { mercatoOuvert } from './dates';
+import { superviser } from './joueurs/recrutement';
+import { reponseProlongation } from './marche/negociation';
+import { deposerOffre, libererJoueur, repondreOffre, retirerOffre, type ParamsOffre } from './marche/offres';
+import { FORMATIONS } from './reglages';
+import { actualite, enregistrerMouvement, formaterMontant } from './util';
+import type { Club, Entrainement, EtatJeu, Formation, Installations, JoueurId, ManagerId, Style } from './types';
+
+export type Commande =
+  | { type: 'tactique'; formation?: Formation; style?: Style; entrainement?: Entrainement; auto?: boolean }
+  | { type: 'compo'; titulaires: JoueurId[]; remplacants: JoueurId[] }
+  | { type: 'echanger'; a: JoueurId; b: JoueurId }
+  | { type: 'offre'; offre: ParamsOffre }
+  | { type: 'repondreOffre'; offre: string; reponse: 'accepter' | 'refuser' | 'contre'; montant?: number; salaire?: number }
+  | { type: 'retirerOffre'; offre: string }
+  | { type: 'prolonger'; joueur: JoueurId; salaire: number; duree: number }
+  | { type: 'mettreEnVente'; joueur: JoueurId; enVente: boolean; prix?: number | null }
+  | { type: 'mettreEnPret'; joueur: JoueurId; enPret: boolean }
+  | { type: 'liberer'; joueur: JoueurId }
+  | { type: 'superviser'; joueur: JoueurId }
+  | { type: 'installation'; installation: keyof Installations }
+  | { type: 'leverOption'; joueur: JoueurId; lever: boolean }
+  | { type: 'emploi'; offre: string; accepter: boolean };
+
+export interface ResultatCommande {
+  ok: boolean;
+  message: string;
+  donnees?: unknown;
+}
+
+const ok = (message: string, donnees?: unknown): ResultatCommande => ({ ok: true, message, donnees });
+const erreur = (message: string): ResultatCommande => ({ ok: false, message });
+
+
+export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Commande): ResultatCommande {
+  const man = etat.managers[managerId];
+  if (!man) return erreur('Manager inconnu.');
+  if (cmd.type === 'emploi') {
+    const o = etat.offresEmploi.find((x) => x.id === cmd.offre && x.manager === managerId);
+    if (!o) return erreur("Offre d'emploi introuvable ou expirée.");
+    if (etat.clubs[o.club].manager) return erreur('Ce club a déjà un entraîneur.');
+    if (!cmd.accepter) { etat.offresEmploi = etat.offresEmploi.filter((x) => x !== o); return ok('Offre déclinée.'); }
+    accepterEmploi(etat, man, o.club);
+    return ok(`Vous êtes le nouvel entraîneur de ${etat.clubs[o.club].nom}.`);
+  }
+  if (!man.club) return erreur("Vous n'avez pas de club pour le moment.");
+  const club = etat.clubs[man.club];
+  const monJoueur = (id: JoueurId) => {
+    const j = etat.joueurs[id];
+    return j && (j.clubId === club.id || j.pret?.clubPreteur === club.id) ? j : null;
+  };
+
+  switch (cmd.type) {
+    case 'tactique': {
+      const t = club.tactique;
+      if (cmd.formation && cmd.formation !== t.formation) {
+        if (!FORMATIONS[cmd.formation]) return erreur('Formation inconnue.');
+        t.formation = cmd.formation;
+        reordonnerTitulaires(etat, club);
+      }
+      if (cmd.style) t.style = cmd.style;
+      if (cmd.entrainement) t.entrainement = cmd.entrainement;
+      if (cmd.auto !== undefined) t.auto = cmd.auto;
+      return ok('Tactique mise à jour.');
+    }
+    case 'compo': {
+      const ids = [...cmd.titulaires, ...cmd.remplacants];
+      if (cmd.titulaires.length !== 11) return erreur('Il faut exactement 11 titulaires.');
+      if (new Set(ids).size !== ids.length) return erreur('Un joueur apparaît deux fois.');
+      if (ids.some((id) => etat.joueurs[id]?.clubId !== club.id)) return erreur("Un joueur ne fait pas partie de l'effectif.");
+      if (cmd.remplacants.length > 9) return erreur('9 remplaçants au maximum.');
+      club.tactique.titulaires = [...cmd.titulaires];
+      club.tactique.remplacants = [...cmd.remplacants];
+      club.tactique.auto = false;
+      return ok('Composition enregistrée.');
+    }
+    case 'echanger': {
+      // Échange de deux joueurs (titulaire ↔ remplaçant, ou deux titulaires) : glisser-déposer ou « touche puis touche ».
+      const t = club.tactique;
+      if (!monJoueur(cmd.a) || !monJoueur(cmd.b)) return erreur('Joueur inconnu.');
+      const listes = [t.titulaires, t.remplacants];
+      const pos = (id: JoueurId) => listes.map((l, i) => [i, l.indexOf(id)] as const).find(([, k]) => k >= 0);
+      const pa = pos(cmd.a), pb = pos(cmd.b);
+      if (!pa && !pb) return erreur('Aucun des deux joueurs n\'est dans la feuille de match.');
+      if (pa && pb) { listes[pa[0]][pa[1]] = cmd.b; listes[pb[0]][pb[1]] = cmd.a; }
+      else if (pa) listes[pa[0]][pa[1]] = cmd.b;
+      else if (pb) listes[pb[0]][pb[1]] = cmd.a;
+      t.auto = false;
+      return ok('Échange effectué.');
+    }
+    case 'offre': {
+      const res = deposerOffre(etat, club.id, cmd.offre);
+      return typeof res === 'string' ? erreur(res) : ok('Offre envoyée.', { offre: res.id });
+    }
+    case 'repondreOffre': {
+      const e = repondreOffre(etat, club.id, cmd.offre, cmd.reponse, cmd.montant, cmd.salaire);
+      return e ? erreur(e) : ok('Réponse envoyée.');
+    }
+    case 'retirerOffre': {
+      const e = retirerOffre(etat, club.id, cmd.offre);
+      return e ? erreur(e) : ok('Offre retirée.');
+    }
+    case 'prolonger': {
+      const j = monJoueur(cmd.joueur);
+      if (!j || !j.contrat || j.pret) return erreur('Impossible de prolonger ce joueur.');
+      if (j.refusNegociationJusqua > etat.jour) return erreur(`${j.nom} refuse de discuter pour le moment.`);
+      if (cmd.duree < 1 || cmd.duree > 5) return erreur('Durée invalide (1 à 5 saisons).');
+      const rep = reponseProlongation(etat, j, club, cmd.salaire, cmd.duree, Math.round(cmd.salaire));
+      if (rep.type === 'accepte') {
+        j.contrat = { ...j.contrat, salaire: Math.round(cmd.salaire), fin: etat.saison + cmd.duree };
+        j.moral = Math.min(100, j.moral + 5);
+        actualite(etat, 'contrat', `${j.nom} prolonge jusqu'en ${j.contrat.fin + 1} (${formaterMontant(cmd.salaire)}/an).`, [club.id]);
+        return ok(`${j.nom} accepte la prolongation.`, rep);
+      }
+      if (rep.type === 'refuse') j.refusNegociationJusqua = etat.jour + 14;
+      return rep.type === 'contre'
+        ? { ok: false, message: `${j.nom} demande ${formaterMontant(rep.salaire)}/an.`, donnees: rep }
+        : { ok: false, message: `${j.nom} refuse : ${rep.raison}`, donnees: rep };
+    }
+    case 'mettreEnVente': {
+      const j = monJoueur(cmd.joueur);
+      if (!j || j.pret) return erreur('Joueur introuvable.');
+      j.enVente = cmd.enVente;
+      j.prixVente = cmd.enVente ? cmd.prix ?? null : null;
+      return ok(cmd.enVente ? `${j.nom} est sur la liste des transferts.` : `${j.nom} est retiré de la liste des transferts.`);
+    }
+    case 'mettreEnPret': {
+      const j = monJoueur(cmd.joueur);
+      if (!j || j.pret) return erreur('Joueur introuvable.');
+      j.enPret = cmd.enPret;
+      return ok(cmd.enPret ? `${j.nom} est proposé au prêt.` : `${j.nom} n'est plus proposé au prêt.`);
+    }
+    case 'liberer': {
+      const j = monJoueur(cmd.joueur);
+      if (!j || j.pret) return erreur('Joueur introuvable.');
+      const cout = libererJoueur(etat, club, j);
+      return ok(`${j.nom} est libéré (indemnité : ${formaterMontant(cout)}).`);
+    }
+    case 'superviser': {
+      const j = etat.joueurs[cmd.joueur];
+      if (!j) return erreur('Joueur introuvable.');
+      const cout = 20_000 + 10_000 * club.installations.recrutement;
+      if (club.finances.solde < cout) return erreur('Fonds insuffisants.');
+      enregistrerMouvement(etat, club, 'depenses', 'recrutement', cout);
+      const conn = superviser(etat, club.id, j);
+      return ok(`Rapport du recruteur sur ${j.nom} (connaissance ${conn} %).`);
+    }
+    case 'installation': {
+      const cout = coutAmelioration(club, cmd.installation);
+      if (cout === null) return erreur('Niveau maximum atteint.');
+      if (!ameliorerInstallation(etat, club, cmd.installation)) return erreur(`Fonds insuffisants (${formaterMontant(cout)}).`);
+      return ok(`Installation améliorée (niveau ${club.installations[cmd.installation]}).`);
+    }
+    case 'leverOption': {
+      const j = etat.joueurs[cmd.joueur];
+      if (!j?.pret || j.clubId !== club.id || j.pret.optionAchat === null) return erreur("Pas d'option d'achat sur ce joueur.");
+      j.pret.optionLevee = cmd.lever;
+      return ok(cmd.lever ? `L'option d'achat de ${j.nom} sera levée à la fin du prêt.` : 'Option non levée.');
+    }
+  }
+}
+
+/** Après un changement de formation, replace les titulaires dans le bon ordre (G, D, M, A). */
+function reordonnerTitulaires(etat: EtatJeu, club: Club): void {
+  const t = club.tactique;
+  const b = besoinsFormation(t.formation);
+  const tous = [...t.titulaires];
+  const res: JoueurId[] = [];
+  for (const l of ['G', 'D', 'M', 'A'] as const) {
+    const ici = tous.filter((id) => etat.joueurs[id]?.ligne === l && !res.includes(id)).slice(0, b[l]);
+    res.push(...ici);
+    for (let k = ici.length; k < b[l]; k++) {
+      const autre = tous.find((id) => !res.includes(id) && !ici.includes(id));
+      if (autre) res.push(autre);
+    }
+  }
+  t.titulaires = res.slice(0, 11);
+  void lignesDesTitulaires;
+}

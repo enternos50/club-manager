@@ -1,0 +1,158 @@
+/**
+ * Direction du club (board) : objectif de saison, jauge de confiance, licenciement,
+ * et offres d'emploi d'autres clubs.
+ */
+import { CHAMPIONNATS, clubsDuChampionnat } from '../competitions/creation';
+import { rangDans } from '../competitions/competition';
+import { formaterDate } from '../dates';
+import { borner, rng } from '../rng';
+import { actualite } from '../util';
+import { forceReference } from './compo';
+import type { Club, ClubId, EtatJeu, Manager, Match, Objectif } from '../types';
+
+export function rangAttendu(etat: EtatJeu, club: Club): { rang: number; taille: number } {
+  if (!club.ligue) return { rang: 1, taille: 1 };
+  const clubs = clubsDuChampionnat(etat, club.ligue).map((id) => etat.clubs[id]);
+  const tri = clubs.map((c) => ({ id: c.id, f: forceReference(etat, c) })).sort((a, b) => b.f - a.f);
+  return { rang: tri.findIndex((x) => x.id === club.id) + 1, taille: clubs.length };
+}
+
+export function objectifPour(etat: EtatJeu, club: Club): Objectif {
+  const { rang, taille } = rangAttendu(etat, club);
+  const div = club.ligue ? CHAMPIONNATS[club.ligue].division : 1;
+  if (div === 1) {
+    const descentes = club.ligue === 'L1' || club.ligue === 'BL' ? 3 : 3;
+    if (rang === 1) return { type: 'titre', rangCible: 1, libelle: 'Remporter le championnat' };
+    if (rang <= 4) return { type: 'ldc', rangCible: 4, libelle: 'Se qualifier pour la Ligue des champions (top 4)' };
+    if (rang <= 7) return { type: 'europe', rangCible: 7, libelle: 'Se qualifier pour une coupe d\'Europe (top 7)' };
+    if (rang <= Math.ceil(taille / 2)) return { type: 'milieu', rangCible: Math.ceil(taille / 2) + 2, libelle: `Finir dans la première moitié (top ${Math.ceil(taille / 2) + 2})` };
+    return { type: 'maintien', rangCible: taille - descentes, libelle: 'Assurer le maintien' };
+  }
+  if (rang <= 3) return { type: 'montee', rangCible: 2, libelle: 'Monter en première division (top 2)' };
+  if (rang <= 8) return { type: 'haut', rangCible: 6, libelle: 'Jouer le haut de tableau (top 6)' };
+  return { type: 'maintien', rangCible: taille - 4, libelle: 'Finir en milieu de tableau' };
+}
+
+function managerDuClub(etat: EtatJeu, clubId: ClubId): Manager | null {
+  const id = etat.clubs[clubId]?.manager;
+  return id ? etat.managers[id] : null;
+}
+
+/** Évolution de la confiance après un match d'un club humain. */
+export function confianceApresMatch(etat: EtatJeu, m: Match): void {
+  const comp = etat.competitions[m.comp];
+  for (const [clubId, cote] of [[m.dom, 0], [m.ext, 1]] as [ClubId, number][]) {
+    const man = managerDuClub(etat, clubId);
+    if (!man || !m.score || !m.cotes) continue;
+    const [v, n, d] = cote === 0 ? m.cotes : [m.cotes[2], m.cotes[1], m.cotes[0]];
+    const bp = m.score[cote], bc = m.score[1 - cote];
+    const pts = bp > bc ? 3 : bp === bc ? 1 : 0;
+    const attendus = 3 * v + n;
+    void d;
+    const poids = comp?.type === 'championnat' ? 1.6 : 0.8;
+    man.confiance = borner(man.confiance + (pts - attendus) * poids, 0, 100);
+  }
+}
+
+export function confianceMensuelle(etat: EtatJeu, masse: (c: Club) => number): void {
+  for (const man of Object.values(etat.managers)) {
+    if (!man.club) continue;
+    const club = etat.clubs[man.club];
+    if (club.finances.solde < 0) man.confiance -= 3;
+    if (masse(club) > club.finances.budgetSalarial * 1.05) man.confiance -= 2;
+    man.confiance = borner(man.confiance, 0, 100);
+    verifierLicenciement(etat, man);
+  }
+}
+
+export function verifierLicenciement(etat: EtatJeu, man: Manager): void {
+  if (!etat.config.licenciement || !man.club) return;
+  const club = etat.clubs[man.club];
+  const comp = club.ligue ? etat.competitions[club.ligue] : null;
+  const joues = comp?.classement.find((l) => l.club === club.id)?.j ?? 0;
+  if (man.confiance < 15 && joues >= 8) licencier(etat, man, 'La direction a perdu confiance.');
+}
+
+export function licencier(etat: EtatJeu, man: Manager, raison: string): void {
+  if (!man.club) return;
+  const club = etat.clubs[man.club];
+  actualite(etat, 'licenciement', `${man.nom} est licencié par ${club.nom}. ${raison}`, [club.id]);
+  club.manager = null;
+  club.tactique.auto = true;
+  man.club = null;
+  man.licencie = true;
+  man.objectif = null;
+  man.reputation = Math.max(5, man.reputation - 8);
+}
+
+/** Bilan de fin de saison du board (à appeler avant les montées et descentes). */
+export function bilanSaison(etat: EtatJeu): void {
+  for (const man of Object.values(etat.managers)) {
+    if (!man.club || !man.objectif) continue;
+    const club = etat.clubs[man.club];
+    const comp = club.ligue ? etat.competitions[club.ligue] : null;
+    const rang = comp ? rangDans(comp, club.id) : null;
+    const atteint = rang !== null && rang <= man.objectif.rangCible;
+    const trophees = Object.values(etat.competitions).filter((c) => c.vainqueur === club.id).length;
+    if (atteint) man.confiance += 20; else if (rang !== null) man.confiance -= Math.min(30, (rang - man.objectif.rangCible) * 4);
+    man.confiance += trophees * 10;
+    man.confiance = borner(man.confiance, 0, 100);
+    man.reputation = borner(man.reputation + (atteint ? 4 : -4) + trophees * 5, 1, 99);
+    man.historique.push({ saison: etat.saison, club: club.id, comp: club.ligue, rang, objectif: man.objectif.libelle, atteint });
+    actualite(etat, 'board', atteint
+      ? `Objectif atteint pour ${club.nom} (${rang}e) : la direction est satisfaite.`
+      : `Objectif manqué pour ${club.nom} (${rang}e, objectif : ${man.objectif.libelle.toLowerCase()}).`, [club.id], man.id);
+    if (etat.config.licenciement && !atteint && man.confiance < 25) licencier(etat, man, 'Objectif de la saison non atteint.');
+  }
+}
+
+export function fixerObjectifs(etat: EtatJeu): void {
+  for (const man of Object.values(etat.managers)) {
+    if (!man.club) continue;
+    man.objectif = objectifPour(etat, etat.clubs[man.club]);
+    man.confiance = Math.max(man.confiance, 45);
+    actualite(etat, 'board', `Objectif de la direction : ${man.objectif.libelle}.`, [man.club], man.id);
+  }
+}
+
+// ───────────────────────── Offres d'emploi ─────────────────────────
+
+export function genererOffresEmploi(etat: EtatJeu, hebdo: boolean): void {
+  etat.offresEmploi = etat.offresEmploi.filter((o) => o.expire > etat.jour);
+  for (const man of Object.values(etat.managers)) {
+    const sansClub = !man.club;
+    if (hebdo !== sansClub) continue;
+    const r = rng(etat.graine, 'emploi', etat.jour, man.id);
+    const confiance = sansClub ? 0 : man.confiance;
+    const p = sansClub ? 0.5 : 0.12 + Math.max(0, (confiance - 70) / 100);
+    if (!r.chance(p)) continue;
+    const [min, max] = sansClub ? [man.reputation - 25, man.reputation - 2] : [man.reputation - 4, man.reputation + 12];
+    const candidats = Object.values(etat.clubs).filter((c) => !c.manager && c.ligue && !c.cree
+      && c.reputation >= min && c.reputation <= max && !etat.offresEmploi.some((o) => o.club === c.id && o.manager === man.id));
+    if (!candidats.length) continue;
+    const club = r.choisir(candidats);
+    const expire = etat.jour + 10;
+    etat.offresEmploi.push({
+      id: `emploi-${etat.jour}-${man.id}-${club.id}`, manager: man.id, club: club.id, expire,
+      texte: `${club.nom} (${club.ligue ? CHAMPIONNATS[club.ligue].nom : ''}) vous propose de devenir son entraîneur. Réponse avant le ${formaterDate(expire)}.`,
+    });
+    actualite(etat, 'emploi', `Offre d'emploi : ${club.nom} souhaite vous engager.`, [club.id], man.id);
+  }
+}
+
+export function accepterEmploi(etat: EtatJeu, man: Manager, clubId: ClubId): void {
+  if (man.club) {
+    const ancien = etat.clubs[man.club];
+    ancien.manager = null;
+    ancien.tactique.auto = true;
+    actualite(etat, 'emploi', `${man.nom} quitte ${ancien.nom}.`, [ancien.id]);
+  }
+  const club = etat.clubs[clubId];
+  club.manager = man.id;
+  man.club = clubId;
+  man.licencie = false;
+  man.confiance = 60;
+  man.objectif = objectifPour(etat, club);
+  etat.offresEmploi = etat.offresEmploi.filter((o) => o.manager !== man.id);
+  actualite(etat, 'emploi', `${man.nom} est le nouvel entraîneur de ${club.nom}.`, [club.id]);
+}

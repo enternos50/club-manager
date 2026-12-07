@@ -1,0 +1,376 @@
+/**
+ * Modèle de données du jeu. Tout est sérialisable en JSON (pas de classes, pas de Map) :
+ * l'état complet d'une partie se sauvegarde tel quel.
+ */
+
+export type Ligne = 'G' | 'D' | 'M' | 'A';
+export type ClubId = string;
+export type JoueurId = string;
+export type MatchId = string;
+export type ManagerId = string;
+export type CompId = string;
+
+export type Formation = '4-4-2' | '4-3-3' | '3-5-2' | '5-3-2' | '4-5-1';
+export type Style = 'offensif' | 'equilibre' | 'defensif';
+export type Entrainement = 'repos' | 'normal' | 'intensif';
+export type NiveauBlessures = 'rares' | 'realistes' | 'regulieres';
+export type NiveauClubCree = 'faible' | 'moyen' | 'fort';
+export type TempsDeJeu = 'titulaire' | 'rotation' | 'remplacant' | 'espoir';
+
+// ───────────────────────── Joueurs ─────────────────────────
+
+export interface Traits {
+  /** professionnalisme : multiplie la progression (0,6 – 1,4) */
+  pro: number;
+  /** fragilité : multiplie le risque de blessure (0,6 – 1,8) */
+  fragilite: number;
+  /** condition physique : ralentit le déclin et la fatigue (0,75 – 1,3) */
+  physique: number;
+  /** ambition 0-1 : sensibilité au prestige du club */
+  ambition: number;
+  /** loyauté 0-1 : attachement au club actuel */
+  loyaute: number;
+}
+
+export interface Contrat {
+  salaire: number; // € par an
+  /** dernière saison couverte (le contrat expire le 30 juin de fin+1) */
+  fin: number;
+  clause: number | null;
+  primeBut: number;
+}
+
+export interface Pret {
+  clubPreteur: ClubId;
+  fin: number; // jour de retour
+  /** part du salaire payée par le club qui accueille (0-1) */
+  partSalaire: number;
+  optionAchat: number | null;
+  obligationAchat: boolean;
+  minutesDebut: number;
+  noteDebut: number;
+  /** décision du club d'accueil humain de lever l'option d'achat */
+  optionLevee?: boolean;
+}
+
+export interface Blessure {
+  libelle: string;
+  debut: number;
+  jusqua: number;
+  jours: number;
+}
+
+export interface StatsSaison {
+  saison: number;
+  clubId: ClubId | null;
+  matchs: number;
+  titularisations: number;
+  minutes: number;
+  buts: number;
+  passes: number;
+  sommeNotes: number;
+  blessures: number;
+}
+
+export interface Joueur {
+  id: JoueurId;
+  nom: string;
+  nomComplet: string;
+  nationalite: string; // nom anglais (source), traduit à l'affichage
+  age: number;
+  ligne: Ligne;
+  postes: string[];
+  note: number; // note actuelle (réel, affichée arrondie)
+  plafond: number; // potentiel réel, caché
+  biaisMarche: number; // erreur d'appréciation « publique » du potentiel
+  traits: Traits;
+  energie: number; // 0-100
+  forme: number; // -3 … +3
+  moral: number; // 0-100
+  /** moyenne glissante de la part de minutes jouées (0-1) */
+  tempsJeu: number;
+  /** moyenne glissante de (note de match - note attendue) */
+  perf: number;
+  moisBanc: number;
+  clubId: ClubId | null;
+  contrat: Contrat | null;
+  pret: Pret | null;
+  blessure: Blessure | null;
+  historiqueBlessures: number[]; // jours de début des blessures
+  enVente: boolean;
+  prixVente: number | null;
+  enPret: boolean; // proposé au prêt
+  valeur: number;
+  stats: StatsSaison;
+  carriere: (StatsSaison & { note: number })[];
+  /** connaissance du joueur par les clubs humains (0-100) */
+  connaissance: Record<ClubId, number>;
+  libreDepuis: number | null;
+  jeune: boolean; // issu d'un centre de formation inventé
+  genere: boolean; // joueur inventé
+  refusNegociationJusqua: number;
+  arrivee: number; // jour d'arrivée au club
+}
+
+// ───────────────────────── Clubs ─────────────────────────
+
+export interface Installations {
+  stade: number; // 1-5
+  formation: number;
+  medical: number;
+  recrutement: number;
+}
+
+export interface Tactique {
+  formation: Formation;
+  style: Style;
+  entrainement: Entrainement;
+  titulaires: JoueurId[];
+  remplacants: JoueurId[];
+  /** composition choisie par l'ordinateur à chaque match */
+  auto: boolean;
+}
+
+export interface Finances {
+  solde: number;
+  budgetSalarial: number; // masse salariale annuelle autorisée
+  revenusCommerciaux: number; // € par an
+  droitsTV: number; // € par an (versés chaque semaine)
+  parachute: number; // € par an (après une relégation)
+  saison: { recettes: Record<string, number>; depenses: Record<string, number> };
+}
+
+export interface ClubCreeInfos {
+  ville: string;
+  logo: { forme: string; couleurs: string[]; symbole: string };
+  maillots: { domicile: Maillot; exterieur: Maillot };
+}
+export interface Maillot { couleurs: [string, string]; motif: 'uni' | 'rayures' | 'cerceaux' | 'moities' }
+
+export interface Club {
+  id: ClubId;
+  nom: string;
+  court: string;
+  pays: string;
+  /** championnat actuel (null = club européen invité) */
+  ligue: CompId | null;
+  couleurs: [string, string];
+  stade: { nom: string; capacite: number };
+  reserve: boolean;
+  reputation: number; // 0-100
+  installations: Installations;
+  finances: Finances;
+  effectif: JoueurId[];
+  tactique: Tactique;
+  manager: ManagerId | null;
+  cree: ClubCreeInfos | null;
+  /** historique des classements */
+  historique: { saison: number; comp: CompId; rang: number }[];
+}
+
+// ───────────────────────── Matchs et compétitions ─────────────────────────
+
+export type TypeEvenementMatch = 'but' | 'occasion' | 'arret' | 'poteau' | 'blessure' | 'remplacement' | 'tab';
+
+export interface EvenementMatch {
+  minute: number;
+  type: TypeEvenementMatch;
+  club: ClubId;
+  joueur?: JoueurId;
+  passeur?: JoueurId;
+  remplace?: JoueurId;
+  reussi?: boolean;
+}
+
+export interface Match {
+  id: MatchId;
+  comp: CompId;
+  tour: string;
+  jour: number;
+  dom: ClubId;
+  ext: ClubId;
+  neutre: boolean;
+  joue: boolean;
+  score: [number, number] | null;
+  prolongation: boolean;
+  tab: [number, number] | null;
+  /** match aller lié (match retour d'une double confrontation) */
+  aller: MatchId | null;
+  /** double confrontation ou match unique à élimination : il faut un vainqueur */
+  elimination: boolean;
+  evenements: EvenementMatch[];
+  compos: { dom: JoueurId[]; ext: JoueurId[] } | null;
+  notes: Record<JoueurId, number> | null;
+  cotes: [number, number, number] | null; // V/N/D vues du domicile
+}
+
+export interface LigneClassement {
+  club: ClubId;
+  j: number; g: number; n: number; p: number; bp: number; bc: number; pts: number;
+  forme: ('V' | 'N' | 'D')[];
+}
+
+export type TypeCompetition = 'championnat' | 'coupe' | 'europe' | 'barrage';
+
+export interface Zone { de: number; a: number; type: 'ldc' | 'europe' | 'conference' | 'barrage' | 'relegation' | 'montee' }
+
+export interface Competition {
+  id: CompId;
+  type: TypeCompetition;
+  nom: string;
+  pays: string | null;
+  division: 1 | 2 | null;
+  saison: number;
+  clubs: ClubId[];
+  matchs: MatchId[];
+  classement: LigneClassement[];
+  zones: Zone[];
+  /** état d'avancement pour les coupes : tours restants à tirer */
+  tours: TourCoupe[];
+  tourActuel: number;
+  vainqueur: ClubId | null;
+  termine: boolean;
+  /** coefficients de chapeaux pour l'Europe */
+  chapeaux: ClubId[][];
+}
+
+export interface TourCoupe {
+  nom: string;
+  jours: number[]; // 1 jour (match sec) ou 2 (aller-retour)
+  final: boolean;
+  qualifies: ClubId[]; // clubs qualifiés pour ce tour (avant tirage)
+  exemptes: ClubId[];
+  confrontations: { a: ClubId; b: ClubId; matchs: MatchId[]; vainqueur: ClubId | null }[];
+}
+
+// ───────────────────────── Marché ─────────────────────────
+
+export type TypeOffre = 'transfert' | 'pret' | 'libre' | 'clause';
+export type StatutOffre =
+  | 'attente_club' | 'contre_club' | 'attente_joueur' | 'contre_joueur'
+  | 'acceptee_club' | 'refusee' | 'expiree' | 'retiree' | 'conclue' | 'refusee_joueur';
+
+export interface Offre {
+  id: string;
+  joueur: JoueurId;
+  acheteur: ClubId;
+  vendeur: ClubId | null;
+  type: TypeOffre;
+  montant: number;
+  salaire: number;
+  duree: number; // saisons
+  tempsDeJeu: TempsDeJeu;
+  pret: { partSalaire: number; optionAchat: number | null; obligationAchat: boolean } | null;
+  statut: StatutOffre;
+  creee: number;
+  decision: number; // jour où la prochaine décision tombe
+  contreMontant: number | null;
+  contreSalaire: number | null;
+  echanges: number;
+  journal: { jour: number; texte: string }[];
+}
+
+export interface OffreEmploi {
+  id: string;
+  manager: ManagerId;
+  club: ClubId;
+  expire: number;
+  texte: string;
+}
+
+// ───────────────────────── Managers, board, actualités ─────────────────────────
+
+export interface Manager {
+  id: ManagerId;
+  nom: string;
+  club: ClubId | null;
+  reputation: number;
+  confiance: number; // 0-100
+  objectif: Objectif | null;
+  licencie: boolean;
+  historique: { saison: number; club: ClubId; comp: CompId | null; rang: number | null; objectif: string; atteint: boolean | null }[];
+}
+
+export interface Objectif {
+  type: 'titre' | 'ldc' | 'europe' | 'milieu' | 'maintien' | 'montee' | 'haut';
+  rangCible: number;
+  libelle: string;
+}
+
+export interface Actualite {
+  jour: number;
+  type: string;
+  texte: string;
+  clubs: ClubId[];
+  /** visible seulement par ce manager (null = public) */
+  prive: ManagerId | null;
+}
+
+// ───────────────────────── Configuration et état ─────────────────────────
+
+export interface ClubCreeConfig {
+  manager: ManagerId;
+  remplace: ClubId;
+  nom: string;
+  court: string;
+  ville: string;
+  couleurs: [string, string];
+  logo: { forme: string; couleurs: string[]; symbole: string };
+  maillots: { domicile: Maillot; exterieur: Maillot };
+  stade: { nom: string; capacite: number };
+}
+
+export interface ConfigPartie {
+  graine: number | string;
+  mode: 'solo' | 'multi' | 'spectateur';
+  blessures: NiveauBlessures;
+  licenciement: boolean;
+  niveauClubCree: NiveauClubCree;
+  managers: { id: ManagerId; nom: string; club?: ClubId }[];
+  clubsCrees: ClubCreeConfig[];
+}
+
+export interface Palmares {
+  saison: number;
+  comp: CompId;
+  nom: string;
+  vainqueur: ClubId;
+  finaliste?: ClubId;
+}
+
+export interface EtatJeu {
+  version: number;
+  config: ConfigPartie;
+  graine: string;
+  jour: number;
+  saison: number;
+  avertissement: string;
+  joueurs: Record<JoueurId, Joueur>;
+  clubs: Record<ClubId, Club>;
+  competitions: Record<CompId, Competition>;
+  matchs: Record<MatchId, Match>;
+  offres: Offre[];
+  offresEmploi: OffreEmploi[];
+  managers: Record<ManagerId, Manager>;
+  actualites: Actualite[];
+  palmares: Palmares[];
+  /** compteurs pour générer des identifiants uniques */
+  compteurs: { joueur: number; offre: number; match: number };
+  /** statistiques globales (utilisées par les tests d'équilibre) */
+  stats: StatsGlobales;
+  /** qualifiés européens pour la saison suivante */
+  qualifiesEurope: Record<'LDC' | 'LE' | 'LC', ClubId[]>;
+  /** noms de famille par nationalité (pour les joueurs inventés) */
+  nomsParNationalite: Record<string, string[]>;
+}
+
+export interface StatsGlobales {
+  blessures: number;
+  joursBlessure: number;
+  retraites: number;
+  jeunes: number;
+  transferts: number;
+  prets: number;
+  libres: number;
+  depuisSaison: number;
+}

@@ -1,0 +1,29 @@
+/**
+ * Moteur de jeu « Club Manager » : module pur et déterministe, partagé par le serveur et les tests.
+ */
+export * from './types';
+export { creerPartie, configParDefaut, idClubCree, clubsDisponibles, VERSION_ETAT, type DonneesBase } from './partie';
+export { avancerJour, avancerJusquAuProchainMatch, avancerJusqua, matchsDuJour, prochainMatch, simulerSaisons } from './jeu';
+export { appliquerCommande, type Commande, type ResultatCommande } from './commandes';
+export { cotesChampionnat } from './simulation/cotes';
+export { actualitesPour, fichePour, offresPour } from './vues';
+export { estimation, projection } from './joueurs/recrutement';
+export { compoAuto, forceEquipe, forceReference, noteEffective } from './club/compo';
+export { cotes, lambdas, simulerMatch } from './match/simulation';
+export { CHAMPIONNATS, COUPES_NATIONALES, COUPES_EUROPE } from './competitions/creation';
+export { formaterDate, libelleSaison, mercatoOuvert, dateDe, jourDe } from './dates';
+export { formaterMontant } from './util';
+export { nationaliteFr } from './donnees/nationalites';
+export { rng, Rng, hacher } from './rng';
+
+import type { EtatJeu } from './types';
+
+export function serialiser(etat: EtatJeu): string {
+  return JSON.stringify(etat);
+}
+
+export function deserialiser(texte: string): EtatJeu {
+  const etat = JSON.parse(texte) as EtatJeu;
+  if (typeof etat.version !== 'number') throw new Error('Sauvegarde invalide.');
+  return etat;
+}
