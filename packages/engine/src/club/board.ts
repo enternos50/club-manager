@@ -124,6 +124,15 @@ export function fixerObjectifs(etat: EtatJeu): void {
 
 // ───────────────────────── Offres d'emploi ─────────────────────────
 
+/**
+ * Niveau du plus gros club qui peut nous appeler pendant qu'on est en poste : les clubs ne misent que sur ce qu'on a
+ * prouvé. Première saison : clubs modestes ; chaque objectif atteint en ouvre de plus grands (les géants après 3 ou 4).
+ */
+export function plafondOffres(man: Manager): number {
+  const reussites = man.historique.filter((h) => h.atteint).length;
+  return Math.min(man.reputation + 12, 60 + 10 * reussites);
+}
+
 export function genererOffresEmploi(etat: EtatJeu, hebdo: boolean): void {
   etat.offresEmploi = etat.offresEmploi.filter((o) => o.expire > etat.jour);
   for (const man of Object.values(etat.managers)) {
@@ -131,9 +140,14 @@ export function genererOffresEmploi(etat: EtatJeu, hebdo: boolean): void {
     if (hebdo !== sansClub) continue;
     const r = rng(etat.graine, 'emploi', etat.jour, man.id);
     const confiance = sansClub ? 0 : man.confiance;
-    const p = sansClub ? 0.5 : 0.12 + Math.max(0, (confiance - 70) / 100);
+    // en poste : rare la première saison, ensuite un peu plus quand la direction est très contente de nous
+    const p = sansClub ? 0.5 : man.historique.length === 0 ? 0.04 : 0.07 + Math.max(0, (confiance - 70) / 300);
     if (!r.chance(p)) continue;
-    const [min, max] = sansClub ? [man.reputation - 25, man.reputation - 2] : [man.reputation - 4, man.reputation + 12];
+    const plafond = plafondOffres(man);
+    // la première saison ou après un renvoi, même les plus petits clubs peuvent appeler
+    const ouvert = sansClub || man.historique.length === 0;
+    const max = sansClub ? Math.max(25, Math.min(man.reputation - 2, plafond)) : plafond;
+    const min = ouvert ? 0 : Math.min(man.reputation - 4, plafond - 15);
     const candidats = Object.values(etat.clubs).filter((c) => !c.manager && c.ligue && !c.cree
       && c.reputation >= min && c.reputation <= max && !etat.offresEmploi.some((o) => o.club === c.id && o.manager === man.id));
     if (!candidats.length) continue;
