@@ -1,12 +1,13 @@
 /** Boîte mail du manager : liste à gauche, message ouvert à droite (liste puis message sur téléphone). */
 import { useEffect, useState } from 'preact/hooks';
-import { ArrowLeftRight, Building2, Ambulance, ChevronLeft, CheckCheck, ExternalLink, FileText, Inbox, Mail, Mic, Reply, Search, Sprout, User, UserPlus } from 'lucide-preact';
+import { ArrowLeftRight, Building2, Ambulance, ChevronDown, ChevronLeft, ChevronUp, CheckCheck, ExternalLink, FileText, Inbox, Mail, Mic, Reply, Search, Sprout, User, UserPlus } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
-import { formaterDate, messagesPour, type CategorieBoite, type EtatJeu, type MessageBoite } from '@club-manager/engine';
+import { formaterDate, messagesADecider, messagesPour, type CategorieBoite, type EtatJeu, type MessageBoite } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
 import { Buste } from '../ui/buste';
 import { couleursMaillot } from '../ui/carte-joueur';
 import { aller, lien } from '../ui/routeur';
+import './boite.css';
 
 const CATEGORIES: Record<CategorieBoite, { libelle: string; icone: LucideIcon }> = {
   joueur: { libelle: 'Joueurs', icone: User },
@@ -59,14 +60,39 @@ function Detail({ etat, m }: { etat: EtatJeu; m: MessageBoite }) {
   );
 }
 
+/** Une information lue depuis plus longtemps que ça est rangée dans « Messages plus anciens ». */
+const JOURS_RECENTS = 14;
+
 export function EcranBoite({ id }: { id?: string }) {
   const { etat } = useJeu();
   const e = etat!;
   const [filtre, setFiltre] = useState<Filtre>('tous');
+  const [anciensOuverts, setAnciensOuverts] = useState(false);
   const tous = messagesPour(e, MOI);
   const ouvert = id ? tous.find((m) => m.id === id) ?? null : null;
   const nonLus = tous.filter((m) => !m.lu).length;
   const liste = tous.filter((m) => filtre === 'tous' || (filtre === 'nonlus' ? !m.lu : m.categorie === filtre));
+  const aDecider = messagesADecider(e, MOI);
+  const urgents = liste.filter((m) => aDecider.has(m.id));
+  const infos = liste.filter((m) => !aDecider.has(m.id));
+  const recent = (m: MessageBoite) => !m.lu || e.jour - m.jour <= JOURS_RECENTS || m.id === ouvert?.id;
+  const recents = filtre === 'tous' ? infos.filter(recent) : infos;
+  const anciens = filtre === 'tous' ? infos.filter((m) => !recent(m)) : [];
+
+  const ligne = (m: MessageBoite) => (
+    <li key={m.id}>
+      <button class={`boite-item ${m.lu ? '' : 'non-lu'} ${ouvert?.id === m.id ? 'actif' : ''}`} onClick={() => aller(`boite/${m.id}`)}>
+        <Avatar etat={e} m={m} taille={40} />
+        <span class="boite-item-texte">
+          <span class="boite-item-haut"><span class="boite-exp">{m.expediteur}</span><small class="muet">{formaterDate(m.jour)}</small></span>
+          <span class="boite-sujet">{m.sujet}</span>
+          {aDecider.has(m.id) ? <small class="boite-attente">{m.reponses ? 'Réponse attendue' : 'Décision à prendre'}</small>
+            : m.reponses && !m.reponseChoisie ? <small class="muet">Réponse possible</small> : null}
+        </span>
+        {!m.lu && <span class="boite-point" aria-label="Non lu" />}
+      </button>
+    </li>
+  );
 
   useEffect(() => {
     if (ouvert && !ouvert.lu) commande({ type: 'lireMessage', message: ouvert.id }, true);
@@ -83,7 +109,7 @@ export function EcranBoite({ id }: { id?: string }) {
       <section class="boite-liste carte">
         <header class="boite-liste-tete">
           <h2><Mail size={18} /> Boîte mail</h2>
-          <button class="icone petit" disabled={!nonLus} title="Tout marquer comme lu" onClick={() => commande({ type: 'toutLire' }, true)}><CheckCheck size={18} /></button>
+          <button class="petit secondaire boite-tout-lire" disabled={!nonLus} title="Les messages à traiter restent en haut de la liste" onClick={() => commande({ type: 'toutLire' }, true)}><CheckCheck size={16} /> Tout marquer comme lu</button>
         </header>
         <div class="boite-puces">
           {puces.map((p) => (
@@ -96,22 +122,16 @@ export function EcranBoite({ id }: { id?: string }) {
           <div class="boite-vide"><Inbox size={32} /><span>{tous.length ? 'Aucun message dans ce filtre.' : "Ta boîte mail est vide pour l'instant."}</span></div>
         ) : (
           <ul class="boite-items">
-            {liste.map((m) => {
-              const a = !!m.reponses && !m.reponseChoisie;
-              return (
-                <li key={m.id}>
-                  <button class={`boite-item ${m.lu ? '' : 'non-lu'} ${ouvert?.id === m.id ? 'actif' : ''}`} onClick={() => aller(`boite/${m.id}`)}>
-                    <Avatar etat={e} m={m} taille={40} />
-                    <span class="boite-item-texte">
-                      <span class="boite-item-haut"><span class="boite-exp">{m.expediteur}</span><small class="muet">{formaterDate(m.jour)}</small></span>
-                      <span class="boite-sujet">{m.sujet}</span>
-                      {a && <small class="boite-attente">Réponse attendue</small>}
-                    </span>
-                    {!m.lu && <span class="boite-point" aria-label="Non lu" />}
-                  </button>
-                </li>
-              );
-            })}
+            {urgents.length > 0 && <li class="boite-section urgent">À traiter ({urgents.length})</li>}
+            {urgents.map(ligne)}
+            {urgents.length > 0 && recents.length > 0 && <li class="boite-section">Informations</li>}
+            {recents.map(ligne)}
+            {anciens.length > 0 && (
+              <li><button class="boite-anciens secondaire" aria-expanded={anciensOuverts} onClick={() => setAnciensOuverts(!anciensOuverts)}>
+                {anciensOuverts ? <ChevronUp size={16} /> : <ChevronDown size={16} />} Messages plus anciens ({anciens.length})
+              </button></li>
+            )}
+            {anciensOuverts && anciens.map(ligne)}
           </ul>
         )}
       </section>

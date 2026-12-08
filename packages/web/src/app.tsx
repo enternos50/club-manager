@@ -4,7 +4,7 @@ import type { LucideIcon } from 'lucide-preact';
 import { actionsEnAttente, formaterDate, messagesPour, nbNonLus, libelleSaison, mercatoOuvert, nbActionsEnAttente } from '@club-manager/engine';
 import { afficherMessage, fermer, MOI, sauvegarderMaintenant, useJeu } from './jeu/session';
 import { exporter } from './jeu/sauvegarde';
-import { Ecusson, montant } from './ui/commun';
+import { Ecusson, montant, nomCompetition } from './ui/commun';
 import { aller, lien, retour, useRoute } from './ui/routeur';
 import { dejaConnus, lancerContinuer, nouveautesVues } from './ui/continuer';
 import { AvancerBarre } from './ui/avancer';
@@ -24,7 +24,11 @@ import { Actualites } from './ecrans/actualites';
 import { EcranBoite } from './ecrans/boite';
 import { EcranEntrainement } from './ecrans/entrainement';
 import { EcranAcademie } from './ecrans/academie';
+import { EcranStatistiques } from './ecrans/statistiques';
+import { finaleAMontrer, ResultatFinaleEnAttente } from './ui/finale';
+import { matchEnDirect } from './ui/direct-en-cours';
 import './bureau.css';
+import './nav.css';
 
 type NavItem = [string, string, LucideIcon];
 const NAV: NavItem[] = [
@@ -64,6 +68,7 @@ function Coque() {
   const attente = nbActionsEnAttente(actionsEnAttente(e, MOI));
   const mercato = mercatoOuvert(e.jour);
   const nonLus = nbNonLus(e, MOI);
+  const live = matchEnDirect();
 
   // hauteur réelle de la barre du haut (une ou deux rangées) : le bouton Retour se colle dessous
   const entete = useRef<HTMLElement>(null);
@@ -100,14 +105,18 @@ function Coque() {
     case 'boite': contenu = <EcranBoite id={route.params[0]} />; break;
     case 'entrainement': contenu = <EcranEntrainement />; break;
     case 'formation': contenu = <EcranAcademie />; break;
+    case 'stats': contenu = <EcranStatistiques key={route.params[0] ?? ''} vue={route.params[0]} />; break;
     default: contenu = <Tableau />;
   }
 
   // pages de détail : un bouton « Retour » (page précédente, sinon page parente)
-  const PARENTS: Record<string, string> = { entrainement: 'tactique', formation: 'monclub', joueur: 'effectif', club: 'classements', match: 'calendrier', boite: 'boite', classements: 'classements', mercato: 'mercato' };
+  const PARENTS: Record<string, string> = { entrainement: 'tactique', formation: 'monclub', stats: 'classements', joueur: 'effectif', club: 'classements', match: 'calendrier', boite: 'boite', classements: 'classements', mercato: 'mercato' };
   const enDirect = ecran === 'match' && route.query.get('direct') === '1';
-  const detail = ecran === 'joueur' || ecran === 'club' || ecran === 'entrainement' || ecran === 'formation' || (ecran === 'match' && !enDirect);
+  const detail = ecran === 'joueur' || ecran === 'club' || ecran === 'entrainement' || ecran === 'formation' || ecran === 'stats' || (ecran === 'match' && !enDirect);
   const parent = detail ? PARENTS[ecran] : null;
+  // finale passée ou simulée : l'écran de résultat apparaît ici (pendant le direct, c'est la page du match qui s'en charge)
+  const finale = occupe || tuto || live ? null : finaleAMontrer(e);
+  const finaleHorsDirect = finale && !(enDirect && route.params[0] === finale.id) ? finale : null;
 
   const lienNav = ([id, libelle, Icone]: NavItem) => (
     <a href={lien(id)} class={ecran === id || (id === 'monclub' && ecran === 'club' && route.params[0] === club?.id) ? 'actif' : ''} onClick={() => setMenu(false)}>
@@ -118,13 +127,13 @@ function Coque() {
   );
 
   return (
-    <div class="coque">
+    <div class={`coque ${ecran === 'tableau' ? 'bureau' : ''}`}>
       <header class="barre-haut" ref={entete}>
         <a class="identite" href={lien('tableau')}>
-          <Ecusson club={club} taille={30} />
+          <i class="blason"><Ecusson club={club} taille={26} /></i>
           <span>
             <strong>{club?.nom ?? 'Sans club'}</strong>
-            <small>{formaterDate(e.jour, true)} · {libelleSaison(e.saison)}{mercato ? ' · mercato ouvert' : ''}</small>
+            <small>{formaterDate(e.jour, true)}{club?.ligue ? ` · ${nomCompetition(e, club.ligue)}` : ''}<em class="cache-mobile"> · {libelleSaison(e.saison)}{mercato ? ' · mercato ouvert' : ''}</em></small>
           </span>
         </a>
         <nav class="nav-haut">
@@ -141,7 +150,10 @@ function Coque() {
             <small>Budget</small><strong class={club.finances.solde < 0 ? 'rouge' : ''}>{montant(club.finances.solde)}</strong>
           </a>
         )}
-        {mercato ? <AvancerBarre ecran={ecran} /> : (
+        {/* match en direct pas fini : on ne peut pas avancer le temps, seulement y revenir */}
+        {live ? (enDirect && route.params[0] === live ? null : (
+          <button class="continuer" onClick={onContinuer}>Reprendre le match <Play size={14} class="ic" fill="currentColor" /></button>
+        )) : mercato ? <AvancerBarre ecran={ecran} /> : (
           <button class="continuer" onClick={onContinuer} disabled={occupe}>
             {occupe ? <span class="roue" /> : null}{occupe ? 'Simulation…' : <>Continuer <Play size={14} class="ic" fill="currentColor" /></>}
           </button>
@@ -157,8 +169,9 @@ function Coque() {
         {contenu}
       </main>
 
-      {!enDirect && !occupe && !tuto && <Nouveautes />}
+      {!enDirect && !live && !occupe && !tuto && <Nouveautes />}
       {tuto && <Tutoriel onFin={() => setTuto(false)} />}
+      {finaleHorsDirect && <ResultatFinaleEnAttente key={finaleHorsDirect.id} etat={e} m={finaleHorsDirect} />}
 
       <nav class="nav-bas">
         {NAV.filter(([id]) => NAV_MOBILE.includes(id)).map(lienNav)}

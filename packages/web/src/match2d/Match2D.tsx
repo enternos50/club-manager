@@ -1,6 +1,6 @@
 /**
- * Match en 2D vu de dessus, façon « radar » : des pastilles (un rond par joueur) rejouées depuis la simulation
- * du scénario, le ballon, un score façon télé, la domination du match, les statistiques en direct de mes joueurs
+ * Match en 2D vu de dessus : des ronds nets (un par joueur) rejoués depuis la simulation du scénario,
+ * le ballon, un bandeau de score façon télé, les tribunes, la domination du match, les statistiques en direct de mes joueurs
  * et un panneau pour changer la tactique ou faire des remplacements en direct.
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -12,6 +12,8 @@ import {
   type CumulJoueur, type Scenario,
 } from './scenario';
 import { basculerSons, son, sonsActifs } from '../ui/sons';
+import { estFinale, PresentationFinale } from '../ui/finale';
+import './match2d.css';
 
 const VITESSES = [1, 2, 4] as const;
 /** Allure réelle de chaque bouton : x1 dure environ 2 minutes 15 par mi-temps. */
@@ -59,14 +61,22 @@ export function intensiteAmbiance(s: Scenario, t: number): number {
   return Math.min(1, k * k + (b.etat === BALLE.TIR ? 0.6 : 0));
 }
 
+/** Deux couleurs trop voisines pour être distinguées sur la pelouse. */
+const proche = (a: string, b: string) => { const x = rgb(a), y = rgb(b); return Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) + Math.abs(x[2] - y[2]) < 120; };
+
 /** Couleurs de l'équipe extérieure : si elles ressemblent trop à celles du domicile, on prend la 2e couleur. */
 export function maillots(s: Scenario): Couleurs {
   const dom = s.equipes[0].couleurs;
   let ext = s.equipes[1].couleurs;
-  const proche = (a: string, b: string) => { const x = rgb(a), y = rgb(b); return Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) + Math.abs(x[2] - y[2]) < 120; };
   if (proche(dom[0], ext[0])) ext = [ext[1], ext[0]];
-  if (proche(dom[0], ext[0])) ext = ['#f4f4f4', '#222222'];
+  if (proche(dom[0], ext[0])) ext = proche(dom[0], '#f4f4f4') ? ['#1d2230', '#f4f4f4'] : ['#f4f4f4', '#222222'];
   return [dom, ext];
+}
+
+/** Une couleur par gardien, différente des deux maillots et de l'autre gardien. */
+function maillotsGardiens(couleurs: Couleurs): [string, string] {
+  const libres = ['#ffd23f', '#b18cff', '#ff8c1a', '#7ee8ff', '#ff6fb5', '#161616'].filter((c) => !proche(c, couleurs[0][0]) && !proche(c, couleurs[1][0]));
+  return [libres[0], libres[1]];
 }
 
 /** Domination par tranches de 5 minutes : de -1 (extérieur) à +1 (domicile), d'après la possession réelle et le terrain gagné. */
@@ -97,10 +107,17 @@ function garderReprise(cle: string, r: Reprise): void {
   try { sessionStorage.setItem(cle, JSON.stringify(r)); } catch { /* */ }
 }
 
+function introVue(cle: string): boolean {
+  try { return sessionStorage.getItem(`${cle}-intro`) === '1'; } catch { return false; }
+}
+function marquerIntro(cle: string): void {
+  try { sessionStorage.setItem(`${cle}-intro`, '1'); } catch { /* */ }
+}
+
 export interface ChangementDirect { minute: number; formation: Formation; style: Style; titulaires: string[] }
 
-export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIntervenir }: {
-  etat: EtatJeu; m: Match; monClub: string | null; modifiable: boolean;
+export function Match2D({ etat, m, titre, monClub, modifiable, onMinute, onPasser, onIntervenir }: {
+  etat: EtatJeu; m: Match; titre: string; monClub: string | null; modifiable: boolean;
   onMinute: (minute: number) => void; onPasser: () => void; onIntervenir: (iv: ChangementDirect) => void;
 }) {
   const s = useMemo(() => scenarioDe(etat, m), [m.id, m.evenements]);
@@ -112,14 +129,17 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
   const cleReprise = `cm-match-${etat.graine}-${m.id}`;
   const [depart] = useState(() => lireReprise(cleReprise));
   const [miTemps, setMiTemps] = useState(depart.enMiTemps);
+  const finale = estFinale(etat, m);
+  // présentation d'avant-match des finales : une fois, jamais en reprenant un match entamé
+  const [presentation, setPresentation] = useState(() => finale && depart.t === 0 && !introVue(cleReprise));
   const [panneau, setPanneau] = useState(false);
   const [minute, setMinute] = useState(0);
   const [texte, setTexte] = useState("Coup d'envoi");
   const [panneauStats, setPanneauStats] = useState(false);
   const [, setTick] = useState(0);
   const anim = useRef({ t: depart.t, dernier: 0, minute: -1, texte: '', miTempsFaite: depart.miTempsFaite, tick: -1, sonT: -1, sonAmb: -1 });
-  const reglages = useRef({ vitesse, arret: false, stats: false });
-  reglages.current = { vitesse, arret: pause || miTemps || panneau, stats: panneauStats };
+  const reglages = useRef({ vitesse, arret: false, stats: false, presentation: false });
+  reglages.current = { vitesse, arret: pause || miTemps || panneau || presentation, stats: panneauStats, presentation };
   const couleurs = useMemo(() => maillots(s), [s]);
   const dom = useMemo(() => domination(s), [s]);
 
@@ -131,7 +151,7 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
     const boucle = (now: number) => {
       const dt = Math.min(0.1, (now - a.dernier) / 1000);
       a.dernier = now;
-      const { vitesse: v, arret, stats } = reglages.current;
+      const { vitesse: v, arret, stats, presentation: intro } = reglages.current;
       const dts = arret ? 0 : dt * ALLURE[v];
       if (a.t < s.duree) {
         a.t = Math.min(s.duree, a.t + dts);
@@ -144,8 +164,14 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
       // sons : événements passés depuis la dernière image, puis rumeur du public (réglée 4 fois par seconde)
       if (dts > 0) jouerSons(evsSons, a.sonT, a.t);
       a.sonT = a.t;
-      if (now - a.sonAmb > 250) { a.sonAmb = now; son.ambiance(arret ? 0.1 : intensiteAmbiance(s, a.t)); }
-      dessiner(ctx, s, a.t, couleurs);
+      if (now - a.sonAmb > 250) { a.sonAmb = now; son.ambiance(intro ? 0.8 : arret ? 0.1 : intensiteAmbiance(s, a.t)); }
+      // le terrain prend la forme de la place disponible (plus allongé sur un écran large)
+      const toile = ctx.canvas;
+      if (toile.clientWidth && toile.clientHeight) {
+        const h = Math.round((toile.width * toile.clientHeight) / toile.clientWidth);
+        if (Math.abs(h - toile.height) > 2) toile.height = h;
+      }
+      dessiner(ctx, s, a.t, couleurs, finale);
       if (stats) { const tk = Math.floor(a.t / 2); if (tk !== a.tick) { a.tick = tk; setTick(tk); } }
       const fait = s.faits.filter((f) => f.t <= a.t && f.t > a.t - 3).pop();
       const tx = fait?.texte ?? texteA(s, a.t);
@@ -176,37 +202,58 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
     jaune: <i class="carton jaune" />, rouge: <i class="carton rouge" />, penalty: <CircleDot size={14} class="ic" />,
   };
 
+  const equipe = (e: 0 | 1) => {
+    const club = s.equipes[e].club;
+    const [c1, c2] = couleurs[e];
+    const nomClub = <span class="m2d-nom"><span class="long">{club.nom}</span><span class="bref">{club.court}</span></span>;
+    const blason = <i class="m2d-blason" style={{ background: c1, color: claire(c1) ? '#111' : '#fff', borderColor: c2 }}>{club.court.slice(0, 3).toUpperCase()}</i>;
+    return (
+      <span class={`m2d-eq ${e ? 'ext' : 'dom'}`} style={{ '--c1': c1, '--c2': c2 }} title={club.nom}>
+        {e ? <>{blason}{nomClub}</> : <>{nomClub}{blason}</>}
+      </span>
+    );
+  };
+
   return (
     <div class="match2d">
-      <div class="m2d-score">
-        <span class="m2d-eq" style={{ background: couleurs[0][0], color: claire(couleurs[0][0]) ? '#111' : '#fff' }}>{s.equipes[0].club.court}</span>
-        <span class="m2d-buts">{score[0]} - {score[1]}</span>
-        <span class="m2d-eq" style={{ background: couleurs[1][0], color: claire(couleurs[1][0]) ? '#111' : '#fff' }}>{s.equipes[1].club.court}</span>
-        <span class="m2d-chrono">{Math.min(minute, fin)}'</span>
+      <div class="m2d-haut">
+        <p class="m2d-titre">{titre}</p>
+        <div class="m2d-score">
+          <span class="m2d-chrono">{Math.min(minute, fin)}'</span>
+          {equipe(0)}
+          <span class="m2d-buts">{score[0]} - {score[1]}</span>
+          {equipe(1)}
+        </div>
       </div>
-      <div class="m2d-terrain">
-        <canvas ref={canvas} width={1050} height={680} />
-        {miTemps && !panneau && (
-          <div class="m2d-voile">
-            <div class="m2d-mitemps">
-              <h3>Mi-temps</h3>
-              <p class="score-gros">{score[0]} - {score[1]}</p>
-              <div class="boutons">
-                {peutChanger && <button class="secondaire" onClick={() => setPanneau(true)}><ClipboardList size={18} /> Tactique</button>}
-                <button class="jaune" onClick={() => { son.sifflet('long'); setMiTemps(false); garderReprise(cleReprise, { t: MI_TEMPS, miTempsFaite: true, enMiTemps: false }); }}><Play size={18} /> Reprendre</button>
+      {presentation && <PresentationFinale etat={etat} m={m} fin={() => { marquerIntro(cleReprise); setPresentation(false); son.sifflet('long'); }} />}
+      <div class="m2d-scene">
+        <div class="m2d-cadre">
+          <div class={`m2d-terrain ${finale ? 'm2d-finale' : ''}`}>
+            <canvas ref={canvas} width={1050} height={680} />
+            {miTemps && !panneau && (
+              <div class="m2d-voile">
+                <div class="m2d-mitemps">
+                  <h3>Mi-temps</h3>
+                  <p class="score-gros">{score[0]} - {score[1]}</p>
+                  <div class="boutons">
+                    {peutChanger && <button class="secondaire" onClick={() => setPanneau(true)}><ClipboardList size={18} /> Tactique</button>}
+                    <button class="jaune" onClick={() => { son.sifflet('long'); setMiTemps(false); garderReprise(cleReprise, { t: MI_TEMPS, miTempsFaite: true, enMiTemps: false }); }}><Play size={18} /> Reprendre</button>
+                  </div>
+                </div>
               </div>
-            </div>
+            )}
           </div>
-        )}
-        {panneau && monCote !== null && (
-          <PanneauTactique etat={etat} m={m} s={s} cote={monCote} t={t}
-            fermer={() => setPanneau(false)}
-            valider={(f, st, ids) => {
-              setPanneau(false);
-              onIntervenir({ minute: Math.min(fin, minute + 2), formation: f, style: st, titulaires: ordonnerOnze(etat, ids, f) });
-            }} />
-        )}
+        </div>
+        {panneauStats && <StatsJoueurs s={s} t={t} cote={monCote ?? 0} couleur={couleurs[monCote ?? 0][0]} />}
       </div>
+      {panneau && monCote !== null && (
+        <PanneauTactique etat={etat} m={m} s={s} cote={monCote} t={t}
+          fermer={() => setPanneau(false)}
+          valider={(f, st, ids) => {
+            setPanneau(false);
+            onIntervenir({ minute: Math.min(fin, minute + 2), formation: f, style: st, titulaires: ordonnerOnze(etat, ids, f) });
+          }} />
+      )}
 
       <div class="m2d-domination" title="Domination du match">
         {dom.map((v, i) => {
@@ -221,24 +268,23 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
         })}
       </div>
 
-      <div class="m2d-faits">
-        <span class="m2d-texte">{texte}</span>
-        {faits.map((ev, i) => (
-          <span key={i} class={`m2d-fait ${ev.club === m.dom ? 'dom' : 'ext'}`}>{ev.minute}' {ICONE[ev.type]} {nom(ev.joueur)}{ev.type === 'penalty' ? ' (penalty raté)' : ev.penalty ? ' (pen.)' : ev.secondeJaune ? ' (2e jaune)' : ''}</span>
-        ))}
-      </div>
-
-      {panneauStats && <StatsJoueurs s={s} t={t} cote={monCote ?? 0} couleur={couleurs[monCote ?? 0][0]} />}
-
-      <div class="m2d-barre">
-        <button class="rond secondaire" onClick={() => setPause(!pause)} aria-label={pause ? 'Reprendre' : 'Pause'}>{pause ? <Play size={18} /> : <Pause size={18} />}</button>
-        <span class="m2d-vitesses">
-          {VITESSES.map((v) => <button key={v} class={`petit ${v === vitesse ? 'jaune' : 'secondaire'}`} onClick={() => setVitesse(v)}>x{v}</button>)}
-        </span>
-        <button class="rond secondaire" onClick={() => setSonOn(basculerSons())} aria-label={sonOn ? 'Couper le son' : 'Activer le son'} title={sonOn ? 'Couper le son' : 'Activer le son'}>{sonOn ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
-        {peutChanger && <button class="secondaire" onClick={() => setPanneau(true)}><ClipboardList size={18} /> Tactique</button>}
-        <button class={panneauStats ? 'jaune' : 'secondaire'} onClick={() => setPanneauStats(!panneauStats)}><ChartColumn size={18} /> Joueurs</button>
-        <button class="secondaire" onClick={() => { garderReprise(cleReprise, { t: s.duree, miTempsFaite: true, enMiTemps: false }); onPasser(); }}>Résultat <FastForward size={18} /></button>
+      <div class="m2d-bas">
+        <div class="m2d-faits">
+          <span class="m2d-texte">{texte}</span>
+          {faits.map((ev, i) => (
+            <span key={i} class={`m2d-fait ${ev.club === m.dom ? 'dom' : 'ext'}`} style={{ borderLeftColor: couleurs[ev.club === m.dom ? 0 : 1][0] }}>{ev.minute}' {ICONE[ev.type]} {nom(ev.joueur)}{ev.type === 'penalty' ? ' (penalty raté)' : ev.penalty ? ' (pen.)' : ev.secondeJaune ? ' (2e jaune)' : ''}</span>
+          ))}
+        </div>
+        <div class="m2d-barre">
+          <button class="m2d-icone secondaire" onClick={() => setPause(!pause)} aria-label={pause ? 'Reprendre' : 'Pause'}>{pause ? <Play size={18} /> : <Pause size={18} />}</button>
+          <span class="m2d-vitesses">
+            {VITESSES.map((v) => <button key={v} class={v === vitesse ? 'actif' : 'secondaire'} aria-pressed={v === vitesse} onClick={() => setVitesse(v)}>x{v}</button>)}
+          </span>
+          <button class="m2d-icone secondaire" onClick={() => setSonOn(basculerSons())} aria-label={sonOn ? 'Couper le son' : 'Activer le son'} title={sonOn ? 'Couper le son' : 'Activer le son'}>{sonOn ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
+          <button class={`m2d-joueurs ${panneauStats ? 'actif' : 'secondaire'}`} aria-pressed={panneauStats} onClick={() => setPanneauStats(!panneauStats)}><ChartColumn size={18} /> <span>Joueurs</span></button>
+          {peutChanger && <button class="secondaire" onClick={() => setPanneau(true)}><ClipboardList size={18} /> Tactique</button>}
+          <button class="jaune" onClick={() => { garderReprise(cleReprise, { t: s.duree, miTempsFaite: true, enMiTemps: false }); onPasser(); }}>Résultat <FastForward size={18} /></button>
+        </div>
       </div>
     </div>
   );
@@ -351,17 +397,17 @@ function StatsJoueurs({ s, t, cote, couleur }: { s: Scenario; t: number; cote: 0
 }
 
 /** Dessin d'une image : pelouse, trajectoire du ballon, joueurs (un rond chacun), ballon. */
-export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, couleurs: Couleurs) {
+export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, couleurs: Couleurs, finale = false) {
   const W = ctx.canvas.width, H = ctx.canvas.height;
   const ex = W / LONGUEUR, ey = H / LARGEUR;
   // sur petit écran, on grossit joueurs et ballon pour qu'ils restent lisibles
   const z = Math.min(2.2, Math.max(1, (0.75 * W) / (ctx.canvas.clientWidth || W)));
-  for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? '#1b6337' : '#1f6d3c'; ctx.fillRect((i * W) / 12, 0, W / 12 + 1, H); }
-  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2.5;
+  for (let i = 0; i < 14; i++) { ctx.fillStyle = i % 2 ? '#38904a' : '#2f7d3c'; ctx.fillRect((i * W) / 14, 0, W / 14 + 1, H); }
+  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 2.5;
   const mg = 2;
   ctx.strokeRect(mg * ex, mg * ey, (LONGUEUR - 2 * mg) * ex, (LARGEUR - 2 * mg) * ey);
   ctx.beginPath(); ctx.moveTo(W / 2, mg * ey); ctx.lineTo(W / 2, H - mg * ey); ctx.stroke();
-  ctx.beginPath(); ctx.arc(W / 2, H / 2, 9.15 * ex, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W / 2, H / 2, 9.15 * Math.min(ex, ey), 0, Math.PI * 2); ctx.stroke();
   for (const c of [0, 1]) {
     const x0 = c ? LONGUEUR - mg - 16.5 : mg, x1 = c ? LONGUEUR - mg - 5.5 : mg;
     ctx.strokeRect(x0 * ex, (LARGEUR / 2 - 20.15) * ey, 16.5 * ex, 40.3 * ey);
@@ -381,14 +427,18 @@ export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, 
     ctx.lineWidth = 3 * z; ctx.setLineDash(b.etat === BALLE.TIR ? [] : [8 * z, 6 * z]); ctx.stroke(); ctx.setLineDash([]);
   }
 
-  const r = 17 * z;
+  const r = 16.5 * z;
+  const gardiens = maillotsGardiens(couleurs);
+  const disque = (x: number, y: number, rayon: number) => { ctx.beginPath(); ctx.arc(x, y, rayon, 0, Math.PI * 2); };
   for (const J of joueurs) {
     const x = J.x * ex, y = J.y * ey;
-    const [c1, c2] = J.gardien ? (J.e === 0 ? ['#ffd23f', '#1b1b1b'] : ['#c04dff', '#ffffff']) : couleurs[J.e];
-    ctx.beginPath(); ctx.ellipse(x + 2.5 * z, y + 3.5 * z, r * 0.95, r * 0.65, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fill();
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = c1; ctx.fill();
-    ctx.lineWidth = 3 * z; ctx.strokeStyle = c2; ctx.stroke();
+    const c1 = J.gardien ? gardiens[J.e] : couleurs[J.e][0];
+    disque(x + 2 * z, y + 4 * z, r); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
+    disque(x, y, r); ctx.fillStyle = c1; ctx.fill();
+    ctx.lineWidth = 3 * z; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    // liseré sombre : détache le contour blanc, même sur un maillot blanc
+    disque(x, y, r + 2 * z); ctx.lineWidth = 1.2 * z; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.stroke();
+    if (!J.gardien) { disque(x, y, r - 2.6 * z); ctx.lineWidth = 2 * z; ctx.strokeStyle = couleurs[J.e][1]; ctx.stroke(); }
     const txt = s.initiales[J.id];
     if (txt) {
       ctx.font = `700 ${Math.round((txt.length > 1 ? 15 : 17) * z)}px "Barlow Condensed", system-ui, sans-serif`;
@@ -397,7 +447,7 @@ export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, 
       ctx.fillText(txt, x, y + 0.5 * z);
     }
     if (J.id === b.porteur || J.id === b.receveur) {
-      ctx.beginPath(); ctx.arc(x, y, r + 5 * z, 0, Math.PI * 2);
+      disque(x, y, r + 6 * z);
       ctx.lineWidth = 2.5 * z; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke();
     }
   }
@@ -456,9 +506,13 @@ export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, 
       ctx.font = `600 ${Math.round(17 * z)}px "Barlow Condensed", system-ui, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const w = ctx.measureText(nom).width + 14 * z;
-      const x = mob.x * ex, y = mob.y * ey - 34 * z;
-      ctx.fillStyle = 'rgba(11,16,32,.85)';
-      ctx.fillRect(x - w / 2, y - 12 * z, w, 24 * z);
+      // l'étiquette reste dans le terrain, et passe sous le joueur près de la touche du haut
+      const x = Math.max(w / 2 + 2, Math.min(W - w / 2 - 2, mob.x * ex));
+      const y = mob.y * ey - 36 * z < 12 * z ? mob.y * ey + 36 * z : mob.y * ey - 36 * z;
+      ctx.fillStyle = 'rgba(6,20,26,.92)';
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(x - w / 2, y - 12 * z, w, 24 * z, 5 * z); else ctx.rect(x - w / 2, y - 12 * z, w, 24 * z);
+      ctx.fill();
       ctx.fillStyle = '#fff'; ctx.fillText(nom, x, y + 1);
     }
   }
@@ -499,7 +553,8 @@ export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, 
 
   // grand « BUT ! » pendant la célébration
   const but = s.buts.find((x) => t >= x.t && t < x.t + 3.5);
-  if (but) {
+  if (but && finale) butDeFinale(ctx, (t - but.t) / 3.5, couleurs[but.equipe]);
+  else if (but) {
     const u = (t - but.t) / 3.5;
     ctx.save();
     ctx.globalAlpha = Math.min(1, (1 - u) * 3);
@@ -509,4 +564,41 @@ export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, 
     ctx.fillStyle = '#ffd23f'; ctx.fillText('BUT !', W / 2, H / 2);
     ctx.restore();
   }
+}
+
+/** « BUT ! » d'une finale : voile sombre, rayons dorés, gerbe aux couleurs du buteur et grand lettrage. */
+function butDeFinale(ctx: CanvasRenderingContext2D, u: number, couleurs: [string, string]) {
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  const calme = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const p = calme ? 0.4 : u;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, (1 - u) * 3);
+  ctx.fillStyle = 'rgba(4,10,20,.45)';
+  ctx.fillRect(0, 0, W, H);
+  ctx.translate(W / 2, H / 2);
+  ctx.fillStyle = 'rgba(255,214,90,.2)';
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + p * 1.2;
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, W * 0.65, a, a + 0.2); ctx.closePath(); ctx.fill();
+  }
+  for (let i = 0; !calme && i < 90; i++) {
+    const a = i * 2.39996, v = 0.35 + (((i * 53) % 100) / 100) * 0.65;
+    const k = 1 - Math.pow(1 - Math.min(1, u * 2.2), 3);
+    const x = Math.cos(a) * v * W * 0.5 * k, y = Math.sin(a) * v * H * 0.5 * k + u * u * H * 0.35;
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(a + u * 9);
+    ctx.fillStyle = [couleurs[0], couleurs[1], '#ffd23f'][i % 3];
+    ctx.fillRect(-7, -11, 14, 22);
+    ctx.restore();
+  }
+  const taille = Math.round(230 * (calme ? 1 : Math.min(1, 0.4 + u * 6) + Math.sin(u * 22) * 0.025));
+  ctx.font = `700 ${taille}px "Barlow Condensed", system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.shadowColor = 'rgba(255,200,60,.9)'; ctx.shadowBlur = 45;
+  ctx.lineWidth = 16; ctx.strokeStyle = '#3a2500'; ctx.strokeText('BUT !', 0, 0);
+  ctx.shadowBlur = 0;
+  const or = ctx.createLinearGradient(0, -taille / 2, 0, taille / 2);
+  or.addColorStop(0, '#fffbe0'); or.addColorStop(0.5, '#ffd23f'); or.addColorStop(1, '#c98f12');
+  ctx.fillStyle = or; ctx.fillText('BUT !', 0, 0);
+  ctx.restore();
 }

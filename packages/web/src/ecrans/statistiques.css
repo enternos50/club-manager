@@ -1,0 +1,12 @@
+/* Page Statistiques */
+.st-choix { margin: .6rem 0; }
+.st-choix select { width: 100%; }
+.st-table td small { display: flex; align-items: center; gap: .25rem; }
+.st-table td a { color: var(--texte); font-weight: 600; }
+.st-saison { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1.4rem; }
+.st-rang { display: flex; flex-direction: column; }
+.st-rang strong { font-family: var(--titre); font-size: 2.2rem; line-height: 1; }
+.st-trophees { list-style: none; margin: .6rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: .6rem; }
+.st-trophees li { display: flex; flex-direction: column; align-items: center; gap: .3rem; text-align: center; width: 110px; padding: .6rem .4rem; border-radius: 12px; background: var(--carte-2); border: 1px solid var(--bord); border-bottom: 3px solid rgba(233, 195, 74, .65); }
+.st-trophees strong { font-size: .85rem; line-height: 1.15; }
+.st-lien { display: inline-flex; align-items: center; gap: .4rem; align-self: flex-start; }

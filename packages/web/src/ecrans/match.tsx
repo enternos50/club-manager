@@ -8,6 +8,8 @@ import { pourcent } from '../ui/aides';
 import { aller, lien } from '../ui/routeur';
 import { Match2D } from '../match2d/Match2D';
 import { Relecture } from '../match2d/Relecture';
+import { ResultatFinale } from '../ui/finale';
+import { useSuiviDirect } from '../ui/direct-en-cours';
 
 export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
   const { etat } = useJeu();
@@ -17,6 +19,7 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
   const [minute, setMinute] = useState(direct ? 0 : 999);
 
   useEffect(() => { setMinute(direct ? 0 : 999); }, [id, direct]);
+  useSuiviDirect(id, direct, !!m?.joue && minute <= finale);
 
   if (!m) return <Vide>Match introuvable (les matchs des saisons passées ne sont pas conservés).</Vide>;
   const dom = e.clubs[m.dom], ext = e.clubs[m.ext];
@@ -29,12 +32,10 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
   // En direct : le match en 2D occupe l'écran ; le récapitulatif vient après.
   if (enCours) {
     return (
-      <div class="pile">
-        <p class="m2d-titre muet">{nomCompetition(e, m.comp)} · {m.tour} · {m.neutre ? 'Terrain neutre' : dom.stade.nom}</p>
-        <Match2D etat={e} m={m} monClub={monClub} modifiable={matchModifiable() === m.id}
-          onMinute={setMinute} onPasser={() => setMinute(999)}
-          onIntervenir={(iv) => { if (monClub) intervenir({ ...iv, club: monClub }); }} />
-      </div>
+      <Match2D etat={e} m={m} monClub={monClub} modifiable={matchModifiable() === m.id}
+        titre={`${nomCompetition(e, m.comp)} · ${m.tour} · ${m.neutre ? 'Terrain neutre' : dom.stade.nom}`}
+        onMinute={setMinute} onPasser={() => setMinute(999)}
+        onIntervenir={(iv) => { if (monClub) intervenir({ ...iv, club: monClub }); }} />
     );
   }
 
@@ -78,6 +79,8 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
           ))}
         </div>
       )}
+
+      {direct && !enCours && <ResultatFinale etat={e} m={m} />}
 
       {direct && !enCours && (
         <div class="barre-action">

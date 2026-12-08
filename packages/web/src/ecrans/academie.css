@@ -1,0 +1,23 @@
+/* Aide repliable et avis sur les jeunes (le reste des styles « aca- » est dans style.css) */
+.aca-aide summary { cursor: pointer; font-weight: 700; min-height: 28px; display: flex; align-items: center; gap: .5rem; }
+.aca-aide summary::after { content: '+'; margin-left: auto; color: var(--accent); font-size: 1.3rem; line-height: 1; }
+.aca-aide[open] summary::after { content: '−'; }
+.aca-aide summary::-webkit-details-marker { display: none; }
+.aca-aide dl { margin: .8rem 0 0; display: grid; grid-template-columns: max-content 1fr; gap: .4rem .9rem; font-size: .9rem; }
+.aca-aide dt { color: var(--accent); font-weight: 700; }
+.aca-aide dd { margin: 0; }
+@media (max-width: 520px) {
+  .aca-aide dl { grid-template-columns: 1fr; gap: .1rem; }
+  .aca-aide dd { margin-bottom: .5rem; }
+}
+
+.aca-avis { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .6rem; }
+.aca-avis > span { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .6rem; border-radius: 12px; border: 1px solid currentColor; font-weight: 700; font-size: .85rem; white-space: nowrap; }
+.aca-avis > small { color: var(--muet); }
+.aca-avis.garder > span { color: var(--vert); }
+.aca-avis.suivre > span { color: var(--jaune); }
+.aca-avis.limite > span { color: var(--muet); }
+
+@media (max-width: 520px) {
+  .aca-actions { display: grid; grid-template-columns: 1fr 1fr; }
+}

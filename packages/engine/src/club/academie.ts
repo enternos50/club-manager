@@ -76,6 +76,20 @@ export function estimationJeune(etat: EtatJeu, y: JeuneAcademie): { min: number;
   return { min, max, connaissance: y.connaissance };
 }
 
+export type AvisJeune = 'garder' | 'suivre' | 'limite';
+
+/**
+ * Avis simple sur un jeune, à partir de ce que le manager voit seulement : niveau actuel, fourchette estimée,
+ * âge et niveau de l'équipe première. Le potentiel réel n'entre jamais dans le calcul.
+ */
+export function avisJeune(vu: { note: number; age: number; min: number; max: number }, niveau: number): AvisJeune {
+  const centre = (vu.min + vu.max) / 2;
+  if (vu.note >= niveau - 6 || centre >= niveau - 2) return 'garder';
+  // à 19 ans il n'est plus temps d'attendre : il faut trancher
+  if (vu.age >= 19) return centre >= niveau - 6 ? 'garder' : 'limite';
+  return centre >= niveau - 9 && vu.max >= niveau - 3 ? 'suivre' : 'limite';
+}
+
 function managerDe(club: Club): ManagerId | null {
   return club.manager;
 }

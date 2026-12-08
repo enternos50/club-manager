@@ -1,16 +1,19 @@
-import { ArrowUpDown, Briefcase, Building2, Crown, Flame, Hexagon, ArrowLeftRight, Ban, FileSignature, MessageSquare, BatteryLow, ClipboardList, Coins, Dumbbell, Hourglass, Luggage, Mail, Plane, Play, Scale, Shield, Swords, Target, Trophy, TriangleAlert, Users, Ambulance, CircleCheck, CircleX, ChevronRight, Handshake } from 'lucide-preact';
+import { ArrowUpDown, Briefcase, Building2, Crown, Flame, Hexagon, ArrowLeftRight, Ban, FileSignature, MessageSquare, BatteryLow, Coins, Hourglass, Luggage, Mail, Plane, Play, Scale, Shield, Swords, Target, Trophy, TriangleAlert, Ambulance, CircleCheck, CircleX, ChevronRight, Handshake } from 'lucide-preact';
 import {
-  actionsEnAttente, actualitesPour, messagesPour, coteAvantMatch, offreActive, PROGRAMMES, programmeDe, dateDe, finMercato, formaterDate, libelleSaison, mercatoOuvert, prochainMatch,
+  actionsEnAttente, actualitesPour, messagesADecider, messagesPour, coteAvantMatch, offreActive, PROGRAMMES, programmeDe, dateDe, finMercato, formaterDate, libelleSaison, mercatoOuvert, prochainMatch,
   type EtatJeu, type Match, type MessageBoite,
 } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
 import { lancerContinuer } from '../ui/continuer';
+import { matchEnDirect } from '../ui/direct-en-cours';
 import { AvancerBureau } from '../ui/avancer';
 import { delaiReponse } from '../ui/negociation';
 import { Carte, Ecusson, montant, NomClub, nomCompetition, Vide } from '../ui/commun';
 import { matchsDe, pourcent, resultat, scoreTexte } from '../ui/aides';
 import { aller, lien, useRoute } from '../ui/routeur';
 import { MiniClassement } from './classements';
+import { estFinale } from '../ui/finale';
+import { Trophee } from '../ui/trophees';
 
 /** Ordre d'affichage des vainqueurs dans le bilan : coupes d'Europe puis grands championnats. */
 const ORDRE_BILAN = ['LDC', 'LE', 'LC', 'L1', 'PL', 'LIGA', 'SA', 'BL'];
@@ -44,14 +47,33 @@ export function Tableau() {
   const rang = club?.ligue && ligne && ligne.j > 0 ? e.competitions[club.ligue].classement.indexOf(ligne) + 1 : null;
   const decisions = attente.offresRecues.length + attente.contrePropositions.length;
 
+  // match en cours : le bureau (résultats, classement, alertes) dévoilerait la fin
+  if (matchEnDirect()) {
+    const m = e.matchs[matchEnDirect()!];
+    return (
+      <div class="hub">
+        <section class="tuile-match">
+          <div class="prochain">
+            <p class="tm-titre">Match en cours · {nomCompetition(e, m.comp)}</p>
+            <div class="affiche">
+              {[m.dom, m.ext].map((id) => (
+                <span class="equipe" key={id}><span class="tm-rond"><Ecusson club={e.clubs[id]} taille={52} /></span><strong>{e.clubs[id].nom}</strong></span>
+              ))}
+            </div>
+          </div>
+          <button class="jaune gros" onClick={() => lancerContinuer('tableau')}><Play size={16} class="ic" fill="currentColor" /> Reprendre le match en direct</button>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div class="hub">
       {!club && (
         <div class="bandeau info-b"><span class="b-icone"><Luggage size={24} /></span><div><strong>Sans club</strong><p>Réputation d'entraîneur : {Math.round(man.reputation)}/100. Avance le temps : des clubs te feront des propositions.</p></div></div>
       )}
 
-      <APasManquer etat={e} />
-
+      <div class="hub-haut">
       {club && (
         <section class={`tuile-match${habillage(e, prochain)}`}>
           {prochain ? <ProchainMatch etat={e} m={prochain} club={club.id} /> : <p class="muet">Pas de match prévu pour le moment.</p>}
@@ -63,49 +85,52 @@ export function Tableau() {
         </section>
       )}
 
+      <APasManquer etat={e} />
+
       {club && (
         <div class="tuiles">
-          <a class="tuile t-violet" href={lien('effectif')}>
-            <span class="t-icone"><Users size={26} /></span><span class="t-titre">Effectif</span>
+          <a class="tuile" href={lien('effectif')}>
+            <span class="t-titre">Effectif</span>
             <strong class="t-chiffre">{joueurs.length}</strong>
-            <span class="t-sous">{blesses ? <><Ambulance size={14} class="ic" /> {blesses} blessé{blesses > 1 ? 's' : ''}</> : 'Aucun blessé'}{fatigues ? <> · <BatteryLow size={14} class="ic" /> {fatigues} fatigué{fatigues > 1 ? 's' : ''}</> : null}</span>
+            <span class="t-sous">{blesses ? <><Ambulance size={13} class="ic" /> {blesses} blessé{blesses > 1 ? 's' : ''}</> : 'Aucun blessé'}{fatigues ? <> · <BatteryLow size={13} class="ic" /> {fatigues} fatigué{fatigues > 1 ? 's' : ''}</> : null}</span>
           </a>
-          <a class="tuile t-rose" href={lien('tactique')}>
-            <span class="t-icone"><ClipboardList size={26} /></span><span class="t-titre">Tactique</span>
+          <a class="tuile" href={lien('tactique')}>
+            <span class="t-titre">Tactique</span>
             <strong class="t-chiffre">{club.tactique.formation}</strong>
-            <span class="t-sous">{club.tactique.style === 'offensif' ? <><Swords size={14} class="ic" /> Offensif</> : club.tactique.style === 'defensif' ? <><Shield size={14} class="ic" /> Défensif</> : <><Scale size={14} class="ic" /> Équilibré</>}</span>
+            <span class="t-sous">{club.tactique.style === 'offensif' ? <><Swords size={13} class="ic" /> Offensif</> : club.tactique.style === 'defensif' ? <><Shield size={13} class="ic" /> Défensif</> : <><Scale size={13} class="ic" /> Équilibré</>}</span>
           </a>
-          <a class="tuile t-cyan" href={lien('entrainement')}>
-            <span class="t-icone"><Dumbbell size={26} /></span><span class="t-titre">Entraînement</span>
-            <strong class="t-chiffre t-moyen">{PROGRAMMES[programmeDe(club)].nom}</strong>
-            <span class="t-sous">{(club.academie?.length ?? 0) > 0 ? `${club.academie!.length} jeune${club.academie!.length > 1 ? 's' : ''} à l'académie` : 'Programme de la semaine'}</span>
-          </a>
-          <a class="tuile t-orange" href={lien('mercato')}>
-            <span class="t-icone"><ArrowLeftRight size={26} /></span><span class="t-titre">Mercato</span>
+          <a class="tuile" href={lien('mercato')}>
+            <span class="t-titre">Mercato</span>
             <strong class="t-chiffre">{mercato ? 'Ouvert' : 'Fermé'}</strong>
             <span class="t-sous">{mercato && fin !== null ? `jusqu'au ${formaterDate(fin)}` : 'Joueurs libres toujours dispo'}</span>
             {decisions > 0 && <span class="t-badge">{decisions}</span>}
           </a>
-          <a class="tuile t-bleu" href={lien(club.ligue ? `classements/${club.ligue}` : 'classements')}>
-            <span class="t-icone"><Trophy size={26} /></span><span class="t-titre">Classement</span>
+          <a class="tuile" href={lien(club.ligue ? `classements/${club.ligue}` : 'classements')}>
+            <span class="t-titre">Classement</span>
             <strong class="t-chiffre">{rang ? `${rang}${rang === 1 ? 'er' : 'e'}` : '—'}</strong>
             <span class="t-sous">{ligne && ligne.j > 0 ? `${ligne.pts} pts · ${ligne.j} matchs` : club.ligue ? nomCompetition(e, club.ligue) : ''}</span>
           </a>
-          <a class="tuile t-vert" href={lien('club')}>
-            <span class="t-icone"><Coins size={26} /></span><span class="t-titre">Finances</span>
+          <a class="tuile" href={lien('club')}>
+            <span class="t-titre">Finances</span>
             <strong class="t-chiffre">{montant(club.finances.solde)}</strong>
             <span class="t-sous">en caisse</span>
           </a>
+          <a class="tuile" href={lien('entrainement')}>
+            <span class="t-titre">Entraînement</span>
+            <strong class="t-chiffre t-moyen">{PROGRAMMES[programmeDe(club)].nom}</strong>
+            <span class="t-sous">{(club.academie?.length ?? 0) > 0 ? `${club.academie!.length} jeune${club.academie!.length > 1 ? 's' : ''} à l'académie` : 'Programme de la semaine'}</span>
+          </a>
           {man.objectif && (
-            <a class="tuile t-gris" href={lien('club')}>
-              <span class="t-icone"><Target size={26} /></span><span class="t-titre">Direction</span>
+            <a class="tuile t-large" href={lien('club')}>
+              <span class="t-titre">Direction</span>
               <strong class="t-chiffre t-moyen">{man.objectif.libelle}</strong>
               <span class="t-jauge"><i style={{ width: `${Math.round(man.confiance)}%`, background: man.confiance >= 60 ? '#3ddc84' : man.confiance >= 30 ? '#ffb84d' : '#ff6b6b' }} /></span>
-              <span class="t-sous">Confiance {Math.round(man.confiance)}/100{e.config.licenciement && man.confiance < 30 ? <> · <TriangleAlert size={14} class="ic" /> place menacée</> : null}</span>
+              <span class="t-sous">Confiance {Math.round(man.confiance)}/100{e.config.licenciement && man.confiance < 30 ? <> · <TriangleAlert size={13} class="ic" /> place menacée</> : null}</span>
             </a>
           )}
         </div>
       )}
+      </div>
 
       {club && derniers.length > 0 && (
         <section class="carte">
@@ -256,12 +281,15 @@ function alertes(e: EtatJeu): Alerte[] {
     res.push({ cle: 'confiance', Icone: TriangleAlert, ton: 'rouge', chemin: 'monclub', titre: 'La direction est inquiète',
       ligne: `Confiance ${Math.round(man.confiance)}/100`, messages: direction.filter((m) => m.cle === 'confiance') });
   }
-  for (const m of direction) {
+  // une seule carte par sujet (les objectifs des saisons passées restent dans la boîte)
+  const uniques = [...new Map([...direction].sort((a, b) => a.jour - b.jour).map((m) => [m.sujet, m])).values()];
+  for (const m of uniques) {
     if (m.cle !== 'confiance') res.push({ ...presenter(m)!, chemin: `boite/${m.id}`, cle: m.id, titre: m.sujet, ligne: m.expediteur, messages: [m] });
   }
 
-  // messages qui demandent une réponse
-  const questions = nonLus.filter((m) => m.categorie !== 'transfert' && m.reponses && !m.reponseChoisie);
+  // messages qui demandent une réponse : même compte que « À traiter » dans la boîte
+  const aDecider = messagesADecider(e, MOI);
+  const questions = messagesPour(e, MOI).filter((m) => aDecider.has(m.id) && m.categorie !== 'transfert');
   if (questions.length) {
     res.push({ cle: 'questions', Icone: MessageSquare, ton: 'violet', chemin: questions.length === 1 ? `boite/${questions[0].id}` : 'boite',
       titre: `${pluriel(questions.length, 'message')} à traiter`, ligne: questions.slice(0, 3).map((m) => m.expediteur).join(', '),
@@ -301,12 +329,6 @@ function APasManquer({ etat }: { etat: EtatJeu }) {
   );
 }
 
-/** Texte sombre sur une couleur claire, blanc sinon. */
-function texteSur(hex: string): string {
-  const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16);
-  return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 > 160 ? '#111' : '#fff';
-}
-
 /** Identité visuelle de la grande tuile hors championnat (couleurs et motifs : « tm-… » dans style.css). */
 const HABILLAGES = {
   LDC: { classe: 'tm-ldc', Icone: Crown, genre: "Coupe d'Europe" },
@@ -324,7 +346,7 @@ function habillageDe(etat: EtatJeu, comp: string) {
 
 function habillage(etat: EtatJeu, m: Match | null): string {
   const h = m ? habillageDe(etat, m.comp) : null;
-  return h ? ` tm-comp ${h.classe}` : '';
+  return h ? ` tm-comp ${h.classe}${estFinale(etat, m!) ? ' tm-finale' : ''}` : '';
 }
 
 function ProchainMatch({ etat, m, club }: { etat: EtatJeu; m: Match; club: string }) {
@@ -333,6 +355,7 @@ function ProchainMatch({ etat, m, club }: { etat: EtatJeu; m: Match; club: strin
   const comp = etat.competitions[m.comp];
   const forme = (id: string) => comp?.classement.find((l) => l.club === id)?.forme.slice(-5) ?? [];
   const h = habillageDe(etat, m.comp);
+  const finale = estFinale(etat, m);
   return (
     <div class="prochain">
       {h ? (
@@ -342,26 +365,30 @@ function ProchainMatch({ etat, m, club }: { etat: EtatJeu; m: Match; club: strin
             <p class="tm-genre">Prochain match · {h.genre}</p>
             <h2 class="tm-nom">{nomCompetition(etat, m.comp)}</h2>
           </div>
-          <strong class="tm-tour">{m.tour.replace(/ \((aller|retour)\)$/, ' · $1')}</strong>
+          {!finale && <strong class="tm-tour">{m.tour.replace(/ \((aller|retour)\)$/, ' · $1')}</strong>}
         </header>
       ) : <p class="tm-titre">Prochain match · {m.tour}</p>}
+      {finale && <strong class="tm-mot">Finale</strong>}
       <p class="tm-date">{!h && `${nomCompetition(etat, m.comp)} · `}{formaterDate(m.jour, true)}{m.neutre ? ' · terrain neutre' : dom ? <> · <Building2 size={14} class="ic" /> à domicile</> : <> · <Plane size={14} class="ic" /> à l'extérieur</>}</p>
       <div class="affiche">
         {[m.dom, m.ext].map((id, i) => (
           <>
-            {i === 1 && <span class="tm-vs">VS</span>}
+            {i === 1 && (finale ? <span class="tm-coupe-centre"><Trophee comp={m.comp} taille={84} /></span> : <span class="tm-vs">VS</span>)}
             <a class="equipe" href={lien(`club/${id}`)} key={id}>
-              <Ecusson club={etat.clubs[id]} taille={64} />
+              <span class="tm-rond"><Ecusson club={etat.clubs[id]} taille={finale ? 66 : 52} /></span>
               <strong>{etat.clubs[id].nom}</strong>
               <span class="forme-serie">{forme(id).map((r, k) => <span key={k} class={`pastille-res r-${r}`}>{r}</span>)}</span>
             </a>
           </>
         ))}
       </div>
-      <div class="barre-cotes" title="Chances avant le match">
-        <i style={{ width: `${v * 100}%`, background: etat.clubs[m.dom].couleurs[0], color: texteSur(etat.clubs[m.dom].couleurs[0]) }}><span>{pourcent(v)}</span></i>
-        <i style={{ width: `${n * 100}%`, background: '#555b75' }}><span>{pourcent(n)}</span></i>
-        <i style={{ width: `${d * 100}%`, background: etat.clubs[m.ext].couleurs[0], color: texteSur(etat.clubs[m.ext].couleurs[0]) }}><span>{pourcent(d)}</span></i>
+      <div class="tm-chances" title="Chances avant le match">
+        <div class="barre-cotes">
+          <i class="c-v" style={{ width: `${(dom ? v : d) * 100}%` }} />
+          <i class="c-n" style={{ width: `${n * 100}%` }} />
+          <i class="c-d" style={{ width: `${(dom ? d : v) * 100}%` }} />
+        </div>
+        <p><span class="c-v">Victoire {pourcent(dom ? v : d)}</span><span class="c-n">Nul {pourcent(n)}</span><span class="c-d">Défaite {pourcent(dom ? d : v)}</span></p>
       </div>
     </div>
   );

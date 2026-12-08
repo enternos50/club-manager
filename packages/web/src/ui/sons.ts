@@ -1,6 +1,6 @@
 /**
  * Sons du jeu, générés avec l'API Web Audio (aucun fichier audio) : ambiance de stade, coups de sifflet,
- * cris du public, petits clics d'interface.
+ * cris du public, petits clics d'interface, entrée et musique de victoire des finales.
  *
  * - Le son démarre seulement après un geste de l'utilisateur (règle d'auto-lecture des navigateurs) : le contexte
  *   audio est créé à la demande et relancé à chaque clic / touche tant qu'il est suspendu.
@@ -175,6 +175,15 @@ function rumeur(c: AudioContext, t: number, opts: { duree: number; pic: number; 
   src.start(t); src.stop(t + opts.duree + 0.1);
 }
 
+function note(c: AudioContext, t: number, f: number, duree: number, pic: number, forme: OscillatorType): void {
+  if (!sortie) return;
+  const o = c.createOscillator(); o.type = forme; o.frequency.value = f;
+  const g = c.createGain();
+  enveloppe(g, t, pic, 0.02, duree + 0.08);
+  o.connect(g); g.connect(sortie);
+  o.start(t); o.stop(t + duree + 0.12);
+}
+
 export const son = {
   /** Coup de sifflet : 'court' (faute, arrêt de jeu), 'long' (coup d'envoi), 'triple' (fin de match). */
   sifflet(type: 'court' | 'long' | 'triple' = 'court'): void {
@@ -207,6 +216,30 @@ export const son = {
     const c = pret();
     if (!c) return;
     rumeur(c, c.currentTime + 0.05, { duree: 1.6, pic: 0.6, montee: 0.3, f0: 420, f1: 320, q: 1.2 });
+  },
+  /** Entrée des équipes (finale) : roulement puis grande clameur. */
+  entree(): void {
+    const c = pret();
+    if (!c) return;
+    const t = c.currentTime + 0.01;
+    rumeur(c, t, { duree: 4.2, pic: 1.1, montee: 2.6, f0: 280, f1: 1200, q: 0.8 });
+    rumeur(c, t + 1.4, { duree: 2.8, pic: 0.7, montee: 1.2, f0: 650, f1: 1000, q: 1.4 });
+    [0, 0.55, 1.1, 1.65, 2.05, 2.4].forEach((d) => note(c, t + d, 98, 0.28, 0.7, 'sine'));
+  },
+  /** Petite musique de victoire (mélodie du jeu) avec la clameur du public. */
+  victoire(): void {
+    const c = pret();
+    if (!c) return;
+    const t = c.currentTime + 0.2;
+    // [instant, fréquence, durée] : montée en do majeur, réponse, puis accord tenu
+    const melodie: [number, number, number][] = [
+      [0, 392, 0.16], [0.17, 523.25, 0.16], [0.34, 659.25, 0.16], [0.51, 783.99, 0.42], [0.98, 659.25, 0.16],
+      [1.15, 880, 0.3], [1.5, 783.99, 0.3], [1.85, 1046.5, 1.5],
+    ];
+    for (const [d, f, duree] of melodie) { note(c, t + d, f, duree, 0.32, 'triangle'); note(c, t + d, f / 2, duree, 0.07, 'square'); }
+    for (const f of [261.63, 329.63, 392]) note(c, t + 1.85, f, 1.6, 0.14, 'triangle');
+    for (const [d, f] of [[0, 130.8], [0.51, 196], [1.15, 174.6], [1.85, 130.8]]) note(c, t + d, f, 0.45, 0.3, 'sine');
+    rumeur(c, t, { duree: 5, pic: 0.9, montee: 0.6, f0: 800, f1: 1300, q: 0.8 });
   },
   /** Petit clic d'interface. */
   clic(): void {

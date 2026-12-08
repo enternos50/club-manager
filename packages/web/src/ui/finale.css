@@ -1,0 +1,98 @@
+/* ───────── Finales de coupe ───────── */
+
+/* Entrée sur le terrain */
+button.fin-entree { position: fixed; inset: 0; z-index: 58; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; margin: 0; padding: 1rem; border: 0; border-radius: 0; overflow: hidden; background: #02090d; color: #fff; box-shadow: none; font: inherit; text-transform: none; letter-spacing: 0; cursor: pointer; }
+button.fin-entree:hover { background: #02090d; filter: none; transform: none; }
+.fin-stade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 70% at 50% 105%, rgba(25,211,197,.18), transparent 70%); animation: fin-allume 3s ease-out both; }
+.fin-pelouse { position: absolute; left: -20%; right: -20%; bottom: -22%; height: 46%; border-radius: 50% 50% 0 0; background: repeating-linear-gradient(90deg, #1f6d3c 0 8%, #1b6337 8% 16%); box-shadow: 0 -6px 40px rgba(140,255,190,.25), inset 0 3px 0 rgba(255,255,255,.4); }
+.fin-projo { position: absolute; top: -8px; width: 54px; height: 16px; border-radius: 6px; background: #fff; box-shadow: 0 0 34px 12px rgba(255,248,214,.65); animation: fin-projo .35s ease-out both; }
+.fin-projo::after { content: ''; position: absolute; top: 12px; left: 50%; width: 46vw; max-width: 460px; height: 95vh; transform: translateX(-50%) rotate(var(--angle)); transform-origin: top center; background: linear-gradient(180deg, rgba(255,248,214,.22), transparent 85%); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); }
+.fin-projo.p0 { left: 4%; --angle: -26deg; animation-delay: .2s; }
+.fin-projo.p1 { right: 4%; --angle: 26deg; animation-delay: .55s; }
+.fin-projo.p2 { left: 28%; --angle: -9deg; animation-delay: .9s; }
+.fin-projo.p3 { right: 28%; --angle: 9deg; animation-delay: 1.25s; }
+.fin-entree-contenu { position: relative; display: flex; flex-direction: column; align-items: center; gap: .5rem; width: min(640px, 100%); text-align: center; }
+.fin-trophee-entree { animation: fin-monte .8s ease-out .5s both; filter: drop-shadow(0 0 22px rgba(255,224,130,.45)); }
+.fin-coupe { font-family: var(--titre); font-weight: 700; text-transform: uppercase; letter-spacing: .12em; font-size: 1.5rem; animation: fin-monte .6s ease-out 1.1s both; }
+.fin-mot, .tm-mot { font-family: var(--titre); font-weight: 700; text-transform: uppercase; line-height: 1; background: linear-gradient(105deg, #b8860b 0%, #ffe9a3 22%, #d9a521 40%, #fffbe6 50%, #d9a521 60%, #ffe9a3 78%, #b8860b 100%) 0 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: fin-reflet 3.2s linear infinite; }
+.fin-mot { font-size: clamp(3.4rem, 17vw, 6.5rem); letter-spacing: .12em; padding-left: .12em; }
+.fin-duel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; width: 100%; margin-top: .6rem; }
+.fin-camp { display: flex; flex-direction: column; align-items: center; gap: .4rem; }
+.fin-camp strong { font-family: var(--titre); text-transform: uppercase; letter-spacing: .05em; font-size: clamp(1.1rem, 5vw, 1.8rem); line-height: 1.05; }
+.fin-camp.gauche { animation: fin-gauche .7s cubic-bezier(.2,.9,.3,1) 1.6s both; }
+.fin-camp.droite { animation: fin-droite .7s cubic-bezier(.2,.9,.3,1) 1.6s both; }
+.fin-passer { margin-top: 1rem; font-size: .85rem; opacity: .7; text-shadow: 0 1px 3px #000; }
+
+/* Terrain 2D d'une finale */
+.m2d-terrain.m2d-finale { border: 3px solid #e9c34a; box-shadow: 0 0 0 2px rgba(255,236,170,.28), 0 0 26px rgba(233,195,74,.45), 0 10px 30px rgba(0,0,0,.45); }
+
+/* Grande tuile du Bureau */
+.tuile-match.tm-finale { border-color: #e9c34a; box-shadow: 0 14px 40px rgba(0,0,0,.4), 0 0 34px rgba(233,195,74,.35); padding-top: 1.3rem; }
+.tm-finale::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(115deg, transparent 40%, rgba(255,232,160,.16) 48%, rgba(255,250,224,.26) 50%, rgba(255,232,160,.16) 52%, transparent 60%) 0 0 / 280% 100%; animation: fin-balayage 4.5s linear infinite; }
+.tm-finale .tm-tour { border-color: #e9c34a; color: #ffe9a3; background: rgba(233,195,74,.14); }
+.tm-mot { display: block; margin: .2rem 0 0; text-align: center; font-size: clamp(3.2rem, 15vw, 6rem); letter-spacing: .14em; padding-left: .14em; }
+.tm-finale .tm-date { text-align: center; }
+.tuile-match.tm-finale .equipe .tm-rond { width: 108px; height: 108px; border-color: rgba(233,195,74,.75); }
+.tm-finale .affiche .equipe strong { font-size: 1.8rem; text-align: center; }
+.tm-coupe-centre { display: flex; justify-content: center; filter: drop-shadow(0 0 16px rgba(255,224,130,.45)); }
+
+/* Résultat : victoire ou finaliste */
+.fin-ecran { position: fixed; inset: 0; z-index: 57; display: flex; overflow-y: auto; overflow-x: hidden; padding: 1rem; background: rgba(2,12,16,.9); }
+.fin-carte { position: relative; margin: auto; display: flex; flex-direction: column; align-items: center; gap: .6rem; width: min(520px, 100%); padding: 1.2rem 1rem 1rem; text-align: center; border-radius: 16px; background: var(--carte); border: 1px solid var(--bord); box-shadow: 0 20px 60px rgba(0,0,0,.6); animation: fin-monte .5s ease-out both; }
+.victoire .fin-carte { border: 2px solid #e9c34a; background: radial-gradient(420px 300px at 50% 22%, rgba(255,210,63,.28), transparent 70%), var(--carte); }
+.fin-carte p, .fin-carte h2 { margin: 0; }
+.fin-sur { font-family: var(--titre); text-transform: uppercase; letter-spacing: .1em; color: var(--muet); }
+.fin-carte h2 { font-family: var(--titre); text-transform: uppercase; letter-spacing: .08em; font-size: 2.6rem; line-height: 1; }
+.victoire .fin-carte h2 { color: #ffd23f; }
+.fin-porte { width: min(230px, 62vw, 34vh); height: auto; overflow: visible; }
+.fin-leve { animation: fin-leve .9s cubic-bezier(.2,1.3,.4,1) .2s both; }
+.fin-medaille { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--carte-2); color: #c3d0e2; }
+.fin-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: .6rem; width: 100%; padding: .6rem; border-radius: 12px; background: rgba(0,0,0,.28); }
+.fin-camp-mini { display: flex; flex-direction: column; align-items: center; gap: .25rem; min-width: 0; line-height: 1.15; overflow-wrap: anywhere; }
+.fin-chiffres { display: flex; flex-direction: column; font-family: var(--titre); font-weight: 700; font-size: 2.4rem; line-height: 1; white-space: nowrap; }
+.fin-chiffres small { font-size: .8rem; font-weight: 600; color: var(--muet); margin-top: .2rem; }
+.fin-buteurs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; width: 100%; font-size: .85rem; color: var(--muet); }
+.fin-buteurs ul { list-style: none; margin: 0; padding: 0; }
+.fin-carte button { align-self: stretch; }
+.fin-confettis { position: fixed; overflow: hidden; z-index: 1; }
+.confettis.fin-confettis { position: fixed; }
+.confettis.fin-confettis i { top: -14px; width: 8px; height: 14px; box-shadow: 0 0 0 1px rgba(255,255,255,.25); animation-name: fin-confetti; animation-timing-function: linear; animation-iteration-count: 3; animation-fill-mode: both; }
+
+/* Vitrine des trophées (page du club) */
+.vitrine { list-style: none; margin: 0 0 .8rem; padding: .8rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: .8rem; border-radius: 14px; background: radial-gradient(130% 80% at 50% 0, rgba(25,211,197,.16), transparent 70%), rgba(0,0,0,.28); }
+.vitrine li { display: flex; flex-direction: column; align-items: center; gap: .3rem; text-align: center; padding: .6rem .4rem; border-radius: 12px; background: var(--carte-2); border: 1px solid var(--bord); border-bottom: 3px solid rgba(233,195,74,.65); }
+.vitrine strong { font-size: .9rem; line-height: 1.15; }
+.vitrine small { color: var(--muet); }
+
+@keyframes fin-allume { from { filter: brightness(.15); } to { filter: none; } }
+@keyframes fin-projo { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fin-monte { from { opacity: 0; transform: translateY(22px) scale(.95); } to { opacity: 1; transform: none; } }
+@keyframes fin-gauche { from { opacity: 0; transform: translateX(-60px); } to { opacity: 1; transform: none; } }
+@keyframes fin-droite { from { opacity: 0; transform: translateX(60px); } to { opacity: 1; transform: none; } }
+@keyframes fin-reflet { from { background-position: 100% 0; } to { background-position: -120% 0; } }
+@keyframes fin-balayage { from { background-position: 100% 0; } 60%, to { background-position: 0 0; } }
+@keyframes fin-leve { from { transform: translateY(34px); } to { transform: none; } }
+@keyframes fin-confetti { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(105vh) rotate(720deg); opacity: .35; } }
+
+@media (max-width: 480px) {
+  .tuile-match.tm-finale .equipe .tm-rond { width: 82px; height: 82px; }
+  .tm-finale .tm-rond .ecusson { width: 52px; height: 52px; }
+  .tm-finale .affiche .equipe strong { font-size: 1.15rem; }
+  .tm-coupe-centre .trophee { width: 52px; height: 68px; }
+}
+/* téléphone en paysage : la présentation tient dans la hauteur */
+@media (orientation: landscape) and (max-height: 520px) {
+  button.fin-entree { padding: .4rem; }
+  .fin-entree-contenu { gap: .2rem; }
+  .fin-trophee-entree .trophee { width: 40px; height: 52px; }
+  .fin-coupe { font-size: 1.1rem; }
+  .fin-mot { font-size: 3rem; }
+  .fin-duel { margin-top: .2rem; }
+  .fin-camp { gap: .2rem; }
+  .fin-camp .ecusson { width: 52px; height: 58px; }
+  .fin-passer { margin-top: .3rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fin-stade, .fin-projo, .fin-trophee-entree, .fin-coupe, .fin-mot, .tm-mot, .fin-camp, .fin-carte, .fin-leve { animation: none !important; }
+  .tm-finale::after, .fin-confettis { display: none; }
+}

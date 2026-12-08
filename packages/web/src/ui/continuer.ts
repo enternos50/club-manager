@@ -2,6 +2,7 @@
 import { messagesPour } from '@club-manager/engine';
 import { afficherMessage, continuer, idPartie, MOI, partie, rafraichir } from '../jeu/session';
 import { aller } from './routeur';
+import { matchEnDirect, signalerDirect } from './direct-en-cours';
 
 /** Messages déjà là avant le premier « Continuer » dont on n'a pas encore montré les nouveautés. */
 let repere: { partie: string | null; avant: Set<string> } | null = null;
@@ -17,10 +18,13 @@ export function nouveautesVues(): void {
 }
 
 export async function lancerContinuer(ecranActuel: string, dureeMax?: number): Promise<void> {
+  // un match en direct n'est pas fini : on y retourne au lieu d'avancer la saison
+  const live = matchEnDirect();
+  if (live) { aller(`match/${live}?direct=1`); return; }
   const avant = dejaConnus() ?? new Set(messagesPour(partie(), MOI).map((m) => m.id));
   const res = await continuer(dureeMax);
   // match en direct : on change de page d'abord, la fenêtre attendra qu'on en sorte
-  if (res.match) aller(`match/${res.match}?direct=1`);
+  if (res.match) { signalerDirect(res.match, true); aller(`match/${res.match}?direct=1`); }
   repere = { partie: idPartie(), avant };
   if (!res.match) {
     if (res.arret) afficherMessage(res.arret, 'info');

@@ -198,6 +198,14 @@ empreinte des bonus d'entraînement. typecheck OK, 173 tests OK, build OK. Reste
   barrages) dans `tableau.tsx` + fin de `style.css`. Vus à l’écran : LDC et Coupe de France seulement.
 - Supervision : refusée à 100 % (bouton « Tout est connu ») ; un jeune supervisé ne retombe plus à 85 % le lundi.
 - Académie : l’utilisateur ne la comprend pas bien (expliquée à l’oral ; peut-être ajouter une aide à l’écran).
+### Finales de coupe et Bureau « Stade de nuit » (non commité)
+- Finales (`ui/finale.tsx`, `ui/finale.css`, `ui/trophees.tsx`) : grande tuile FINALE, présentation avant le coup d'envoi
+  (passable, pas rejouée en reprenant), terrain doré et « BUT ! » spécial, écran Vainqueur / Finaliste (une fois, même
+  match passé ; vu mémorisé `cm-finale-vue-*`), vitrine des trophées sur la page du club. Pas de capitaine dans le
+  jeu : le meilleur joueur du club soulève la coupe.
+- Bureau refait (maquette « A · Stade de nuit » validée) : grande carte, alertes ambre en dessous, tuiles en grille
+  3 colonnes + « Direction » en pleine largeur ; en-tête et barre du bas retouchés sur tous les écrans.
+- Vu à l'écran (4173, 375 et 1280 px, finales créées à la main). Pas vu : vidéo des animations, sons, mouvement réduit.
 ### À faire maintenant
 - Attendre l'avis de l'utilisateur. Réglage possible : l'écart de possession reste modéré.
 ### Exigences de l'utilisateur sur le match 2D (ne pas régresser)
@@ -209,9 +217,34 @@ empreinte des bonus d'entraînement. typecheck OK, 173 tests OK, build OK. Reste
 ### État du dépôt
 - Voir `git log` / `git status` pour savoir si le travail de cette conversation est commité. 179 tests OK.
   `test:long` non relancé depuis (moteur touché seulement pour les prolongations du manager et le message des fins de contrat).
-- Vus, pas corrigés : onglets du haut coupés à gauche sur écran PC étroit ; « 1 jour / 1 semaine » actifs pendant le
-  match en direct. « Match qui repart de zéro à 45 min » à reconfirmer.
+- Corrigés, à voir à l'écran : avance du temps bloquée pendant le direct (`ui/direct-en-cours.ts`, bouton « Reprendre le
+  match » ailleurs) ; onglets du haut sur PC étroit (`nav.css`) ; boîte mail avec « À traiter » (`messagesADecider`),
+  « Messages plus anciens » repliés, remerciements 1 / 21 j et plaintes de temps de jeu 1 / 10 j au plus.
+- « Match qui repart de zéro à 45 min » à reconfirmer.
 - Le jeu de l'utilisateur est sur http://localhost:5173 (ses sauvegardes) : tester sur un autre port.
 - Ensuite : reste du lot interface (animations, pages stats et historique, sons d'interface avec `ui/sons.ts`).
 - Façon de travailler : réponses courtes en français, économiser les tokens, peu de captures, poser la question en cas
   de doute, commiter seulement sur demande. Le jeu doit rester simple à prendre en main.
+
+## Académie et statistiques (non commité, pas encore vu à l'écran)
+- Académie : aide repliable (ouverte à la 1re visite, `cm-aide-academie`), avis « À garder / À suivre / Limité »
+  (`avisJeune`, sur l'estimation, l'âge et le niveau du club seulement), jauge « Progression » retirée.
+- Nouvelle page `#/stats` (depuis Compétitions et Club) : buteurs, passeurs, notes de la saison en cours et « Mes saisons »
+  (`engine/src/stats.ts`, `ecrans/statistiques.tsx`). Rien d'ajouté aux sauvegardes : les buteurs des saisons passées
+  ne sont pas conservés.
+
+## Lot du 2026-12-08 (maquettes Figma : match 2D et tactique, non commité)
+- [x] Match 2D : habillage « stade et télé » (`match2d/match2d.css`, `Match2D.tsx`) : plein écran sur PC et téléphone en
+  paysage, terrain qui s'adapte à l'écran, tribunes, bandeau de score, joueurs en ronds à contour blanc. Scénario et moteur inchangés.
+- [x] Tactique (`ecrans/tactique.tsx` + `.css`) : joueurs à leur poste sur grand terrain (couché sur PC/paysage, debout en
+  portrait), note, poste, forme, glisser-déposer (souris et doigt) ou toucher puis toucher ; plein écran en paysage téléphone.
+- [ ] À essayer sur un vrai téléphone (glisser au doigt) et à voir sur une finale de coupe (présentation + résultat).
+- À noter (déjà le cas avant) : après un rechargement en plein match, le bouton Tactique du direct disparaît.
+
+## Publication du 2026-12-08 (tout le travail ci-dessus est commité et en ligne)
+- Corrigé : pendant un direct non fini, le bureau ne montre que « Match en cours » (plus de fenêtre de nouveautés ni de résultat de finale ailleurs) ;
+  la boîte, le calendrier et les classements affichent encore le résultat.
+- Corrigé : le bouton Tactique du direct survit à un rechargement (copie d’avant-match gardée dans IndexedDB, clé `<partie>:avant`).
+- Corrigé : un changement en direct n’annule plus les actions faites entre-temps (commandes rejouées).
+- « Match qui repart de zéro à 45 min » : non reproduit (rechargement et retour à la mi-temps testés).
+- Reste à essayer : glisser-déposer au doigt sur un vrai téléphone ; animations et sons d’une finale.

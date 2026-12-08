@@ -2,7 +2,7 @@
  * Sauvegardes dans le navigateur (IndexedDB), compressées en gzip.
  * Une partie fait ~10 Mo de JSON, ~1,7 Mo compressée.
  */
-import { deserialiser, serialiser, type EtatJeu } from '@club-manager/engine';
+import { deserialiser, serialiser, type Commande, type EtatJeu } from '@club-manager/engine';
 
 export interface InfosPartie {
   id: string;
@@ -79,9 +79,21 @@ export async function charger(id: string): Promise<EtatJeu> {
   return deserialiser(await decompresser(blob));
 }
 
+/** Copie d'avant notre match en direct : elle permet de le modifier même après un rechargement de la page. */
+export interface AvantMatch { match: string; blob: Blob; commandes: Commande[] }
+
+export async function garderAvantMatch(id: string, avant: AvantMatch): Promise<void> {
+  await transaction(['parties'], 'readwrite', (t) => { t.objectStore('parties').put(avant, `${id}:avant`); });
+}
+
+export async function lireAvantMatch(id: string): Promise<AvantMatch | undefined> {
+  return transaction<AvantMatch>(['parties'], 'readonly', (t) => t.objectStore('parties').get(`${id}:avant`));
+}
+
 export async function supprimer(id: string): Promise<void> {
   await transaction(['infos', 'parties'], 'readwrite', (t) => {
     t.objectStore('parties').delete(id);
+    t.objectStore('parties').delete(`${id}:avant`);
     t.objectStore('infos').delete(id);
   });
 }

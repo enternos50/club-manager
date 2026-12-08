@@ -1,0 +1,127 @@
+/* ───────── Match 2D : habillage « stade et télé » ─────────
+   Par défaut : téléphone en portrait (dans la page). Plus bas : plein écran (paysage et PC). */
+.match2d { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.m2d-haut { display: flex; flex-direction: column; align-items: center; gap: .3rem; }
+.m2d-titre { margin: 0; font-size: .85rem; text-align: center; color: var(--muet); }
+
+/* bandeau de score */
+.m2d-score { display: flex; align-items: stretch; width: 100%; max-width: 640px; height: 40px; font-family: var(--titre); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; border-radius: 8px; overflow: hidden; background: #06141a; box-shadow: 0 4px 12px rgba(0,0,0,.45); }
+.m2d-chrono { display: grid; place-items: center; flex: none; min-width: 3rem; padding: 0 .4rem; background: #19d3c5; color: #04211f; font-size: 1.3rem; }
+.m2d-eq { display: flex; align-items: center; gap: .45rem; flex: 1 1 0; min-width: 0; padding: 0 .45rem; color: #fff; font-size: 1.1rem; border-bottom: 4px solid var(--c1); }
+.m2d-eq.dom { justify-content: flex-end; }
+.m2d-eq.ext { border-right: 5px solid var(--c1); }
+.m2d-nom { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m2d-nom .long { display: none; }
+.m2d-blason { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid; font-style: normal; font-size: .72rem; letter-spacing: 0; }
+.m2d-buts { display: grid; place-items: center; flex: none; padding: 0 .8rem; background: #fff; color: #06141a; font-size: 1.5rem; white-space: nowrap; }
+@media (min-width: 560px) {
+  .m2d-nom .long { display: inline; }
+  .m2d-nom .bref { display: none; }
+}
+
+/* tribunes : un public discret en petits points de couleurs ; les rangées longent toujours le bord du terrain */
+.m2d-scene {
+  position: relative; border-radius: 12px; padding: 12px 0;
+}
+/* rangées horizontales : en haut et en bas (en portrait, ce sont les seules tribunes) */
+.m2d-scene, .m2d-scene::before, .m2d-scene::after {
+  background-color: #0a1b22;
+  background-image:
+    radial-gradient(circle, rgba(25,211,197,.55) 1.6px, transparent 2.2px),
+    radial-gradient(circle, rgba(239,91,91,.45) 1.6px, transparent 2.2px),
+    radial-gradient(circle, rgba(245,183,0,.45) 1.6px, transparent 2.2px),
+    radial-gradient(circle, rgba(232,251,255,.35) 1.6px, transparent 2.2px),
+    repeating-linear-gradient(180deg, #123038 0 9px, #0a1b22 9px 18px);
+  background-size: 41px 18px, 29px 36px, 23px 54px, 17px 18px, auto;
+  background-position: 3px 1px, 11px 10px, 7px 19px, 0 1px, 0 0;
+}
+.m2d-terrain { position: relative; overflow: hidden; box-shadow: 0 6px 20px rgba(0,0,0,.5); }
+.m2d-terrain canvas { display: block; width: 100%; height: auto; aspect-ratio: 105 / 68; }
+
+.m2d-voile { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(3,17,22,.65); backdrop-filter: blur(2px); }
+.m2d-mitemps { text-align: center; background: var(--carte); padding: 1rem 2rem; border-radius: 16px; border: 1px solid var(--bord); border-top: 4px solid var(--accent); }
+.m2d-mitemps h3 { margin: 0 0 .3rem; }
+.m2d-mitemps .boutons { justify-content: center; }
+
+.m2d-domination { display: flex; gap: 2px; flex: none; height: 46px; background: var(--carte); border-radius: 10px; padding: 4px 6px; }
+.m2d-tranche { flex: 1; display: flex; flex-direction: column; }
+.m2d-tranche .haut, .m2d-tranche .bas { flex: 1; display: flex; position: relative; justify-content: center; min-height: 0; }
+.m2d-tranche .haut { align-items: flex-end; border-bottom: 1px solid rgba(255,255,255,.15); }
+.m2d-tranche .bas { align-items: flex-start; }
+.m2d-tranche i { display: block; width: 100%; border-radius: 2px; min-height: 2px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+.m2d-tranche b { position: absolute; font-size: .7rem; line-height: 1; }
+.m2d-tranche .haut b { top: 0; } .m2d-tranche .bas b { bottom: 0; }
+
+/* commentaire, pastilles et commandes */
+.m2d-bas { display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.m2d-faits { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; justify-content: center; min-width: 0; }
+.m2d-texte { flex: 1 1 100%; font-weight: 600; min-height: 1.3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.m2d-fait { flex: none; font-size: .8rem; padding: .15rem .5rem; border-radius: 6px; background: var(--carte); border-left: 3px solid; white-space: nowrap; }
+.m2d-barre { display: flex; align-items: center; justify-content: center; gap: .4rem; flex-wrap: wrap; }
+.m2d-barre button { border-radius: 8px; min-height: 38px; padding: .3rem .75rem; box-shadow: none; }
+.m2d-barre button.m2d-icone { width: 40px; padding: 0; }
+.m2d-vitesses { display: flex; gap: .25rem; }
+.m2d-vitesses button { min-width: 40px; padding: .3rem .5rem; text-transform: none; }
+
+@media (max-width: 420px) {
+  .m2d-joueurs span { display: none; }
+  .m2d-barre button { padding: .3rem .55rem; }
+}
+
+/* plein écran : PC et téléphone en paysage ; le terrain entier tient toujours à l'écran */
+@media (min-width: 861px), (orientation: landscape) and (max-height: 520px) {
+  .match2d { position: fixed; inset: 0; z-index: 40; gap: 0; background: #0a1b22; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .m2d-haut { position: relative; flex: none; justify-content: center; padding: .4rem .6rem; }
+  .m2d-titre { position: absolute; left: .8rem; top: 50%; transform: translateY(-50%); max-width: calc(50% - 340px); text-align: left; font-size: .8rem; line-height: 1.2; }
+  .m2d-scene { flex: 1; min-height: 0; padding: 0; border-radius: 0; container-type: size; display: flex; align-items: center; justify-content: center; }
+  .m2d-cadre { display: contents; }
+  /* aussi grand que possible : le terrain peut s'allonger jusqu'à 2,15 fois sa hauteur */
+  .m2d-scene { --marge: 64px; --tw: min(100cqw - 56px, (100cqh - var(--marge)) * 2.15); --th: min(100cqh - var(--marge), (100cqw - 56px) * 68 / 105); }
+  .m2d-terrain { width: var(--tw); height: var(--th); }
+  /* côtés : rangées verticales ; haut et bas posés par-dessus, avec des coins en biais */
+  .m2d-scene {
+    background-image:
+      radial-gradient(circle, rgba(25,211,197,.55) 1.6px, transparent 2.2px),
+      radial-gradient(circle, rgba(239,91,91,.45) 1.6px, transparent 2.2px),
+      radial-gradient(circle, rgba(245,183,0,.45) 1.6px, transparent 2.2px),
+      radial-gradient(circle, rgba(232,251,255,.35) 1.6px, transparent 2.2px),
+      repeating-linear-gradient(90deg, #123038 0 9px, #0a1b22 9px 18px);
+    background-size: 18px 41px, 36px 29px, 54px 23px, 18px 17px, auto;
+    background-position: 1px 3px, 10px 11px, 19px 7px, 1px 0, 0 0;
+  }
+  .m2d-scene::before, .m2d-scene::after { content: ''; position: absolute; left: 0; right: 0; height: calc((100cqh - var(--th)) / 2); }
+  .m2d-scene::before { top: 0; clip-path: polygon(0 0, 100% 0, calc(50% + var(--tw) / 2) 100%, calc(50% - var(--tw) / 2) 100%); }
+  .m2d-scene::after { bottom: 0; clip-path: polygon(calc(50% - var(--tw) / 2) 0, calc(50% + var(--tw) / 2) 0, 100% 100%, 0 100%); }
+  .m2d-terrain canvas { width: 100%; height: 100%; aspect-ratio: auto; }
+  .m2d-domination { height: 22px; border-radius: 0; padding: 1px 28px; background: #123038; }
+  .m2d-tranche b { display: none; }
+  .m2d-bas { flex: none; flex-direction: row; align-items: center; gap: .6rem; padding: .4rem .8rem; background: #06141a; }
+  .m2d-faits { flex: 1; flex-wrap: nowrap; justify-content: flex-start; overflow: hidden; }
+  .m2d-texte { flex: 0 1 auto; min-width: 8rem; text-align: left; }
+  .m2d-barre { flex: none; flex-wrap: nowrap; }
+  .m2d-scene .m2d-stats { position: absolute; z-index: 2; top: 6px; bottom: 6px; right: 6px; width: min(360px, 70%); overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,.6); }
+}
+@media (min-width: 861px) and (max-width: 1100px) {
+  .m2d-titre { display: none; }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .m2d-titre { display: none; }
+  .m2d-haut { padding: .2rem; }
+  .m2d-score { height: 34px; max-width: 560px; }
+  .m2d-chrono { font-size: 1.1rem; }
+  .m2d-eq { font-size: .95rem; border-bottom-width: 3px; }
+  .m2d-blason { width: 24px; height: 24px; font-size: .64rem; }
+  .m2d-buts { font-size: 1.25rem; }
+  .m2d-domination { height: 12px; }
+  .m2d-scene { --marge: 28px; }
+  .m2d-bas { padding: .25rem .5rem; gap: .4rem; }
+  .m2d-texte { font-size: .82rem; min-width: 6rem; }
+  .m2d-barre { gap: .25rem; }
+  .m2d-barre button { min-height: 34px; padding: .2rem .5rem; font-size: .95rem; }
+  .m2d-barre button.m2d-icone { width: 34px; }
+  .m2d-vitesses button { min-width: 34px; }
+  .m2d-joueurs span { display: none; }
+  .m2d-mitemps { padding: .6rem 1.4rem; }
+  .m2d-panneau { max-height: calc(100dvh - .6rem); }
+}

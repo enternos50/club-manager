@@ -6,7 +6,7 @@ export { creerPartie, mettreAJourPartie, configParDefaut, idClubCree, clubsDispo
 export { avancerJour, avancerJusquAuProchainMatch, avancerJusqua, matchsDuJour, prochainMatch, simulerSaisons } from './jeu';
 export { appliquerCommande, type Commande, type ResultatCommande } from './commandes';
 export { cotesChampionnat } from './simulation/cotes';
-export { messagesPour, nbNonLus, CATEGORIES_BOITE } from './boite';
+export { messagesPour, messagesADecider, nbNonLus, CATEGORIES_BOITE } from './boite';
 export { actualitesPour, fichePour, offresPour } from './vues';
 export { estimation, projection } from './joueurs/recrutement';
 export { compoAuto, forceEquipe, forceReference, lignesDesTitulaires, noteEffective, ordonnerOnze } from './club/compo';
@@ -31,7 +31,8 @@ export function deserialiser(texte: string): EtatJeu {
 }
 export { attribut, attributsCarte, type AttributsCarte } from './joueurs/attributs';
 export { PROGRAMMES, LISTE_PROGRAMMES, ATTRIBUTS_CHAMP, ATTRIBUTS_GARDIEN, BORNE_BONUS, programmeDe, attributsEntrainables, totalBonus, type InfoProgramme } from './club/entrainement';
-export { academieDe, estimationJeune, LIBELLE_CLASSES, TAILLE_MAX_ACADEMIE } from './club/academie';
+export { academieDe, estimationJeune, avisJeune, niveauClub, LIBELLE_CLASSES, TAILLE_MAX_ACADEMIE, type AvisJeune } from './club/academie';
+export { classementsJoueurs, saisonsDuManager, type StatJoueur, type ClassementsJoueurs, type SaisonManager } from './stats';
 export { NIVEAUX_RECRUTEUR, SEMAINES_MIN, SEMAINES_MAX, etatScouting, maxRecruteurs, coutMensuel, ficheEstimee, infoNiveau, type ParamsMission } from './scouting';
 export { estDerby } from './presse';
 export { PATIENCE_MAX, type Proposition } from './marche/direct';

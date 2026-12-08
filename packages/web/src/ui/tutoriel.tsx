@@ -34,8 +34,8 @@ interface Etape {
 const onglet = (id: string) => [`.nav-haut a[href="#/${id}"]`, `.nav-bas a[href="#/${id}"]`, '.nav-bas button'];
 
 const ETAPES: Etape[] = [
-  { ecran: 'tableau', Icone: House, titre: 'Ton bureau', cibles: ['.apm', '.tuile-match'],
-    texte: 'Tout part d\'ici. Quand quelque chose t\'attend (offre, blessure, contrat…), le bloc « À ne pas manquer » apparaît en haut : touche une carte pour t\'en occuper.' },
+  { ecran: 'tableau', Icone: House, titre: 'Ton bureau', cibles: ['.tuile-match', '.apm'],
+    texte: 'Tout part d\'ici. Quand quelque chose t\'attend (offre, blessure, contrat…), le bloc « À ne pas manquer » apparaît près du prochain match : touche une carte pour t\'en occuper.' },
   { ecran: 'effectif', Icone: Users, titre: 'Ton effectif', cibles: onglet('effectif'),
     texte: 'Tes joueurs, leur forme et leur contrat. Touche un joueur pour ouvrir sa fiche.' },
   { ecran: 'tactique', Icone: ClipboardList, titre: 'La tactique', cibles: onglet('tactique'), mobile: ' Tu la retrouves dans « Plus ».',

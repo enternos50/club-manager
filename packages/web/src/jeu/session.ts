@@ -5,10 +5,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import {
   actionsEnAttente, appliquerCommande, avancerJour, creerPartie, mercatoOuvert, mettreAJourPartie, offreActive, prochainMatch,
-  type Commande, type ConfigPartie, type DonneesBase, type EtatJeu, type Intervention, type MatchId, type ResultatCommande,
+  deserialiser, serialiser, type Commande, type ConfigPartie, type DonneesBase, type EtatJeu, type Intervention, type MatchId, type ResultatCommande,
 } from '@club-manager/engine';
 import baseUrl from '../../../../data/base-2025-26.json?url';
-import { enregistrer } from './sauvegarde';
+import { compresser, decompresser, enregistrer, garderAvantMatch, lireAvantMatch } from './sauvegarde';
 
 export const MOI = 'moi';
 export const CLE_PARTIE_OUVERTE = 'cm-partie-ouverte';
@@ -73,6 +73,7 @@ export async function chargerBase(): Promise<DonneesBase> {
 export async function nouvellePartie(config: Partial<ConfigPartie>): Promise<void> {
   const base = await chargerBase();
   etat = creerPartie(base, { mode: 'solo', ...config });
+  direct = null;
   partieId = `partie-${Date.now()}`;
   notifier();
   await sauvegarderMaintenant();
@@ -82,6 +83,8 @@ export function ouvrir(id: string, e: EtatJeu): void {
   mettreAJourPartie(e);
   etat = e;
   partieId = id;
+  direct = null;
+  void reprendreAvantMatch(id);
   // Pour rouvrir la partie si la page est rechargée (ou rouverte par le téléphone).
   try { sessionStorage.setItem(CLE_PARTIE_OUVERTE, id); } catch { /* navigation privée */ }
   notifier();
@@ -90,6 +93,7 @@ export function ouvrir(id: string, e: EtatJeu): void {
 export function fermer(): void {
   etat = null;
   partieId = null;
+  direct = null;
   try { sessionStorage.removeItem(CLE_PARTIE_OUVERTE); } catch { /* navigation privée */ }
   notifier();
 }
@@ -118,6 +122,8 @@ function sauvegarderBientot(): void {
 
 export function commande(cmd: Commande, silencieux = false): ResultatCommande {
   const res = appliquerCommande(partie(), MOI, cmd);
+  // après notre match : à refaire si le match est rejoué avec un changement en direct
+  if (res.ok && direct) { direct.commandes.push(cmd); void conserverAvantMatch(); }
   if (!silencieux) afficherMessage(res.message, res.ok ? 'ok' : 'erreur');
   notifier();
   sauvegarderBientot();
@@ -171,7 +177,7 @@ export async function continuer(dureeMax?: number): Promise<ResultatAvancee> {
     const enReflexion = new Set(mesOffres.filter((o) => o.reflexion).map((o) => o.id));
     for (let i = 0; i < maxJours; i++) {
       // la veille de notre match, on garde une copie pour pouvoir le rejouer avec nos changements en direct
-      if (cible && e.jour === cible.jour) direct = { match: cible.id, avant: structuredClone(e), interventions: [] };
+      if (cible && e.jour === cible.jour) direct = { match: cible.id, avant: structuredClone(e), interventions: [], commandes: [] };
       const r = avancerJour(e);
       if (cible && r.matchs.includes(cible.id)) { res.match = cible.id; break; }
       const finie = mesOffres.find((o) => !offreActive(o));
@@ -213,6 +219,7 @@ export async function continuer(dureeMax?: number): Promise<ResultatAvancee> {
     notifier();
     sauvegarderBientot();
   }
+  if (res.match) void conserverAvantMatch();
   return res;
 }
 
@@ -236,7 +243,30 @@ export async function avancerJours(n: number): Promise<void> {
 
 // ───────────────────────── Match en direct ─────────────────────────
 
-let direct: { match: MatchId; avant: EtatJeu; interventions: Intervention[] } | null = null;
+interface Direct { match: MatchId; avant: EtatJeu; interventions: Intervention[]; commandes: Commande[]; blob?: Promise<Blob> }
+let direct: Direct | null = null;
+
+async function conserverAvantMatch(): Promise<void> {
+  const d = direct, id = partieId;
+  if (!d || !id) return;
+  try {
+    d.blob ??= compresser(serialiser(d.avant));
+    await garderAvantMatch(id, { match: d.match, blob: await d.blob, commandes: d.commandes });
+  } catch { /* stockage plein : le changement reste possible tant que la page est ouverte */ }
+}
+
+/** À la réouverture : on retrouve la copie si la partie en est toujours au lendemain de ce match. */
+async function reprendreAvantMatch(id: string): Promise<void> {
+  try {
+    const garde = await lireAvantMatch(id);
+    if (!garde) return;
+    const avant = deserialiser(await decompresser(garde.blob));
+    const joue = etat?.matchs[garde.match];
+    if (partieId !== id || direct || !joue?.joue || etat!.jour !== avant.jour + 1) return;
+    direct = { match: garde.match, avant, interventions: joue.interventions ?? [], commandes: garde.commandes, blob: Promise.resolve(garde.blob) };
+    notifier();
+  } catch { /* copie illisible : on regarde le match sans pouvoir le changer */ }
+}
 
 /** Notre match qu'on peut encore modifier en direct (celui qu'on vient de lancer), ou null. */
 export function matchModifiable(): MatchId | null {
@@ -253,6 +283,7 @@ export function intervenir(iv: Intervention): boolean {
   const neuf = structuredClone(direct.avant);
   neuf.matchs[direct.match].interventions = direct.interventions;
   avancerJour(neuf);
+  for (const cmd of direct.commandes) appliquerCommande(neuf, MOI, cmd);
   etat = neuf;
   notifier();
   sauvegarderBientot();

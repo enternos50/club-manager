@@ -9,6 +9,8 @@ import type { CategorieBoite, Club, EtatJeu, Joueur, ManagerId, Match, MessageBo
 
 const MAX_PAR_MANAGER = 150;
 const DELAI_MEME_JOUEUR = 30;
+const DELAI_PLAINTES = 10;
+const DELAI_MERCI = 21;
 const MATCHS_PROMESSE = 3;
 
 export type NouveauMessage = Omit<MessageBoite, 'id' | 'jour' | 'lu'>;
@@ -43,6 +45,45 @@ export function nbNonLus(etat: EtatJeu, manager: ManagerId): number {
   return boite(etat).filter((m) => m.manager === manager && !m.lu).length;
 }
 
+/**
+ * Messages qui attendent vraiment une décision (offre, joueur, contrat, presse, jeunes) : un seul par sujet, et
+ * plus rien quand le dossier est réglé. Les politesses et les propositions d'agents restent de simples informations.
+ */
+export function messagesADecider(etat: EtatJeu, manager: ManagerId): Set<string> {
+  const res = new Set<string>();
+  const clubId = etat.managers[manager]?.club;
+  if (!clubId) return res;
+  const vus = new Set<string>();
+  const dossierOuvert = (joueur: string) => etat.offres.some((o) => o.joueur === joueur && (
+    (o.vendeur === clubId && o.statut === 'attente_club')
+    || (o.acheteur === clubId && (o.statut === 'contre_club' || o.statut === 'contre_joueur'
+      || (o.statut === 'attente_joueur' && !o.reflexion && !o.accordPrincipe && o.dialogue?.at(-1)?.qui === 'club')))));
+
+  for (const m of messagesPour(etat, manager)) { // du plus récent au plus ancien
+    let sujet: string;
+    let ouvert: boolean;
+    if (m.categorie === 'transfert') {
+      sujet = `transfert:${m.joueur}`;
+      ouvert = !!m.joueur && dossierOuvert(m.joueur);
+    } else if (m.categorie === 'formation' && m.sujet.endsWith('au bout de leur formation')) {
+      sujet = 'jeunes';
+      ouvert = !!etat.clubs[clubId]?.academie?.some((y) => y.echeance !== undefined);
+    } else {
+      if (!m.reponses?.length || m.categorie === 'recrutement' || m.reponses.some((r) => r.id === 'bravo')) continue;
+      const j = m.joueur ? etat.joueurs[m.joueur] : undefined;
+      const recent = etat.jour - m.jour <= (m.categorie === 'presse' ? 14 : 30);
+      sujet = m.categorie === 'presse' ? 'presse' : `${m.categorie}:${m.joueur ?? m.id}`;
+      ouvert = !m.reponseChoisie && (
+        m.categorie === 'contrat' ? j?.clubId === clubId && j.contrat?.fin === etat.saison
+          : recent && (m.categorie !== 'joueur' || j?.clubId === clubId));
+    }
+    if (vus.has(sujet)) continue;
+    vus.add(sujet);
+    if (ouvert) res.add(m.id);
+  }
+  return res;
+}
+
 function dejaRecu(etat: EtatJeu, manager: ManagerId, cle: string, depuis: number): boolean {
   return boite(etat).some((m) => m.manager === manager && m.cle === cle && m.jour >= depuis);
 }
@@ -72,7 +113,9 @@ export function boiteApresMatch(etat: EtatJeu, m: Match): void {
     const top = club.effectif.map((id) => etat.joueurs[id]).filter(Boolean).sort((a, b) => b.note - a.note).slice(0, 15);
     const candidats = top.filter((j) => !ont.has(j.id) && !blesse(etat, j) && (j.moisBanc >= 1 || j.tempsJeu < 0.45) && j.moral < 75
       && !dejaRecu(etat, manager, `temps:${j.id}`, etat.jour - DELAI_MEME_JOUEUR));
-    if (candidats.length && r.chance(0.6)) {
+    // pas plus d'une plainte tous les 10 jours, même venant de joueurs différents
+    const plainteRecente = boite(etat).some((x) => x.manager === manager && x.cle?.startsWith('temps:') && x.jour > etat.jour - DELAI_PLAINTES);
+    if (candidats.length && !plainteRecente && r.chance(0.6)) {
       const j = r.choisir(candidats);
       ajouterMessage(etat, {
         manager, categorie: 'joueur', expediteur: j.nom, joueur: j.id, cle: `temps:${j.id}`, lien: `joueur/${j.id}`,
@@ -97,10 +140,10 @@ export function boiteApresMatch(etat: EtatJeu, m: Match): void {
       if (!j || j.clubId !== club.id) continue;
       if (!meilleur || (m.notes[id] ?? 0) > (m.notes[meilleur.id] ?? 0)) meilleur = j;
     }
-    if (meilleur && (m.notes[meilleur.id] ?? 0) >= 7.8 && r2.chance(0.5)) {
+    if (meilleur && (m.notes[meilleur.id] ?? 0) >= 7.8 && !dejaRecu(etat, manager, 'merci', etat.jour - DELAI_MERCI) && r2.chance(0.5)) {
       const adv = etat.clubs[m.dom === club.id ? m.ext : m.dom];
       ajouterMessage(etat, {
-        manager, categorie: 'joueur', expediteur: meilleur.nom, joueur: meilleur.id, lien: `joueur/${meilleur.id}`,
+        manager, categorie: 'joueur', expediteur: meilleur.nom, joueur: meilleur.id, lien: `joueur/${meilleur.id}`, cle: 'merci',
         sujet: 'Merci pour ta confiance',
         corps: r2.choisir([
           `Quel match contre ${adv.court} ! Merci de m'avoir fait confiance, je suis fier de porter ce maillot.`,
@@ -184,6 +227,8 @@ export function boiteJour(etat: EtatJeu): void {
         if (j.pret || !j.contrat || j.contrat.fin !== etat.saison) continue;
         const cle = `contrat:${j.id}:${etat.saison}:${d.mois}`;
         if (dejaRecu(etat, manager, cle, etat.jour - 10)) continue;
+        // on lui a déjà dit qu'il ne serait pas prolongé : pas de relance en avril
+        if (boite(etat).some((x) => x.manager === manager && x.cle?.startsWith(`contrat:${j.id}:${etat.saison}:`) && x.reponseChoisie === 'nonprolong')) continue;
         const r = rng(etat.graine, 'boite-contrat', j.id, etat.jour);
         ajouterMessage(etat, {
           manager, categorie: 'contrat', expediteur: r.chance(0.5) ? j.nom : `Agent de ${j.nom}`, joueur: j.id, cle, lien: `joueur/${j.id}`,

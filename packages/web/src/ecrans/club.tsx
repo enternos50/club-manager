@@ -1,13 +1,15 @@
-import { Building2, CircleCheck, CircleX, Search, Sprout, Star, Stethoscope, Trophy, TriangleAlert } from 'lucide-preact';
+import { Building2, ChartColumn, CircleCheck, CircleX, Search, Sprout, Star, Stethoscope, TriangleAlert } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
 import {
   coutAmelioration, joueursDuClub, libelleSaison, resumeFinances,
-  type EtatJeu, type Installations,
+  type EtatJeu, type Installations, type Palmares,
 } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
 import { Barre, Carte, Ecusson, montant, NomClub, nomCompetition, Vide } from '../ui/commun';
 import { TableJoueurs } from '../ui/table-joueurs';
 import { lien } from '../ui/routeur';
+import { Trophee } from '../ui/trophees';
+import '../ui/finale.css';
 
 const INSTALLATIONS: [keyof Installations, string, string, LucideIcon][] = [
   ['stade', 'Stade', 'Plus de places (+15 %) et de recettes les jours de match.', Building2],
@@ -42,6 +44,10 @@ export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
 
       {moi && (
         <a class="bouton secondaire aca-lien" href={lien('formation')}><Sprout size={18} class="ic" /> Centre de formation : {club.academie?.length ?? 0} jeune{(club.academie?.length ?? 0) > 1 ? 's' : ''} › </a>
+      )}
+
+      {moi && (
+        <a class="bouton secondaire aca-lien" href={lien('stats/saisons')}><ChartColumn size={18} class="ic" /> Statistiques et historique › </a>
       )}
 
       {moi && (
@@ -92,14 +98,32 @@ export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
       )}
 
       <Carte titre="Palmarès et historique">
-        {trophees.length === 0 ? <p class="muet">Aucun trophée remporté depuis le début de la partie.</p> : (
-          <ul class="palmares-saison">{trophees.map((p) => <li key={`${p.saison}-${p.comp}`}><span>{libelleSaison(p.saison)}</span> <Trophy size={16} class="ic" /> {p.nom}</li>)}</ul>
-        )}
+        {trophees.length === 0 ? <p class="muet">Aucun trophée remporté depuis le début de la partie.</p> : <Vitrine trophees={trophees} />}
         {club.historique.length > 0 && (
           <ul class="palmares-saison">{[...club.historique].reverse().map((h) => <li key={`${h.saison}-${h.comp}`}><span>{libelleSaison(h.saison)}</span> {h.rang}e de {nomCompetition(e, h.comp)}</li>)}</ul>
         )}
       </Carte>
     </div>
+  );
+}
+
+/** Un trophée par compétition gagnée, avec les saisons. Les coupes passent avant les championnats. */
+const ORDRE_VITRINE = ['LDC', 'LE', 'LC', 'CDF', 'FAC', 'CDR', 'CI', 'DFB'];
+
+function Vitrine({ trophees }: { trophees: Palmares[] }) {
+  const parComp = new Map<string, Palmares[]>();
+  for (const p of trophees) parComp.set(p.comp, [...(parComp.get(p.comp) ?? []), p]);
+  const rang = (comp: string) => { const k = ORDRE_VITRINE.indexOf(comp); return k < 0 ? ORDRE_VITRINE.length : k; };
+  return (
+    <ul class="vitrine">
+      {[...parComp.entries()].sort((a, b) => rang(a[0]) - rang(b[0])).map(([comp, l]) => (
+        <li key={comp}>
+          <Trophee comp={comp} taille={64} />
+          <strong>{l[0].nom}{l.length > 1 ? ` ×${l.length}` : ''}</strong>
+          <small>{l.map((p) => libelleSaison(p.saison)).join(', ')}</small>
+        </li>
+      ))}
+    </ul>
   );
 }
 

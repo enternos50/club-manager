@@ -1,0 +1,5 @@
+.boite-liste-tete { flex-wrap: wrap; gap: .4rem; }
+.boite-tout-lire { display: inline-flex; align-items: center; gap: .35rem; }
+.boite-section { padding: .5rem .6rem .15rem; font-family: var(--titre); text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; font-weight: 700; color: var(--muet); }
+.boite-section.urgent { color: var(--jaune); }
+.boite-anciens { width: 100%; display: flex; align-items: center; justify-content: center; gap: .4rem; margin-top: .3rem; }

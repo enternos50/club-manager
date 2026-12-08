@@ -1,0 +1,13 @@
+/* Onglets du haut sur PC étroit : centrés s'il y a la place, sinon alignés à gauche et défilables (rien de coupé). */
+@media (min-width: 861px) {
+  .coque .nav-haut { justify-content: flex-start; }
+  .coque .nav-haut a { flex: none; }
+  .coque .nav-haut a:first-child { margin-left: auto; }
+  .coque .nav-haut a:last-child { margin-right: auto; }
+}
+@media (min-width: 861px) and (max-width: 1150px) {
+  .coque .nav-haut a { padding: 0 .55rem; gap: .3rem; font-size: .95rem; letter-spacing: .03em; }
+}
+@media (min-width: 861px) and (max-width: 1000px) {
+  .coque .nav-haut a .ico { display: none; }
+}
