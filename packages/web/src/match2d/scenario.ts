@@ -606,8 +606,19 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     else texte(ev ? `Occasion pour ${nom(C)}… à côté !` : `Frappe de ${nom(C)}… à côté`);
   };
 
+  /**
+   * Budget de tirs « libres » par équipe : à peu près autant que ses vraies occasions (moteur), au moins 2,
+   * réparti sur tout le match pour qu'une équipe dominante ne frappe pas 20 fois pour rien.
+   */
+  const occasionsMoteur = [0, 0];
+  for (const ev of m.evenements) if (ev.club && ['but', 'occasion', 'arret', 'poteau'].includes(ev.type)) occasionsMoteur[idx(ev.club)]++;
+  const budgetLibres = occasionsMoteur.map((n) => Math.max(2, Math.round(n * 1.2)));
+  const tirsLibres = [0, 0];
+  const tirLibrePermis = (e: 0 | 1) => tirsLibres[e] < Math.min(budgetLibres[e], Math.floor(budgetLibres[e] * (t / finMatch)) + 1);
+
   /** Tir « libre » : jamais de but. */
   const tirLibre = (C: SJ) => {
+    tirsLibres[C.e]++;
     const ad: 0 | 1 = C.e === 0 ? 1 : 0;
     const bloc = laneDist(C.p, [butX(C.e), YC], act[ad].filter((x) => !x.gk)) < 3;
     if (!bloc && dist(C.p, [butX(C.e), YC]) < 22) { lancerTir(C, r.x() < 0.88 ? 'arret' : 'poteau', null, null); return; }
@@ -798,7 +809,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
 
     const goal: Point = [butX(e), YC];
     const dGoal = dist(C.p, goal);
-    if ((!reprise || reprise === 'corner') && positionDeTir(C)) {
+    if ((!reprise || reprise === 'corner') && positionDeTir(C) && tirLibrePermis(e)) {
       // devant le but, il frappe
       if (voieLibre(C) || dGoal < 19 || r.x() < 0.12 + (C.tir - 60) * 0.004) { tirLibre(C); return; }
     }
@@ -954,7 +965,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
         if (D && dd < 2.2 && r.x() < clamp(0.5 + (D.ec - C.ec) * 0.015, 0.25, 0.75)) duel(C, D);
       }
       // arrivé devant le but : il décide tout de suite, sans continuer sa course
-      if (carrier === C && t >= holdUntil && cdec > t + 0.15 && positionDeTir(C) && (sc ? C === sc.S : voieLibre(C))) {
+      if (carrier === C && t >= holdUntil && cdec > t + 0.15 && positionDeTir(C) && (sc ? C === sc.S : voieLibre(C) && tirLibrePermis(C.e))) {
         cdec = t + 0.15;
       }
       return;
