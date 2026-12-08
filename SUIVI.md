@@ -183,15 +183,17 @@ empreinte des bonus d'entraînement. typecheck OK, 173 tests OK, build OK. Reste
 - [x] Plus de ballon pris au gardien : sa relance n'est plus coupée au départ, les adversaires s'écartent à 10 m.
 
 ## REPRISE (état au 2026-12-08, fin de la conversation « match 2D »)
-### À faire maintenant (demandes de l'utilisateur)
-1. **Corners** : le tireur part balle au pied, sans passe (vu par l'utilisateur). Piste : dans `decider` (`match2d/scenario.ts`),
-   pendant une action du moteur (`sc.e === e`) `decisionScript` passe AVANT le bloc « corner : centre ». Vérifier aussi
-   touches et coups francs (même cause probable).
-2. **Accentuer l'écart de niveau des joueurs à l'écran, en gardant le jeu équilibré** (accepté). Mesuré sur 240 matchs :
-   passes réussies <68 : 85 %, 68-75 : 87 %, 76-81 : 89 %, 82+ : 89 % ; duels gagnés 46/47/47/60 % ; en match
-   déséquilibré l'équipe forte a 54 % de possession et 76 % des tirs. Attendu : bons joueurs plus vifs, meilleurs en
-   dribble et en passe, faibles qui perdent plus de ballons SOUS PRESSION (jamais de passe offerte sans raison),
-   équipe forte qui garde plus le ballon. Score et buteurs restent ceux du moteur.
+### Fait le 2026-12-08 (non commité, `match2d/scenario.ts` seul)
+- Corners, touches, coups francs, sorties de but : toujours joués par une passe, y compris pendant une action du moteur
+  (`remettreScript`). Mesuré sur 240 matchs : 0 remise partant balle au pied (avant : ~4 %).
+- Écart de niveau accentué (`ec` = note moins la moyenne des titulaires : vitesse, réactions, passe sous pression,
+  duels ; l'équipe favorite presse un peu plus loin). Passes réussies <68 / 82+ : 84 / 93 % (avant 85 / 89) ; duels
+  gagnés 43 / 64 % (avant 45 / 59) ; en match déséquilibré le plus fort a 54 % de possession (avant 52) et 80 % des
+  tirs (avant 67).
+- Corrigé au passage : un but sur penalty en cours pouvait être annulé par l'action suivante (score faux, rare).
+- 179 tests et typecheck OK ; un match regardé dans le navigateur (port 4173, version construite).
+### À faire maintenant
+- Attendre l'avis de l'utilisateur. Réglage possible : l'écart de possession reste modéré.
 ### Exigences de l'utilisateur sur le match 2D (ne pas régresser)
 - Certaines actions sont « très bien » : corrections ciblées, pas de refonte.
 - Pas de passe en retrait ou à l'adversaire sans raison ; tir quand on est seul devant le but ; défense qui va au ballon
