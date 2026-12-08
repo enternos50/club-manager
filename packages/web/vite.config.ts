@@ -16,7 +16,10 @@ function serviceWorker(): Plugin {
       const publics = readdirSync(join(__dirname, 'public')).map((f) => `./${f}`);
       const construits = Object.keys(bundle).map((f) => `./${f}`);
       const fichiers = ['./', './index.html', ...new Set([...publics, ...construits])].filter((f) => !f.endsWith('.map'));
-      const version = createHash('sha1').update(fichiers.join('|')).digest('hex').slice(0, 10);
+      // le contenu des fichiers publics compte aussi : leurs noms ne changent pas (icônes, manifeste)
+      const empreinte = createHash('sha1').update(fichiers.join('|'));
+      for (const f of publics) empreinte.update(readFileSync(join(__dirname, 'public', f)));
+      const version = empreinte.digest('hex').slice(0, 10);
       const source = readFileSync(join(__dirname, 'sw-modele.js'), 'utf8')
         .replace('__VERSION__', version)
         .replace('__FICHIERS__', JSON.stringify(fichiers));
