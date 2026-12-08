@@ -8,7 +8,7 @@ import { attribut, attributsCarte } from '../joueurs/attributs';
 import { blesser, probaBlessureMatch } from '../joueurs/blessures';
 import { DISCIPLINE, ENERGIE, MATCH, STYLES } from '../reglages';
 import { borner, rng, type Rng } from '../rng';
-import { actualiteSiHumain, moyenne } from '../util';
+import { actualiteSiHumain, estHumain, moyenne } from '../util';
 import type { Club, EtatJeu, EvenementMatch, Formation, Intervention, Joueur, JoueurId, Ligne, Match, Style } from '../types';
 
 export function lambdas(fd: Force, fe: Force, neutre: boolean): [number, number] {
@@ -256,6 +256,7 @@ export function simulerMatch(etat: EtatJeu, m: Match): void {
       for (const iv of interventions) if (iv.minute === minute) appliquerIntervention(iv, minute);
       equipes.forEach((e, k) => {
         if (minute >= (priseEnMain[e.club.id] ?? 999)) return;
+        if (e.club.tactique.changementsAuto === false && estHumain(etat, e.club.id)) return;
         for (const mp of prevus[k]) {
           if (mp !== minute || e.changements >= 5) continue;
           const fatigues = surLeTerrain(e, minute).filter((id) => e.lignes[id] !== 'G' && e.entree[id] === 0 && !(id in e.sortie))
@@ -314,7 +315,10 @@ export function simulerMatch(etat: EtatJeu, m: Match): void {
   for (const [e, bp, bc] of [[dom, bd, be], [ext, be, bd]] as [Equipe, number, number][]) {
     appliquerApresMatch(etat, r, m, e, bp, bc, dureeMatch);
   }
-  for (const id of blesses) blesser(etat, etat.joueurs[id], rng(etat.graine, 'blessure', m.id, id), 'match');
+  for (const id of blesses) {
+    const libelle = blesser(etat, etat.joueurs[id], rng(etat.graine, 'blessure', m.id, id), 'match');
+    for (const ev of evts) if (ev.type === 'blessure' && ev.joueur === id) ev.libelle = libelle;
+  }
   appliquerSuspensions(etat, m, [dom.club, ext.club]);
 }
 

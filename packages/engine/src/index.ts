@@ -36,3 +36,4 @@ export { classementsJoueurs, saisonsDuManager, type StatJoueur, type Classements
 export { NIVEAUX_RECRUTEUR, SEMAINES_MIN, SEMAINES_MAX, etatScouting, maxRecruteurs, coutMensuel, ficheEstimee, infoNiveau, type ParamsMission } from './scouting';
 export { estDerby } from './presse';
 export { PATIENCE_MAX, type Proposition } from './marche/direct';
+export { decrireBlessure } from './joueurs/blessures';

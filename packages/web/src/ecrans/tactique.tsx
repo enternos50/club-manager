@@ -163,6 +163,10 @@ export function Tactique() {
             <input type="checkbox" checked={t.auto} onChange={(ev) => commande({ type: 'tactique', auto: (ev.target as HTMLInputElement).checked }, true)} />
             <span>Compo auto</span>
           </label>
+          <label class="tac-pilule tac-auto" title="Changements automatiques : l'adjoint remplace les joueurs fatigués pendant le match. Les blessés sont toujours remplacés.">
+            <input type="checkbox" checked={t.changementsAuto !== false} onChange={(ev) => commande({ type: 'tactique', changementsAuto: (ev.target as HTMLInputElement).checked }, true)} />
+            <span>Changements auto</span>
+          </label>
           <p class="tac-chiffres">
             <span>Attaque <b>{force.att.toFixed(1)}</b></span>
             <span>Défense <b>{force.def.toFixed(1)}</b></span>
@@ -191,7 +195,7 @@ export function Tactique() {
 
       <p class="muet petit-texte tac-aide">
         Offensif : plus de buts marqués et encaissés, plus de fatigue. Intensif : meilleure progression, mais plus de fatigue et de blessures. Repos : récupération plus rapide.
-        {' '}Composition automatique : l'adjoint fait tourner l'effectif avant chaque match. Formation conseillée : {conseil}.
+        {' '}Composition automatique : l'adjoint fait tourner l'effectif avant chaque match. Changements automatiques : l'adjoint remplace les joueurs fatigués pendant le match (les blessés le sont toujours). Formation conseillée : {conseil}.
         {' '}<a href={lien('entrainement')}>Programme d'entraînement détaillé et travail individuel ›</a>
       </p>
 

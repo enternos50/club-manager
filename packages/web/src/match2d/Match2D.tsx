@@ -434,6 +434,10 @@ export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, 
   for (const J of joueurs) {
     const x = J.x * ex, y = J.y * ey;
     const c1 = J.gardien ? gardiens[J.e] : couleurs[J.e][0];
+    // un blessé est dessiné couché
+    const auSol = s.soins.some((q) => q.id === J.id && t >= q.t && t < q.fin);
+    ctx.save();
+    if (auSol) { ctx.translate(x, y); ctx.scale(1.4, 0.6); ctx.translate(-x, -y); }
     disque(x + 2 * z, y + 4 * z, r); ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fill();
     disque(x, y, r); ctx.fillStyle = c1; ctx.fill();
     ctx.lineWidth = 3 * z; ctx.strokeStyle = '#ffffff'; ctx.stroke();
@@ -450,6 +454,14 @@ export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, 
     if (J.id === b.porteur || J.id === b.receveur) {
       disque(x, y, r + 6 * z);
       ctx.lineWidth = 2.5 * z; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke();
+    }
+    ctx.restore();
+    // croix des soigneurs au-dessus du blessé
+    if (auSol) {
+      const cy = y - r - 10 * z;
+      disque(x, cy, 10 * z); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.fillStyle = '#e5322d';
+      ctx.fillRect(x - 6 * z, cy - 2 * z, 12 * z, 4 * z); ctx.fillRect(x - 2 * z, cy - 6 * z, 4 * z, 12 * z);
     }
   }
 

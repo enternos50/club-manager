@@ -65,6 +65,16 @@ export function libelleBlessure(r: Rng, jours: number): string {
   return 'blessure grave';
 }
 
+const SANS_CONTACT = new Set([
+  'gêne musculaire', 'élongation', 'contracture à la cuisse', 'lésion musculaire', 'blessure aux ischio-jambiers',
+  'déchirure musculaire', 'blessure au tendon', "rupture du tendon d'Achille",
+]);
+
+/** « élongation, sans contact » : ce qu'on annonce pendant le match. */
+export function decrireBlessure(libelle: string): string {
+  return SANS_CONTACT.has(libelle) ? `${libelle}, sans contact` : libelle;
+}
+
 export function formaterAbsence(jours: number): string {
   if (jours < 14) return `${jours} jours`;
   if (jours < 60) return `${Math.round(jours / 7)} semaines`;
@@ -72,7 +82,7 @@ export function formaterAbsence(jours: number): string {
 }
 
 /** Inflige une blessure au joueur (durée, conséquences sur le potentiel si grave). */
-export function blesser(etat: EtatJeu, j: Joueur, r: Rng, contexte: 'match' | 'entrainement'): void {
+export function blesser(etat: EtatJeu, j: Joueur, r: Rng, contexte: 'match' | 'entrainement'): string {
   const club = j.clubId ? etat.clubs[j.clubId] : null;
   let jours = dureeBlessure(r, etat.config.blessures);
   if (club) jours = Math.max(1, Math.round(jours * (1 - 0.05 * (club.installations.medical - 1))));
@@ -91,4 +101,5 @@ export function blesser(etat: EtatJeu, j: Joueur, r: Rng, contexte: 'match' | 'e
       [club.id]);
     boiteBlessure(etat, j, libelle, formaterAbsence(jours));
   }
+  return libelle;
 }

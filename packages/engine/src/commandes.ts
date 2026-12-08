@@ -21,7 +21,7 @@ import { actualite, enregistrerMouvement, formaterMontant } from './util';
 import type { Club, Entrainement, EtatJeu, Formation, Installations, JoueurId, ManagerId, ProgrammeEntrainement, Style } from './types';
 
 export type Commande =
-  | { type: 'tactique'; formation?: Formation; style?: Style; entrainement?: Entrainement; auto?: boolean }
+  | { type: 'tactique'; formation?: Formation; style?: Style; entrainement?: Entrainement; auto?: boolean; changementsAuto?: boolean }
   | { type: 'compo'; titulaires: JoueurId[]; remplacants: JoueurId[] }
   | { type: 'echanger'; a: JoueurId; b: JoueurId }
   | { type: 'offre'; offre: ParamsOffre }
@@ -95,6 +95,7 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       if (cmd.style) t.style = cmd.style;
       if (cmd.entrainement) t.entrainement = cmd.entrainement;
       if (cmd.auto !== undefined) t.auto = cmd.auto;
+      if (cmd.changementsAuto !== undefined) t.changementsAuto = cmd.changementsAuto;
       return ok('Tactique mise à jour.');
     }
     case 'compo': {

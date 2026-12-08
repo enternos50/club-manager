@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Ambulance, CircleCheck, CircleDot, CircleX, Clapperboard, Goal, RefreshCw, Star } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
-import { coteAvantMatch, formaterDate, type EtatJeu, type EvenementMatch, type Match } from '@club-manager/engine';
+import { coteAvantMatch, decrireBlessure, formaterDate, type EtatJeu, type EvenementMatch, type Match } from '@club-manager/engine';
 import { intervenir, matchModifiable, MOI, useJeu } from '../jeu/session';
 import { Carte, Ecusson, NoteMatch, nomCompetition, Vide, Division } from '../ui/commun';
 import { pourcent } from '../ui/aides';
@@ -122,7 +122,7 @@ function Chronologie({ etat, m, evts }: { etat: EtatJeu; m: Match; evts: Eveneme
                   : ev.type === 'jaune' ? <>Carton jaune pour {nom(ev.joueur)}</>
                     : ev.type === 'rouge' ? <>{nom(ev.joueur)} est expulsé{ev.secondeJaune ? <small class="muet"> (deuxième jaune)</small> : ''}</>
                       : ev.type === 'penalty' ? <>Penalty raté par {nom(ev.joueur)}</>
-                        : <>{nom(ev.joueur)} se blesse</>}</span>
+                        : <>{nom(ev.joueur)} se blesse{ev.libelle && <small class="muet"> ({decrireBlessure(ev.libelle)})</small>}</>}</span>
             {ev.type === 'but' && m.joue && <button class="petit secondaire btn-revoir" onClick={() => setRevoir(ev)} aria-label={`Revoir le but de ${nom(ev.joueur)}`}><Clapperboard size={14} /> Revoir</button>}
           </li>
         ))}

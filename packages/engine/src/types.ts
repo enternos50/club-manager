@@ -152,6 +152,8 @@ export interface Tactique {
   remplacants: JoueurId[];
   /** composition choisie par l'ordinateur à chaque match */
   auto: boolean;
+  /** false : pas de changements de fatigue automatiques en match (défaut : oui) ; les blessés restent remplacés */
+  changementsAuto?: boolean;
   /** programme d'entraînement de la semaine (défaut : équilibré) */
   programme?: ProgrammeEntrainement;
   /** bonus de force d'équipe gagné par le travail tactique (0 – 0,5) */
@@ -238,6 +240,8 @@ export interface EvenementMatch {
   penalty?: boolean;
   /** 'penalty' : défenseur qui commet la faute (club = équipe qui tire) */
   fautif?: JoueurId;
+  /** 'blessure' : nature de la blessure (absent sur les matchs joués avant son ajout) */
+  libelle?: string;
 }
 
 export interface Match {

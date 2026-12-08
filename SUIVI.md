@@ -255,3 +255,7 @@ empreinte des bonus d'entraînement. typecheck OK, 173 tests OK, build OK. Reste
   cotes à l’extérieur, adversaire des derniers résultats, postes de l’académie, sigle du score, « Continuer » après un accord.
 - Restent (confort) : filtre « dans mes moyens » au mercato, écran d’avant-match, affichage téléphone du mercato et des
   classements, retour après une réponse à la presse ; des joueurs 76-81 libres à vérifier.
+
+## Blessures et changements (2026-12-08, retours de l’utilisateur)
+- Blessure en match : nature annoncée (« sans contact » si musculaire), joueur au sol avant son remplacement.
+- Tactique : case « Changements auto » (décochée = plus de changements de fatigue ; les blessés restent remplacés).

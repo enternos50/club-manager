@@ -9,7 +9,7 @@
  *
  * Unités : terrain de 105 × 68 m (lignes à 2 m du bord) ; temps en secondes réelles (4 min par mi-temps).
  */
-import { attribut, type Club, type EtatJeu, type EvenementMatch, type Joueur, type Ligne, type Match } from '@club-manager/engine';
+import { attribut, decrireBlessure, type Club, type EtatJeu, type EvenementMatch, type Joueur, type Ligne, type Match } from '@club-manager/engine';
 
 export const LONGUEUR = 105;
 export const LARGEUR = 68;
@@ -18,6 +18,8 @@ export const SEC_PAR_MINUTE = 240 / 45;
 export const MI_TEMPS = 45 * SEC_PAR_MINUTE;
 /** Pas de la simulation (secondes). */
 export const DT = 0.1;
+/** secondes pendant lesquelles un blessé reste au sol avant d'être remplacé */
+const SOINS = 3.5;
 
 export type Point = [number, number];
 
@@ -71,6 +73,8 @@ export interface Scenario {
   cartons: { t: number; equipe: 0 | 1; id: string; type: 'jaune' | 'rouge' }[];
   /** coups de sifflet d'arrêt de jeu (fautes, penalties) */
   sifflets: number[];
+  /** blessés soignés sur la pelouse, au sol de `t` à `fin` */
+  soins: { t: number; fin: number; id: string }[];
   /** annonces à l'écran : grandes (« PENALTY ! ») ou petit bandeau d'arrêt de jeu (faute, touche, corner…) */
   annonces: { t: number; texte: string; petit?: boolean; couleur?: string }[];
   duree: number;
@@ -195,6 +199,8 @@ interface SJ {
   dec: number;
   /** battu (ralenti) jusqu'à cet instant */
   lent: number;
+  /** blessé : immobile au sol jusqu'à cet instant */
+  sol: number;
   duelCd: number;
   force: Point | null; forceT: number;
   vS: number; dri: number; def: number; pas: number; tir: number; phy: number; vit: number;
@@ -276,7 +282,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   const force = (e: 0 | 1) => (e === 0 ? forceDom : 1 - forceDom);
 
   // les remplacements attendent un arrêt de jeu : `t` reste infini tant qu'ils ne sont pas faits
-  const attente: { prevu: number; entrants: string[]; appliquer: (t: number) => void }[] = [];
+  const attente: { prevu: number; entrants: string[]; sort?: string; appliquer: (t: number) => void }[] = [];
   /** Un entrant qui marque, passe ou commet une faute juste après doit être sur le terrain avant l'action. */
   const prevuPour = (minute: number, entrants: string[]) => {
     const actes = m.evenements.filter((x) => x.type !== 'remplacement' && x.minute >= minute && x.minute <= minute + 2
@@ -287,7 +293,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   const changements = m.evenements.filter((e) => e.type === 'remplacement').map((e) => ({ t: Infinity, minute: e.minute, equipe: idx(e.club), entre: e.joueur!, sort: e.remplace! }));
   for (const c of changements) {
     attente.push({
-      prevu: prevuPour(c.minute, [c.entre]), entrants: [c.entre],
+      prevu: prevuPour(c.minute, [c.entre]), entrants: [c.entre], sort: c.sort,
       appliquer: (t) => {
         c.t = t;
         bandeau(`CHANGEMENT · ${nom(c.entre)} remplace ${nom(c.sort)}`);
@@ -309,12 +315,12 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   }
   attente.sort((a, b) => a.prevu - b.prevu);
   for (const e of m.evenements) {
-    if (e.type === 'blessure') faits.push({ t: tDe(e.minute), type: e.type, texte: `Blessure : ${etat.joueurs[e.joueur!]?.nom} se blesse` });
+    if (e.type === 'blessure') faits.push({ t: tDe(e.minute), type: e.type, texte: `Blessure : ${etat.joueurs[e.joueur!]?.nom} se blesse${e.libelle ? ` (${decrireBlessure(e.libelle)})` : ''}` });
   }
 
   const n = Math.ceil(finMatch / DT) + 3;
   const s: Scenario = {
-    equipes, changements, faits, buts: [], exclusions: [], cartons: [], sifflets: [], annonces: [], duree: finMatch, noms: {}, initiales: {}, ids: [], n,
+    equipes, changements, faits, buts: [], exclusions: [], cartons: [], sifflets: [], soins: [], annonces: [], duree: finMatch, noms: {}, initiales: {}, ids: [], n,
     pos: [new Float32Array(n * 22), new Float32Array(n * 22)],
     bx: new Float32Array(n), by: new Float32Array(n), bh: new Float32Array(n), ox: new Float32Array(n), oy: new Float32Array(n),
     etat: new Uint8Array(n), porteur: new Int16Array(n).fill(-1), receveur: new Int16Array(n).fill(-1), poss: new Uint8Array(n),
@@ -379,7 +385,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     const ec = clamp((j?.note ?? noteMoyenne) - noteMoyenne, -14, 14);
     const sj: SJ = {
       id, e, slot: 0, ligne: j?.ligne ?? 'M', anc: [0.5, 0.5], gk: j?.ligne === 'G',
-      p: [p[0], p[1]], v: [0, 0], cible: [p[0], p[1]], sprint: false, dec: t + r.x() * 0.8, lent: 0, duelCd: 0, force: null, forceT: 0,
+      p: [p[0], p[1]], v: [0, 0], cible: [p[0], p[1]], sprint: false, dec: t + r.x() * 0.8, lent: 0, sol: 0, duelCd: 0, force: null, forceT: 0,
       vS: j?.ligne === 'G' ? 6 : 6.2 + (vit - 50) * 0.06 + ec * 0.04, dri: g('DRI'), def: g('DEF'), pas: g('PAS'), tir: g('TIR'), phy: g('PHY'), vit, fm, ec,
     };
     tous.set(id, sj);
@@ -472,7 +478,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
         // chacun dans sa moitié ; les adversaires hors du rond central
         let x = sens === 1 ? Math.min(z[0], LONGUEUR / 2 - 1.5) : Math.max(z[0], LONGUEUR / 2 + 1.5);
         if (e !== eq && Math.hypot(x - LONGUEUR / 2, z[1] - YC) < 10) x = LONGUEUR / 2 - sens * 10;
-        J.p = [x, z[1]]; J.v = [0, 0]; J.cible = [x, z[1]]; J.lent = 0; J.force = null;
+        J.p = [x, z[1]]; J.v = [0, 0]; J.cible = [x, z[1]]; J.lent = 0; J.sol = 0; J.force = null;
       }
       if (kick) { kick.p = [LONGUEUR / 2 - SENS[eq] * 0.8, YC]; kick.cible = [kick.p[0], kick.p[1]]; }
     }
@@ -1238,6 +1244,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
       }
     }
     for (const e of [0, 1] as const) for (const J of act[e]) {
+      if (t < J.sol) { J.v = [0, 0]; continue; }
       let vmaxC: number | null = null;
       const sens = SENS[e];
       if (carrier === J) {
@@ -1567,7 +1574,11 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   };
 
   // le jeu s'arrête aussi pour soigner un blessé
-  const blessures = m.evenements.filter((e) => e.type === 'blessure' && e.minute <= 120).map((e) => ({ t: tDe(e.minute) - 4, id: e.joueur! }));
+  const blessures = m.evenements.filter((e) => e.type === 'blessure' && e.minute <= 120).map((e) => {
+    // si le remplaçant doit jouer très vite, la blessure est montrée plus tôt
+    const prevu = attente.find((a) => a.sort === e.joueur)?.prevu ?? Infinity;
+    return { t: Math.min(tDe(e.minute), prevu) - 4, id: e.joueur!, libelle: e.libelle };
+  }).sort((a, b) => a.t - b.t);
   let kb = 0, ka = 0;
 
   // ── boucle principale ──
@@ -1575,19 +1586,25 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     t = i * DT;
     SENS = [sensAttaque(0, t), sensAttaque(1, t)];
     if (kb < blessures.length && t >= blessures[kb].t && !sc && !fl && (mode === M_PORTE || mode === M_LIBRE)) {
-      const B = tous.get(blessures[kb++].id);
-      const taker = carrier ?? proches[pe][0];
+      const { id, libelle } = blessures[kb++];
+      const B = tous.get(id);
+      const taker = carrier && carrier !== B ? carrier : proches[pe].find((J) => J !== B);
       if (B && estActif(B) && taker) {
-        s.sifflets.push(t); bandeau(`BLESSURE · ${nom(B)}`); texte(`Jeu arrêté : ${nom(B)} est touché`);
-        B.lent = t + 4;
-        arreter('coupfranc', taker, bp, 2.6);
+        const detail = libelle ? decrireBlessure(libelle) : '';
+        s.sifflets.push(t); bandeau(`BLESSURE · ${nom(B)}${detail ? ` : ${detail}` : ''}`);
+        texte(`Jeu arrêté : ${nom(B)} reste au sol${detail ? ` (${detail})` : ''}`);
+        B.sol = t + SOINS; B.lent = t + SOINS + 3; B.v = [0, 0];
+        s.soins.push({ t, fin: B.sol, id: B.id });
+        arreter('coupfranc', taker, bp, SOINS + 1);
       }
     }
     // remplacements en attente : faits dès que le jeu est arrêté
     // (sauf si l'entrant doit jouer l'action qui commence : très rare)
     const requis = [sc?.ev.joueur, sc?.ev.passeur, fl?.fautif, fl?.penalty?.joueur];
     const urgent = attente.slice(ka).reduce((dernier, a, k) => (a.entrants.some((id) => requis.includes(id)) ? ka + k : dernier), -1);
-    while (ka < attente.length && (ka <= urgent || t >= attente[ka].prevu && (mode === M_ARRET && arret?.type !== 'penalty' || t >= finMatch - 1))) {
+    // un blessé n'est remplacé qu'après avoir été vu au sol
+    const aSoigner = (id?: string) => !!id && (blessures.slice(kb).some((b) => b.id === id) || s.soins.some((x) => x.id === id && t < x.fin));
+    while (ka < attente.length && (ka <= urgent || t >= attente[ka].prevu && (!aSoigner(attente[ka].sort) || t >= finMatch - 1) && (mode === M_ARRET && arret?.type !== 'penalty' || t >= finMatch - 1))) {
       attente[ka++].appliquer(t);
       if (arret && mode === M_ARRET) arret.t1 = Math.max(arret.t1, t + 1.6);
     }
