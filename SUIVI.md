@@ -192,6 +192,12 @@ empreinte des bonus d'entraînement. typecheck OK, 173 tests OK, build OK. Reste
   tirs (avant 67).
 - Corrigé au passage : un but sur penalty en cours pouvait être annulé par l'action suivante (score faux, rare).
 - 179 tests et typecheck OK ; un match regardé dans le navigateur (port 4173, version construite).
+- Cartons loin de l’action (retour utilisateur) : 69 % des cartons tombaient à plus de 4 m du ballon, 0 maintenant.
+  La faute se siffle au contact ; sans contact possible (~1 carton sur 4) : « (contestation) » affiché.
+- Bureau : la tuile « Prochain match » a un habillage par compétition (LDC, Europa, Conférence, coupes nationales,
+  barrages) dans `tableau.tsx` + fin de `style.css`. Vus à l’écran : LDC et Coupe de France seulement.
+- Supervision : refusée à 100 % (bouton « Tout est connu ») ; un jeune supervisé ne retombe plus à 85 % le lundi.
+- Académie : l’utilisateur ne la comprend pas bien (expliquée à l’oral ; peut-être ajouter une aide à l’écran).
 ### À faire maintenant
 - Attendre l'avis de l'utilisateur. Réglage possible : l'écart de possession reste modéré.
 ### Exigences de l'utilisateur sur le match 2D (ne pas régresser)

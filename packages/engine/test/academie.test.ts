@@ -183,6 +183,9 @@ describe('centre de formation : décisions', () => {
     const c0 = b.connaissance;
     const solde = club.finances.solde;
     expect(appliquerCommande(etat, M, { type: 'jeuneAcademie', jeune: b.id, action: 'superviser' }).ok).toBe(true);
+    // une fois tout connu, on ne peut plus payer
+    b.connaissance = 100;
+    expect(appliquerCommande(etat, M, { type: 'jeuneAcademie', jeune: b.id, action: 'superviser' }).ok).toBe(false);
     expect(b.connaissance).toBeGreaterThan(c0);
     expect(club.finances.solde).toBeLessThan(solde);
     expect(appliquerCommande(etat, M, { type: 'jeuneAcademie', jeune: b.id, action: 'liberer' }).ok).toBe(true);

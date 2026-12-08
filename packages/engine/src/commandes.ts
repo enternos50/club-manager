@@ -12,6 +12,7 @@ import { besoinsFormation, lignesDesTitulaires } from './club/compo';
 import { ameliorerInstallation, coutAmelioration } from './club/finances';
 import { mercatoOuvert } from './dates';
 import { discuter, type Proposition, PATIENCE_MAX } from './marche/direct';
+import { connaissanceDe } from './joueurs/evolution';
 import { superviser } from './joueurs/recrutement';
 import { reponseProlongation } from './marche/negociation';
 import { deposerOffre, libererJoueur, repondreOffre, retirerOffre, type ParamsOffre } from './marche/offres';
@@ -192,6 +193,7 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
     case 'superviser': {
       const j = etat.joueurs[cmd.joueur];
       if (!j) return erreur('Joueur introuvable.');
+      if (Math.round(connaissanceDe(etat, club.id, j)) >= 100) return erreur(`Tu sais déjà tout sur ${j.nom}.`);
       const cout = 20_000 + 10_000 * club.installations.recrutement;
       if (club.finances.solde < cout) return erreur('Fonds insuffisants.');
       enregistrerMouvement(etat, club, 'depenses', 'recrutement', cout);
@@ -217,6 +219,7 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       }
       if (cmd.action === 'liberer') { const e = libererJeune(club, y.id); return e ? erreur(e) : ok(`${y.nom} quitte le centre de formation.`); }
       if (cmd.action === 'preter' || cmd.action === 'rappeler') { const e = preterJeune(club, y.id, cmd.action === 'preter'); return e ? erreur(e) : ok(cmd.action === 'preter' ? `${y.nom} est prêté jusqu'à la fin de la saison.` : `${y.nom} est rappelé.`); }
+      if (Math.round(y.connaissance) >= 100) return erreur(`Tu sais déjà tout sur ${y.nom}.`);
       const cout = 20_000 + 10_000 * club.installations.recrutement;
       if (club.finances.solde < cout) return erreur('Fonds insuffisants.');
       enregistrerMouvement(etat, club, 'depenses', 'recrutement', cout);

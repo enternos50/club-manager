@@ -49,7 +49,7 @@ export function FicheJoueur({ id }: { id: string }) {
               <p class="muet">{est.type === 'potentiel' ? 'Note maximale estimée par tes recruteurs.' : 'Projection : le joueur a passé son pic.'}</p>
               <div class="jauge"><span>Connaissance</span><Barre valeur={est.connaissance} classe="b-bleu" /><strong>{Math.round(est.connaissance)} %</strong></div>
               {!mien && <button class="secondaire" onClick={() => commande({ type: 'suivreJoueur', joueur: j.id, suivre: !etatScouting(e, MOI).suivis.includes(j.id) })}><Star size={16} class="ic" /> {etatScouting(e, MOI).suivis.includes(j.id) ? 'Ne plus suivre' : 'Suivre ce joueur'}</button>}
-              {!mien && <button class="secondaire" onClick={() => commande({ type: 'superviser', joueur: j.id })}><Search size={16} class="ic" /> Superviser ({montant(coutSupervision)})</button>}
+              {!mien && <button class="secondaire" disabled={Math.round(est.connaissance) >= 100} onClick={() => commande({ type: 'superviser', joueur: j.id })}><Search size={16} class="ic" /> {Math.round(est.connaissance) >= 100 ? 'Tout est connu' : `Superviser (${montant(coutSupervision)})`}</button>}
             </>
           ) : <p class="muet">—</p>}
         </Carte>

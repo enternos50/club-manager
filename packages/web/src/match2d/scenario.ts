@@ -829,7 +829,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     const w = clamp(0.25 + (C.pas - 55) * 0.0065, 0.12, 0.6);
     for (const M of mates) {
       const d = dist(C.p, M.p);
-      if (d < 5 || d > maxD) continue;
+      if (d < 5 || d > maxD || (fl && !fl.penalty && fl.F === M)) continue;
       const aM = avanceDe(e, M.p);
       if (M.gk && advC > 0.45) continue;
       const gain = (aM - advC) * LONGUEUR;
@@ -915,7 +915,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   const capturer = (rayon: number, rayonAdv: number): SJ | null => {
     let best: SJ | null = null, bd = 1e9;
     for (const e of [0, 1] as const) for (const J of act[e]) {
-      if (noCap === J && t < noCapT) continue;
+      if ((noCap === J && t < noCapT) || (fl && !fl.penalty && fl.F === J)) continue;
       const d = dist(J.p, bp);
       const rr = vol && vol.passeur && J.e !== vol.passeur.e ? rayonAdv : (pending && J.e !== pending.passeur.e ? rayonAdv : rayon);
       if (d > rr) continue;
@@ -1265,7 +1265,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
         J.cible = borneJ([carrier.p[0] + carrier.v[0] * 0.3, carrier.p[1] + carrier.v[1] * 0.3]); J.sprint = true;
         if (dist(J.p, carrier.p) < 6) vmaxC = J.vS * 1.05;
         if (avanceDe(e, carrier.p) < 0.4) vmaxC = J.vS * 1.3;
-        if ((sc && sc.e === e) || (fl && fl.phase === 0 && fl.e !== e)) vmaxC = J.vS * 1.35;
+        if ((sc && sc.e === e) || (fl && fl.penalty && fl.phase === 0 && fl.e !== e)) vmaxC = J.vS * 1.35;
       } else if (t >= J.dec) {
         J.dec = t + r.entre(0.4, 1.2) * (1 - J.ec * 0.016);
         // le plus proche d'un ballon libre réagit tout de suite
@@ -1372,7 +1372,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
       const p = Math.max(0, periodes.findIndex(([a, b]) => tm >= a && tm < b));
       const [a, b] = periodes[p];
       const te = Math.max(a + 3, Math.min(tm, b - (penalty ? 20 : 8)));
-      fautes.push({ te, e, fautif, cartes: cs.map((c) => c.type as 'jaune' | 'rouge'), penalty, periode: p, tDebut: te - (penalty ? 7 : 4), V: null, F: null, Z: [0, 0], vole: false, phase: 0 });
+      fautes.push({ te, e, fautif, cartes: cs.map((c) => c.type as 'jaune' | 'rouge'), penalty, periode: p, tDebut: te - (penalty ? 7 : 12), V: null, F: null, Z: [0, 0], vole: false, phase: 0 });
     };
     for (const ev of evC) {
       if (ev.type !== 'penalty' || !ev.fautif) continue;
@@ -1393,9 +1393,9 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   let fl = null as Faute | null;
 
   /** Enregistre les cartons (affichage au-dessus du joueur) et l'expulsion éventuelle (le onze passe à dix). */
-  const enregistrerCartes = (f: Faute, t0: number) => {
+  const enregistrerCartes = (f: Faute, t0: number, motif = '') => {
     f.cartes.forEach((c, k) => {
-      s.annonces.push({ t: t0 + k * 1.1, petit: true, couleur: c, texte: `CARTON ${c === 'jaune' ? 'JAUNE' : 'ROUGE'} · ${nom(f.fautif)}` });
+      s.annonces.push({ t: t0 + k * 1.1, petit: true, couleur: c, texte: `CARTON ${c === 'jaune' ? 'JAUNE' : 'ROUGE'} · ${nom(f.fautif)}${motif}` });
       s.cartons.push({ t: t0 + k * 1.1, equipe: f.e, id: f.fautif, type: c });
       s.faits.push({
         t: t0 + k * 1.1, type: c,
@@ -1405,10 +1405,10 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     if (f.cartes.includes('rouge')) s.exclusions.push({ t: t0 + f.cartes.length * 1.1 + 0.4, equipe: f.e, id: f.fautif, de: null, vers: null, t0: 0 });
   };
 
-  /** Pas de mise en scène possible (temps manquant) : les cartons et le but sur penalty comptent quand même. */
+  /** Pas de mise en scène possible (temps manquant) : les cartons (pour contestation) et le but sur penalty comptent quand même. */
   const abandonner = (f: Faute) => {
-    if (f.cartes.length) { s.sifflets.push(t); bandeau(`FAUTE de ${nom(f.fautif)}`); texte(`Faute de ${nom(f.fautif)}`); }
-    enregistrerCartes(f, t);
+    if (f.cartes.length) { s.sifflets.push(t); texte(`${nom(f.fautif)} est averti pour contestation`); }
+    enregistrerCartes(f, t, ' (contestation)');
     if (f.penalty?.reussi) s.buts.push({ t, equipe: f.e === 0 ? 1 : 0, id: f.penalty.joueur, penalty: true });
   };
 
@@ -1422,6 +1422,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
       if (!f.V) { abandonner(f); return; }
       f.Z = [butX(vE) - SENS[vE] * r.entre(11.5, 14.5), YC + r.entre(-8, 8)];
     }
+    f.tDebut = t;
     fl = f;
   };
 
@@ -1429,7 +1430,13 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   const commettreFaute = (f: Faute, C: SJ, F: SJ) => {
     siffler(F, C, 3 + (f.cartes.includes('rouge') ? 1.6 : 0));
     enregistrerCartes(f, t + 0.4);
-    fl = null;
+    if (fl === f) fl = null;
+  };
+
+  /** Porteur adverse assez près du fautif pour que la faute se voie. */
+  const auContact = (f: Faute, F: SJ): SJ | null => {
+    const C = mode === M_PORTE && carrier && carrier.e !== f.e && !carrier.gk && !typeReprise ? carrier : null;
+    return C && dist(F.p, C.p) < 3 && !dansSaSurface(f.e, C.p) ? C : null;
   };
 
   /** La faute doit avoir lieu maintenant : sur l'adversaire le plus proche du fautif. */
@@ -1437,8 +1444,8 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     // un tir ou un but est en cours : on réessaie juste après
     if (t < finPer - 2.5 && (vol?.type === 'tir' || (mode === M_ARRET && (arret?.type === 'but' || arret?.type === 'penalty')))) return false;
     const F = act[f.e].find((x) => x.id === f.fautif);
-    const C = F && proches[f.e === 0 ? 1 : 0].slice().sort((a, b) => dist(a.p, F.p) - dist(b.p, F.p))[0];
-    if (!f.penalty && !sc && F && C && vol?.type !== 'tir' && arret?.type !== 'but' && arret?.type !== 'penalty') commettreFaute(f, C, F);
+    const C = F ? auContact(f, F) : null;
+    if (!f.penalty && !sc && F && C) commettreFaute(f, C, F);
     else abandonner(f);
     return true;
   };
@@ -1479,29 +1486,46 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     const vE: 0 | 1 = f.e === 0 ? 1 : 0;
     if (f.penalty) {
       const V = f.V!;
+      const te = Math.max(f.te, f.tDebut + 7);
       if (!estActif(V)) { fl = null; abandonner(f); return; }
       V.duelCd = t + 1;
-      if (carrier === V && mode === M_PORTE) { if (!typeReprise) { action = { k: 'conduire', cible: f.Z, until: t + 0.5 }; cdec = t + 1; } }
-      else if (mode !== M_ARRET && t >= f.te - 6 && (t >= f.te + 3 || (mode === M_PORTE && carrier && carrier.e === V.e)) && !(mode === M_VOL && vol && (vol.rec === V || vol.type === 'tir'))) volerBalle(V);
+      if (carrier === V && mode === M_PORTE) { if (!typeReprise) { action = { k: 'conduire', cible: t >= te + 2 && Math.abs(V.p[0] - butX(vE)) < 14 && Math.abs(V.p[1] - YC) < 18 ? [F.p[0], F.p[1]] : f.Z, until: t + 0.5 }; cdec = t + 1; } }
+      else if (mode !== M_ARRET && t >= te - 6 && (t >= te + 3 || (mode === M_PORTE && carrier && carrier.e === V.e)) && !(mode === M_VOL && vol && (vol.rec === V || vol.type === 'tir'))) volerBalle(V);
       F.force = [V.p[0], V.p[1]]; F.forceT = t + 0.3;
       const dansSurface = Math.abs(V.p[0] - butX(vE)) < 16 && Math.abs(V.p[1] - YC) < 19;
-      if (carrier === V && ((dansSurface && dist(F.p, V.p) < 2.4 && t >= f.te - 1.5) || (dansSurface && t >= f.te + 7) || t >= f.te + 12)) {
-        if (!dansSurface) { V.p = [f.Z[0], f.Z[1]]; V.v = [0, 0]; F.p = [f.Z[0] - SENS[vE] * 1.3, f.Z[1] + 0.4]; }
+      if (carrier === V && ((dansSurface && dist(F.p, V.p) < 2.4 && t >= te - 1.5) || t >= te + 12)) {
+        // dernier recours après une longue attente
+        if (!dansSurface) { V.p = [f.Z[0], f.Z[1]]; V.v = [0, 0]; }
+        if (dist(F.p, V.p) >= 2.4) { F.p = [V.p[0] - SENS[vE] * 1.3, V.p[1] + 0.4]; F.v = [0, 0]; }
         commettrePenalty(f, V, F);
-      } else if (t >= f.te + 9 && carrier !== V && !(mode === M_VOL && vol && vol.rec === V)) {
+      } else if (t >= te + 9 && carrier !== V && !(mode === M_VOL && vol && vol.rec === V)) {
         volerBalle(V);
       }
       return;
     }
-    const C = carrier && carrier.e === vE && mode === M_PORTE && !typeReprise ? carrier : null;
-    F.force = [bp[0], bp[1]]; F.forceT = t + 0.3;
-    if (!C) {
-      // le ballon doit être à l'équipe victime de la faute
-      if (t >= f.te + 4 && (mode === M_LIBRE || (mode === M_PORTE && carrier && carrier.e === f.e))) { const J = proches[vE][0]; if (J) volerBalle(J); }
-      return;
+    // le gardien ne quitte pas sa surface : il est averti pour contestation
+    if (F.gk || t >= f.tDebut + 30) { fl = null; abandonner(f); return; }
+    const porteur = mode === M_PORTE && carrier && carrier.e === vE ? carrier : null;
+    const cible = porteur ?? act[vE].filter((x) => !x.gk).sort((a, b) => dist(a.p, bp) - dist(b.p, bp))[0];
+    if (cible) { F.force = [cible.p[0] + cible.v[0] * 0.4, cible.p[1] + cible.v[1] * 0.4]; F.forceT = t + 0.3; }
+    const C = auContact(f, F);
+    if (C && t >= f.te - 12) { commettreFaute(f, C, F); return; }
+    if (t < f.te - 8 || typeReprise || mode === M_ARRET) return;
+    const V = f.V;
+    if (V && estActif(V) && mode === M_PORTE && carrier === V && avanceDe(vE, V.p) < 0.7) { V.duelCd = t + 0.5; return; }
+    if (V && mode === M_VOL && vol && vol.rec === V) return;
+    f.V = null;
+    if (vol?.type === 'tir' || (mode === M_PORTE && carrier?.gk)) return;
+    const J = act[vE].filter((x) => !x.gk && !dansSaSurface(f.e, x.p)).sort((a, b) => dist(a.p, F.p) - dist(b.p, F.p))[0];
+    if (!J) return;
+    // le porteur le plus proche du fautif devient la victime ; sinon on lui passe le ballon
+    if (mode === M_PORTE && carrier && carrier.e === vE) {
+      const C0 = carrier;
+      if (avanceDe(vE, C0.p) >= 0.7) return;
+      if (dist(F.p, C0.p) < 30) f.V = C0;
+      // jamais de passe en retrait juste pour provoquer la faute
+      else if (t >= f.te && J !== C0 && (J.p[0] - C0.p[0]) * SENS[vE] > -3 && dist(C0.p, J.p) < 35) { f.V = J; passer(C0, J, true); }
     }
-    if (dist(F.p, C.p) < 2 && t >= f.te - 1.5) commettreFaute(f, C, F);
-    else if (t >= f.te + 6) commettreFaute(f, C, F);
   };
 
   // ── enregistrement ──
@@ -1566,13 +1590,20 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
 
     // fautes du moteur (cartons, penalties) : celles qu'on n'a pas eu le temps de jouer comptent quand même
     while (kf < fautes.length && (fautes[kf].periode < per || (fautes[kf].periode === per && t >= finPer - (fautes[kf].penalty ? 9 : 7)))) { if (!forcerFaute(fautes[kf])) break; kf++; }
+    if (fl && !fl.penalty && kf < fautes.length && fautes[kf].penalty && fautes[kf].periode === per && t >= fautes[kf].tDebut) {
+      fl.V = null; fautes.splice(kf + 1, 0, fl); fl = null;
+    }
     if (!fl && !sc && kf < fautes.length && fautes[kf].periode === per && t >= fautes[kf].tDebut) demarrerFaute(fautes[kf++]);
 
     // chances du moteur (elles passent avant une simple faute : un but ne doit jamais être perdu)
     if (!sc) {
       while (ke < evts.length && evts[ke].periode < per) butSansScene(evts[ke++]);
       const due = ke < evts.length && evts[ke].periode === per && t >= evts[ke].te - 9.5 && t < finPer - 0.8;
-      if (due && fl && !fl.penalty && fl.phase === 0) { if (forcerFaute(fl)) fl = null; }
+      if (due && fl && !fl.penalty && fl.phase === 0) {
+        const C = fl.F ? auContact(fl, fl.F) : null;
+        if (C) commettreFaute(fl, C, fl.F!);
+        else { fl.V = null; fautes.splice(kf, 0, fl); fl = null; }
+      }
       if (due && !fl) { demarrerScript(evts[ke]); ke++; }
     }
     gererFaute();
@@ -1598,7 +1629,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
       degager(carrier, versTouche());
     }
 
-    if (mode === M_PORTE && carrier && estActif(carrier) && t >= cdec && t >= holdUntil && !(fl && fl.V === carrier && !typeReprise)) decider(carrier);
+    if (mode === M_PORTE && carrier && estActif(carrier) && t >= cdec && t >= holdUntil && !(fl && fl.V === carrier && !typeReprise && (fl.penalty || (t < fl.tDebut + 24 && !positionDeTir(carrier))))) decider(carrier);
     majBalle();
     etapeJoueurs();
     enregistrer(i);

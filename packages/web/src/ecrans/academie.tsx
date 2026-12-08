@@ -23,7 +23,7 @@ function Jeune({ etat, y, cout }: { etat: EtatJeu; y: JeuneAcademie; cout: numbe
       <div class="aca-actions">
         <button class="petit" disabled={!!y.enPret} onClick={() => commande({ type: 'jeuneAcademie', jeune: y.id, action: 'promouvoir' })}><UserPlus size={15} class="ic" /> Promouvoir</button>
         <button class="petit secondaire" onClick={() => commande({ type: 'jeuneAcademie', jeune: y.id, action: y.enPret ? 'rappeler' : 'preter' })}><ArrowUpRight size={15} class="ic" /> {y.enPret ? 'Rappeler' : 'Prêter'}</button>
-        <button class="petit secondaire" onClick={() => commande({ type: 'jeuneAcademie', jeune: y.id, action: 'superviser' })} title="Resserre la fourchette de potentiel"><Search size={15} class="ic" /> Superviser ({montant(cout)})</button>
+        <button class="petit secondaire" disabled={Math.round(y.connaissance) >= 100} onClick={() => commande({ type: 'jeuneAcademie', jeune: y.id, action: 'superviser' })} title="Resserre la fourchette de potentiel"><Search size={15} class="ic" /> {Math.round(y.connaissance) >= 100 ? 'Tout est connu' : `Superviser (${montant(cout)})`}</button>
         <button class="petit danger" onClick={() => { if (confirm(`Libérer ${y.nom} ?`)) commande({ type: 'jeuneAcademie', jeune: y.id, action: 'liberer' }); }}><UserMinus size={15} class="ic" /> Libérer</button>
       </div>
     </li>

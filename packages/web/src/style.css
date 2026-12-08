@@ -728,3 +728,25 @@ i.carton.rouge { background: #e5322d; }
 .rec-nom { display: flex; align-items: center; gap: .6rem; color: var(--texte); text-decoration: none; flex: 1; min-width: 0; }
 .rec-nom span { display: flex; flex-direction: column; }
 .rec-fourchettes { display: grid; grid-template-columns: auto auto; column-gap: .5rem; align-items: baseline; font-size: .85rem; }
+
+/* ── Prochain match hors championnat : une identité par compétition ── */
+.tm-comp { --muet: color-mix(in srgb, var(--ci) 35%, #d5e2e8); --carte-2: color-mix(in srgb, var(--ci) 18%, var(--c1)); overflow: hidden; border: 2px solid color-mix(in srgb, var(--ci) 70%, transparent); background: radial-gradient(circle at 50% -30%, color-mix(in srgb, var(--ci) 38%, transparent), transparent 65%), linear-gradient(160deg, var(--c1), var(--c2)); box-shadow: 0 14px 40px rgba(0,0,0,.4), 0 0 28px color-mix(in srgb, var(--ci) 18%, transparent); }
+.tm-comp::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--motif); -webkit-mask-image: linear-gradient(180deg, #000, transparent 85%); mask-image: linear-gradient(180deg, #000, transparent 85%); }
+.tm-comp > * { position: relative; }
+/* Ligue des champions : bleu nuit et argent, anneaux concentriques */
+.tm-ldc { --ci: #a8b8ff; --c1: #1d2670; --c2: #0b0f33; --motif: repeating-radial-gradient(circle at 100% 0, transparent 0 22px, rgba(168,184,255,.16) 22px 24px), repeating-radial-gradient(circle at 0 0, transparent 0 34px, rgba(168,184,255,.1) 34px 36px); }
+/* Ligue Europa : orange braise, chevrons */
+.tm-le { --ci: #ffa447; --c1: #6e3008; --c2: #231004; --motif: linear-gradient(135deg, transparent 0 42%, rgba(255,164,71,.17) 42% 50%, transparent 50%) 0 0 / 44px 44px, linear-gradient(45deg, transparent 0 42%, rgba(255,164,71,.1) 42% 50%, transparent 50%) 0 0 / 44px 44px; }
+/* Ligue Conférence : vert émeraude, trame de points */
+.tm-lc { --ci: #6df08f; --c1: #0d5a2c; --c2: #051f12; --motif: radial-gradient(circle, rgba(109,240,143,.3) 0 2.5px, transparent 3px) 0 0 / 22px 22px, radial-gradient(circle, rgba(109,240,143,.18) 0 2.5px, transparent 3px) 11px 11px / 22px 22px; }
+/* Coupes nationales : bordeaux et rose, rayures obliques */
+.tm-coupe { --ci: #ff8f9c; --c1: #70182c; --c2: #260912; --motif: repeating-linear-gradient(115deg, transparent 0 18px, rgba(255,143,156,.14) 18px 28px); }
+/* Barrages : prune, quadrillage */
+.tm-barrage { --ci: #e59bff; --c1: #4d2065; --c2: #1b0b26; --motif: repeating-linear-gradient(0deg, transparent 0 23px, rgba(229,155,255,.13) 23px 24px), repeating-linear-gradient(90deg, transparent 0 23px, rgba(229,155,255,.13) 23px 24px); }
+.tm-bandeau { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; padding-bottom: .7rem; margin-bottom: .6rem; border-bottom: 1px solid color-mix(in srgb, var(--ci) 40%, transparent); }
+.tm-embleme { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--ci); color: var(--c2); box-shadow: 0 4px 16px color-mix(in srgb, var(--ci) 45%, transparent); }
+.tm-bandeau > div { flex: 1 1 180px; min-width: 0; }
+.tm-genre { margin: 0; font-size: .78rem; color: var(--muet); }
+.tm-nom { margin: 0; font-family: var(--titre); text-transform: uppercase; letter-spacing: .05em; font-size: 1.9rem; line-height: 1.05; color: #fff; }
+.tm-tour { padding: .3rem .8rem; border-radius: 999px; border: 1px solid var(--ci); background: color-mix(in srgb, var(--ci) 16%, transparent); color: #fff; font-family: var(--titre); text-transform: uppercase; letter-spacing: .06em; font-size: 1.05rem; }
+@media (max-width: 480px) { .tm-nom { font-size: 1.5rem; } .tm-embleme { width: 44px; height: 44px; border-radius: 12px; } .tm-bandeau > div { flex-basis: 140px; } }

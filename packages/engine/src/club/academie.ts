@@ -141,7 +141,8 @@ export function academieHebdo(etat: EtatJeu): void {
         const gain = (k * (y.plafond - y.note) / 52) * fForm * fProg * y.traits.pro * (y.enPret ? 1.2 : 1) * r.reel(0.5, 1.5);
         y.note = Math.min(y.plafond, y.note + gain);
       }
-      y.connaissance = Math.min(85, y.connaissance + 0.8);
+      // le temps seul plafonne à 85 %, sans effacer ce que la supervision a appris
+      y.connaissance = Math.max(y.connaissance, Math.min(85, y.connaissance + 0.8));
     }
   }
 }

@@ -1,4 +1,4 @@
-import { Briefcase, Building2, ArrowLeftRight, Ban, FileSignature, MessageSquare, BatteryLow, ClipboardList, Coins, Dumbbell, Hourglass, Luggage, Mail, Plane, Play, Scale, Shield, Swords, Target, Trophy, TriangleAlert, Users, Ambulance, CircleCheck, CircleX, ChevronRight, Handshake } from 'lucide-preact';
+import { ArrowUpDown, Briefcase, Building2, Crown, Flame, Hexagon, ArrowLeftRight, Ban, FileSignature, MessageSquare, BatteryLow, ClipboardList, Coins, Dumbbell, Hourglass, Luggage, Mail, Plane, Play, Scale, Shield, Swords, Target, Trophy, TriangleAlert, Users, Ambulance, CircleCheck, CircleX, ChevronRight, Handshake } from 'lucide-preact';
 import {
   actionsEnAttente, actualitesPour, messagesPour, coteAvantMatch, offreActive, PROGRAMMES, programmeDe, dateDe, finMercato, formaterDate, libelleSaison, mercatoOuvert, prochainMatch,
   type EtatJeu, type Match, type MessageBoite,
@@ -53,7 +53,7 @@ export function Tableau() {
       <APasManquer etat={e} />
 
       {club && (
-        <section class="tuile-match">
+        <section class={`tuile-match${habillage(e, prochain)}`}>
           {prochain ? <ProchainMatch etat={e} m={prochain} club={club.id} /> : <p class="muet">Pas de match prévu pour le moment.</p>}
           {mercato ? <AvancerBureau ecran={route.ecran || 'tableau'} match={prochain?.jour} /> : (
             <button class="jaune gros" disabled={occupe} onClick={() => lancerContinuer(route.ecran || 'tableau')}>
@@ -307,15 +307,45 @@ function texteSur(hex: string): string {
   return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 > 160 ? '#111' : '#fff';
 }
 
+/** Identité visuelle de la grande tuile hors championnat (couleurs et motifs : « tm-… » dans style.css). */
+const HABILLAGES = {
+  LDC: { classe: 'tm-ldc', Icone: Crown, genre: "Coupe d'Europe" },
+  LE: { classe: 'tm-le', Icone: Flame, genre: "Coupe d'Europe" },
+  LC: { classe: 'tm-lc', Icone: Hexagon, genre: "Coupe d'Europe" },
+  coupe: { classe: 'tm-coupe', Icone: Trophy, genre: 'Coupe nationale' },
+  barrage: { classe: 'tm-barrage', Icone: ArrowUpDown, genre: 'Montée ou maintien' },
+};
+
+function habillageDe(etat: EtatJeu, comp: string) {
+  const type = etat.competitions[comp]?.type;
+  if (type === 'europe') return HABILLAGES[comp as 'LDC' | 'LE' | 'LC'];
+  return type === 'coupe' || type === 'barrage' ? HABILLAGES[type] : null;
+}
+
+function habillage(etat: EtatJeu, m: Match | null): string {
+  const h = m ? habillageDe(etat, m.comp) : null;
+  return h ? ` tm-comp ${h.classe}` : '';
+}
+
 function ProchainMatch({ etat, m, club }: { etat: EtatJeu; m: Match; club: string }) {
   const [v, n, d] = coteAvantMatch(etat, m);
   const dom = m.dom === club;
   const comp = etat.competitions[m.comp];
   const forme = (id: string) => comp?.classement.find((l) => l.club === id)?.forme.slice(-5) ?? [];
+  const h = habillageDe(etat, m.comp);
   return (
     <div class="prochain">
-      <p class="tm-titre">Prochain match · {m.tour}</p>
-      <p class="tm-date">{nomCompetition(etat, m.comp)} · {formaterDate(m.jour, true)}{m.neutre ? ' · terrain neutre' : dom ? <> · <Building2 size={14} class="ic" /> à domicile</> : <> · <Plane size={14} class="ic" /> à l'extérieur</>}</p>
+      {h ? (
+        <header class="tm-bandeau">
+          <span class="tm-embleme"><h.Icone size={28} /></span>
+          <div>
+            <p class="tm-genre">Prochain match · {h.genre}</p>
+            <h2 class="tm-nom">{nomCompetition(etat, m.comp)}</h2>
+          </div>
+          <strong class="tm-tour">{m.tour.replace(/ \((aller|retour)\)$/, ' · $1')}</strong>
+        </header>
+      ) : <p class="tm-titre">Prochain match · {m.tour}</p>}
+      <p class="tm-date">{!h && `${nomCompetition(etat, m.comp)} · `}{formaterDate(m.jour, true)}{m.neutre ? ' · terrain neutre' : dom ? <> · <Building2 size={14} class="ic" /> à domicile</> : <> · <Plane size={14} class="ic" /> à l'extérieur</>}</p>
       <div class="affiche">
         {[m.dom, m.ext].map((id, i) => (
           <>

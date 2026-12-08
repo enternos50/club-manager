@@ -11,7 +11,7 @@ import { lien } from '../ui/routeur';
 
 const INSTALLATIONS: [keyof Installations, string, string, LucideIcon][] = [
   ['stade', 'Stade', 'Plus de places (+15 %) et de recettes les jours de match.', Building2],
-  ['formation', 'Centre de formation', 'De meilleurs jeunes chaque printemps.', Sprout],
+  ['formation', 'Centre de formation', 'De meilleurs jeunes chaque été.', Sprout],
   ['medical', 'Centre médical', 'Moins de blessures, retours plus rapides.', Stethoscope],
   ['recrutement', 'Cellule de recrutement', 'Potentiels mieux estimés, supervisions plus efficaces.', Search],
 ];
