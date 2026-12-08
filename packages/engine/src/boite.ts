@@ -58,6 +58,7 @@ const blesse = (etat: EtatJeu, j: Joueur) => !!j.blessure && j.blessure.jusqua >
 // ───────────────────────── Après un match ─────────────────────────
 
 export function boiteApresMatch(etat: EtatJeu, m: Match): void {
+  boiteSuspensions(etat, m);
   if (!m.compos || !m.notes) return;
   for (const cote of ['dom', 'ext'] as const) {
     const club = etat.clubs[m[cote]];
@@ -106,6 +107,28 @@ export function boiteApresMatch(etat: EtatJeu, m: Match): void {
           `Content de ma prestation contre ${adv.court}. Je continuerai à tout donner pour l'équipe.`,
         ]),
         reponses: [{ id: 'bravo', texte: 'Bravo, continue comme ça' }, { id: 'concentre', texte: 'Reste concentré' }],
+      });
+    }
+  }
+}
+
+/** Un joueur d'un club humain est suspendu pour le prochain match (carton rouge ou cumul de jaunes). */
+function boiteSuspensions(etat: EtatJeu, m: Match): void {
+  if (!m.compos) return;
+  for (const cote of ['dom', 'ext'] as const) {
+    const club = etat.clubs[m[cote]];
+    if (!club?.manager) continue;
+    for (const id of m.compos[cote]) {
+      const j = etat.joueurs[id];
+      if (!j || j.clubId !== club.id || !j.suspension || j.suspension <= 0) continue;
+      const rouge = m.evenements.some((e) => e.type === 'rouge' && e.joueur === id);
+      const n = j.suspension;
+      ajouterMessage(etat, {
+        manager: club.manager, categorie: 'joueur', expediteur: 'Commission de discipline', joueur: j.id, lien: `joueur/${j.id}`,
+        sujet: `Suspension : ${j.nom}`,
+        corps: rouge
+          ? `${j.nom} a été expulsé contre ${etat.clubs[m.dom === club.id ? m.ext : m.dom].court}. Il est suspendu pour ${n} match${n > 1 ? 's' : ''} et ne pourra pas être aligné.`
+          : `${j.nom} a reçu son cinquième carton jaune de la saison. Il est suspendu pour le prochain match et ne pourra pas être aligné.`,
       });
     }
   }
@@ -212,6 +235,25 @@ export function boiteOffreRecue(etat: EtatJeu, o: Offre): void {
   });
 }
 
+/** Réponse ou conclusion d'un dossier de transfert, côté acheteur ou vendeur. */
+export function boiteDossier(etat: EtatJeu, o: Offre, manager: ManagerId): void {
+  const j = etat.joueurs[o.joueur];
+  const vente = etat.managers[manager]?.club === o.vendeur;
+  const sujet = o.statut === 'conclue' ? (vente ? `${j.nom} a quitté le club` : `${j.nom} a signé !`)
+    : o.statut === 'contre_club' ? `Contre-proposition pour ${j.nom}`
+    : o.statut === 'attente_joueur' && !vente ? `Accord du club pour ${j.nom}`
+    : o.statut === 'contre_joueur' ? `${j.nom} attend une meilleure proposition`
+    : o.statut === 'refusee' || o.statut === 'refusee_joueur' || o.statut === 'expiree' ? `Dossier ${j.nom} : c'est non` : null;
+  if (!sujet) return;
+  const dernier = o.journal[o.journal.length - 1]?.texte ?? '';
+  ajouterMessage(etat, {
+    manager, categorie: 'transfert', expediteur: 'Cellule recrutement', joueur: j.id,
+    lien: o.statut === 'conclue' ? `joueur/${j.id}` : 'mercato/offres', sujet,
+    corps: o.statut !== 'conclue' ? `${j.nom} : ${dernier}`
+      : vente ? `L'accord entre ${j.nom} et ${etat.clubs[o.acheteur].nom} est officiel.` : `${j.nom} fait désormais partie de ton effectif.`,
+  });
+}
+
 /** Un joueur d'un club humain vient de se blesser. */
 export function boiteBlessure(etat: EtatJeu, j: Joueur, libelle: string, duree: string): void {
   const manager = j.clubId ? etat.clubs[j.clubId]?.manager : null;
@@ -279,4 +321,4 @@ export function repondre(etat: EtatJeu, manager: ManagerId, id: string, reponse:
   return { ok: true, message: 'Réponse envoyée.' };
 }
 
-export const CATEGORIES_BOITE: CategorieBoite[] = ['joueur', 'contrat', 'recrutement', 'transfert', 'direction', 'medical'];
+export const CATEGORIES_BOITE: CategorieBoite[] = ['joueur', 'contrat', 'recrutement', 'transfert', 'direction', 'medical', 'presse', 'scouting', 'formation'];

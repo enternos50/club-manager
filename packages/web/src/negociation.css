@@ -1,0 +1,136 @@
+/* ───────── Budget ───────── */
+.budgets { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .6rem; }
+.budget { display: flex; flex-direction: column; background: var(--carte); border: 1px solid var(--bord); border-radius: 14px; padding: .7rem .85rem; min-width: 0; }
+.budget small { font-family: var(--titre); text-transform: uppercase; letter-spacing: .06em; color: var(--muet); font-size: .85rem; }
+.budget strong { font-family: var(--titre); font-size: 1.8rem; line-height: 1.15; }
+.budget:nth-child(-n+2) strong:not(.rouge) { color: var(--accent); }
+.budget > span { font-size: .8rem; }
+.budgets.compact { grid-template-columns: 1fr 1fr; }
+.budgets.compact .budget { background: var(--fond-2); padding: .45rem .65rem; }
+.budgets.compact strong { font-size: 1.25rem; }
+
+/* ───────── Filtre valeur ───────── */
+/* toute la largeur : un curseur long se règle plus finement */
+.filtre-valeur { grid-column: 1 / -1; }
+.filtre-valeur > div { display: flex; align-items: center; gap: .4rem; }
+.filtre-valeur input[type='range'] { flex: 1; min-width: 0; }
+.filtre-valeur button { flex: none; min-width: 36px; padding: .3rem .4rem; }
+.filtre-valeur b { color: var(--texte); }
+
+/* ───────── Offres cliquables ───────── */
+.offre-cliquable { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.offre-cliquable:hover, .offre-cliquable:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(25, 211, 197, .3); outline: none; }
+.offre-bouton { align-self: flex-start; }
+
+/* ───────── Fenêtre de négociation ───────── */
+.neg-echange { display: flex; flex-direction: column; gap: .7rem; min-width: 0; }
+.neg-echange input[type='range'] { background: transparent; border: 0; min-height: 30px; }
+.etapes { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .3rem; list-style: none; margin: 0; padding: 0; font-family: var(--titre); text-transform: uppercase; letter-spacing: .05em; color: var(--muet); }
+.etapes li { display: flex; align-items: center; gap: .35rem; }
+.etapes i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--bord); font-style: normal; font-size: .85rem; }
+.etapes .active { color: var(--texte); }
+.etapes .active i { background: var(--accent); color: var(--sur-accent); border-color: var(--accent); box-shadow: 0 0 12px rgba(25, 211, 197, .6); }
+.etapes .faite { color: var(--vert); }
+.etapes .faite i { background: rgba(61, 220, 132, .18); border-color: var(--vert); }
+.etape-fleche { color: var(--muet); }
+
+.neg-entete { display: flex; gap: .8rem; align-items: center; }
+.neg-carte { width: 130px; flex: none; }
+.neg-infos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .4rem; }
+.neg-infos p { margin: 0; }
+.neg-club { display: flex; align-items: center; gap: .5rem; }
+.neg-club > div { display: flex; flex-direction: column; line-height: 1.2; }
+.neg-club small { color: var(--muet); }
+
+.patience { display: flex; flex-direction: column; gap: .2rem; }
+.patience > span { font-size: .8rem; color: var(--muet); }
+.patience > div { display: flex; gap: .25rem; max-width: 220px; }
+.patience i { flex: 1; height: 10px; border-radius: 6px; background: rgba(0, 0, 0, .35); transition: background .3s; }
+.patience.bon i.pleine { background: var(--vert); }
+.patience.moyen i.pleine { background: var(--orange); }
+.patience.faible i.pleine { background: var(--rouge); }
+
+.discussion { display: flex; flex-direction: column; gap: .45rem; background: var(--fond-2); border: 1px solid var(--bord); border-radius: 14px; padding: .6rem; max-height: 230px; min-height: 80px; overflow-y: auto; flex: none; }
+.bulle { align-self: flex-start; max-width: 85%; padding: .45rem .7rem; border-radius: 14px 14px 14px 4px; background: var(--carte-2); animation: bulle .25s ease-out both; }
+.bulle small { display: block; color: var(--accent); font-size: .72rem; font-weight: 700; }
+.bulle.club, .bulle.joueur { animation-delay: .3s; }
+.bulle.joueur { background: #2a3566; }
+.bulle.joueur small { color: #b9a8ff; }
+.bulle.moi { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: var(--accent); color: var(--sur-accent); }
+.bulle.info { align-self: center; background: transparent; color: var(--muet); font-size: .8rem; text-align: center; padding: 0 .4rem; }
+@keyframes bulle { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
+
+.neg-commandes { display: flex; flex-direction: column; gap: .7rem; }
+.neg-commandes .champ, .neg-commandes p, .neg-commandes .case { margin: 0; }
+.neg-plus summary { cursor: pointer; color: var(--muet); }
+.reglage-tete { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; }
+.reglage-tete span { font-family: var(--titre); text-transform: uppercase; letter-spacing: .06em; color: var(--muet); font-size: .95rem; }
+.reglage-tete strong { font-family: var(--titre); font-size: 1.7rem; line-height: 1.1; white-space: nowrap; }
+.reglage-boutons, .segments { display: flex; gap: .35rem; }
+.reglage-boutons button, .segments button { flex: 1; min-width: 0; padding-left: .3rem; padding-right: .3rem; white-space: nowrap; }
+.segments button.actif { background: var(--accent); color: var(--sur-accent); }
+.neg-actions { display: flex; flex-direction: column; gap: .45rem; }
+.neg-erreur { margin: 0; color: var(--rouge); font-weight: 600; text-align: center; }
+
+.echec, .accord { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; border-radius: 14px; padding: .8rem; border: 1px solid rgba(239, 91, 91, .5); background: rgba(239, 91, 91, .12); }
+.echec > svg { color: var(--rouge); flex: none; }
+.accord { border-color: rgba(61, 220, 132, .5); background: rgba(61, 220, 132, .12); }
+.accord > svg { color: var(--vert); flex: none; }
+.echec > div, .accord > div { flex: 1; min-width: 160px; }
+.echec p, .accord p { margin: .1rem 0 0; }
+.echec strong, .accord strong { font-family: var(--titre); text-transform: uppercase; font-size: 1.25rem; letter-spacing: .04em; }
+
+/* ───────── Attente d'une réponse ───────── */
+.attente { display: flex; align-items: center; gap: .8rem; padding: .9rem; border-radius: 14px; border: 2px solid rgba(25, 211, 197, .45); background: radial-gradient(260px 120px at 0% 50%, rgba(25, 211, 197, .22), transparent 70%), var(--fond-2); }
+.attente strong { font-family: var(--titre); text-transform: uppercase; font-size: 1.35rem; letter-spacing: .04em; line-height: 1.1; }
+.attente p { margin: .15rem 0 0; }
+.attente-sablier { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--accent); color: var(--sur-accent); }
+.attente-sablier svg { animation: sablier 2.8s ease-in-out infinite; }
+@keyframes sablier { 0%, 60% { transform: rotate(0); } 85%, 100% { transform: rotate(180deg); } }
+.sur-dossier h4 { margin: 0 0 .35rem; }
+.sur-dossier p { margin: .35rem 0 0; }
+.sur-dossier ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .35rem; }
+.sur-dossier li { display: flex; align-items: center; gap: .6rem; padding: .45rem .65rem; border-radius: 12px; background: var(--fond-2); border: 1px solid var(--bord); }
+.sur-dossier li.moi { border-color: var(--accent); }
+.sur-dossier li > div { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.sur-dossier li span { font-size: .85rem; }
+.offre-attente { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .6rem; padding: .45rem .65rem; border-radius: 12px; border: 1px solid rgba(25, 211, 197, .35); background: var(--fond-2); }
+.offre-attente > svg { color: var(--accent); }
+.offre-rivaux { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .3rem; flex-basis: 100%; color: var(--muet); font-size: .85rem; }
+.offre-rivaux > span { display: inline-flex; }
+
+/* ───────── Célébration ───────── */
+.fete { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: .7rem; text-align: center; padding: 1rem .5rem .5rem; border-radius: 14px; background: radial-gradient(420px 260px at 50% 35%, rgba(255, 210, 63, .22), transparent 70%); }
+.fete h2 { font-size: 2rem; line-height: 1.1; }
+.fete .neg-carte { width: 170px; animation: fete-carte .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.fete-icone { color: #ffd23f; }
+.fete button { align-self: stretch; }
+.confettis { position: absolute; inset: 0; pointer-events: none; }
+.confettis i { position: absolute; top: -12px; width: 7px; height: 12px; border-radius: 2px; animation: confetti 2.6s linear 2 both; }
+@keyframes confetti { from { transform: translateY(0) rotate(0); opacity: 1; } to { transform: translateY(520px) rotate(620deg); opacity: .2; } }
+@keyframes fete-carte { from { opacity: 0; transform: scale(.4) rotate(-12deg); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .bulle, .fete .neg-carte, .attente-sablier svg { animation: none; }
+  .confettis { display: none; }
+}
+
+/* ───────── Offre reçue : joueur et discussion ───────── */
+.neg-colonnes { display: grid; grid-template-columns: minmax(0, 270px) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.neg-bascule, .neg-vers { display: none; }
+.dossier { display: flex; flex-direction: column; gap: .45rem; min-width: 0; }
+.dossier .neg-carte { width: 170px; align-self: center; }
+.dossier h4 { margin: .5rem 0 0; }
+.dossier .jauge { margin: 0; }
+.dossier p { margin: 0; }
+.chiffres { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
+.chiffres.cinq { grid-template-columns: repeat(3, 1fr); }
+.chiffres > div { display: flex; flex-direction: column; background: var(--fond-2); border-radius: 10px; padding: .35rem .5rem; }
+.chiffres small { color: var(--muet); font-size: .72rem; }
+.chiffres strong { font-family: var(--titre); font-size: 1.25rem; line-height: 1.1; }
+
+@media (max-width: 680px) {
+  .neg-bascule { display: block; margin-bottom: .7rem; }
+  .neg-colonnes { grid-template-columns: minmax(0, 1fr); }
+  .neg-colonnes.voir-joueur > .neg-echange, .neg-colonnes.voir-discussion > .dossier { display: none; }
+  .neg-vers { display: flex; width: 100%; margin-top: .8rem; }
+}

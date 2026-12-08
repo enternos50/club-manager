@@ -1,6 +1,6 @@
 /** Boîte mail du manager : liste à gauche, message ouvert à droite (liste puis message sur téléphone). */
 import { useEffect, useState } from 'preact/hooks';
-import { ArrowLeftRight, Building2, Ambulance, ChevronLeft, CheckCheck, ExternalLink, FileText, Inbox, Mail, Reply, User, UserPlus } from 'lucide-preact';
+import { ArrowLeftRight, Building2, Ambulance, ChevronLeft, CheckCheck, ExternalLink, FileText, Inbox, Mail, Mic, Reply, Search, Sprout, User, UserPlus } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
 import { formaterDate, messagesPour, type CategorieBoite, type EtatJeu, type MessageBoite } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
@@ -15,6 +15,9 @@ const CATEGORIES: Record<CategorieBoite, { libelle: string; icone: LucideIcon }>
   transfert: { libelle: 'Transferts', icone: ArrowLeftRight },
   direction: { libelle: 'Direction', icone: Building2 },
   medical: { libelle: 'Médical', icone: Ambulance },
+  presse: { libelle: 'Presse', icone: Mic },
+  scouting: { libelle: 'Recruteurs', icone: Search },
+  formation: { libelle: 'Formation', icone: Sprout },
 };
 
 type Filtre = CategorieBoite | 'nonlus' | 'tous';
@@ -41,7 +44,7 @@ function Detail({ etat, m }: { etat: EtatJeu; m: MessageBoite }) {
       </header>
       <p class="boite-corps">{m.corps}</p>
       {m.lien && (
-        <a class="bouton secondaire boite-lien" href={lien(m.lien)}><ExternalLink size={16} /> {m.lien.startsWith('mercato') ? 'Voir les offres' : m.lien.startsWith('joueur') ? 'Voir la fiche du joueur' : 'Ouvrir'}</a>
+        <a class="bouton secondaire boite-lien" href={lien(m.lien)}><ExternalLink size={16} /> {m.lien === 'mercato/recruteurs' ? 'Ouvrir les recruteurs' : m.lien === 'formation' ? "Ouvrir l'académie" : m.lien.startsWith('mercato') ? 'Voir les offres' : m.lien.startsWith('joueur') ? 'Voir la fiche du joueur' : 'Ouvrir'}</a>
       )}
       {m.reponses && !m.reponseChoisie && (
         <div class="boite-reponses">

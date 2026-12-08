@@ -2,6 +2,7 @@
  * Évolution des joueurs : énergie (chaque jour), progression et vieillissement (chaque semaine),
  * évolution du potentiel (chaque mois), connaissance des recruteurs.
  */
+import { PROGRAMMES } from '../club/entrainement';
 import { ENERGIE, PROGRESSION } from '../reglages';
 import { borner, rng } from '../rng';
 import type { Club, EtatJeu, Joueur } from '../types';
@@ -14,6 +15,7 @@ export function recuperationJour(etat: EtatJeu): void {
     if (club) {
       if (club.tactique.entrainement === 'repos') rec += ENERGIE.bonusRepos;
       if (club.tactique.entrainement === 'intensif') rec += ENERGIE.malusIntensif;
+      rec += PROGRAMMES[club.tactique.programme ?? 'equilibre'].recuperation;
     } else rec += 1;
     j.energie = Math.min(100, j.energie + rec * j.traits.physique);
     if (j.blessure && j.blessure.jusqua <= etat.jour) {

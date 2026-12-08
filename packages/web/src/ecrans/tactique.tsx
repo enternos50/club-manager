@@ -7,6 +7,7 @@ import { afficherMessage, commande, MOI, useJeu } from '../jeu/session';
 import { Barre, Carte, cote, Onglets, poste, Vide } from '../ui/commun';
 import { Buste } from '../ui/buste';
 import { couleursMaillot, rarete } from '../ui/carte-joueur';
+import { lien } from '../ui/routeur';
 
 const FORMATIONS: Formation[] = ['4-4-2', '4-3-3', '3-5-2', '5-3-2', '4-5-1'];
 
@@ -61,6 +62,7 @@ export function Tactique() {
             Composition automatique (l'adjoint fait tourner l'effectif avant chaque match)
           </label>
         </div>
+        <p><a href={lien('entrainement')}>Programme d'entraînement détaillé et travail individuel ›</a></p>
         <p class="muet petit-texte">Offensif : plus de buts marqués et encaissés, plus de fatigue. Intensif : meilleure progression, mais plus de fatigue et de blessures. Repos : récupération plus rapide.</p>
         <div class="resume-chiffres compact">
           <div><strong>{force.att.toFixed(1)}</strong><small>attaque</small></div>
@@ -102,7 +104,7 @@ function Pion({ etat, j, ligne, choisi, toucher }: { etat: EtatJeu; j: Joueur | 
       <span class="mc-note">{Math.round(j.note)}</span>
       <Buste joueur={j} couleurs={couleursMaillot(etat, j)} taille={44} />
       <span class="mc-nom">{j.nom}</span>
-      <span class="mc-poste">{poste(j)}{absent ? ' · blessé' : ''}{horsPoste ? ' · hors poste' : ''}</span>
+      <span class="mc-poste">{poste(j)}{absent ? (j.suspension && j.suspension > 0 ? ' · suspendu' : ' · blessé') : ''}{horsPoste ? ' · hors poste' : ''}</span>
       <Barre valeur={j.energie} />
     </button>
   );

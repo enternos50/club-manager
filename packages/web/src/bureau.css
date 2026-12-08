@@ -1,0 +1,45 @@
+/* Bureau : bloc « À ne pas manquer » et fenêtre des nouveautés */
+.apm h2 { display: flex; align-items: center; gap: .5rem; margin-bottom: .55rem; color: var(--jaune); }
+.apm-n { background: var(--jaune); color: #2b2000; border-radius: 999px; padding: 0 .55rem; font-size: 1rem; }
+.apm-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: .6rem; }
+.apm-grille.une { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; }
+
+.apm-carte, button.apm-carte {
+  display: flex; align-items: center; justify-content: flex-start; gap: .75rem; width: 100%; min-width: 0; min-height: 72px;
+  padding: .7rem .8rem; border-radius: 16px; text-align: left; color: var(--texte);
+  font-family: inherit; font-size: 1rem; font-weight: 400; text-transform: none; letter-spacing: 0;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--tc) 34%, var(--carte)), var(--carte) 85%);
+  border: 2px solid color-mix(in srgb, var(--tc) 65%, transparent); box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
+}
+div.apm-carte { flex-wrap: wrap; }
+.apm-icone { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--tc); color: #06222b; }
+.apm-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.apm-texte strong { font-family: var(--titre); text-transform: uppercase; letter-spacing: .04em; font-size: 1.2rem; line-height: 1.1; }
+.apm-texte > span { font-size: .88rem; color: var(--muet); }
+.apm-fleche { flex: none; color: var(--tc); }
+.apm-boutons { display: flex; gap: .4rem; }
+.ton-rouge { --tc: #ff6b6b; }
+.ton-orange { --tc: #ffa94d; }
+.ton-jaune { --tc: #ffd23f; }
+.ton-vert { --tc: #3ddc84; }
+.ton-bleu { --tc: #4ea3f1; }
+.ton-violet { --tc: #9b82ff; }
+
+.voile.voile-nouveau { align-items: center; padding: 1rem; }
+.voile-nouveau .modale { border-radius: 16px; border: 2px solid var(--accent); max-height: 85vh; }
+.voile-nouveau footer { display: flex; justify-content: flex-end; gap: .5rem; padding: .8rem 1rem; border-top: 1px solid var(--bord); }
+.voile-nouveau footer button { min-width: 7rem; }
+
+/* ───────── Avancer le temps pendant le mercato ───────── */
+.avancer { display: flex; align-items: center; gap: .4rem; flex: none; }
+.avancer small { color: var(--muet); font-size: .78rem; line-height: 1.15; text-align: right; margin-right: .2rem; }
+.avancer .continuer { padding: .5rem .8rem; }
+@media (max-width: 860px) {
+  .barre-haut:has(.avancer) { flex-wrap: wrap; height: auto; row-gap: .35rem; padding-top: calc(.4rem + env(safe-area-inset-top)); padding-bottom: .45rem; }
+  .avancer { flex: 1 0 100%; }
+  .avancer small { flex: 1; text-align: left; }
+  .messages { top: calc(var(--entete, var(--haut)) + .4rem); }
+}
+.avancer-bureau { display: flex; flex-direction: column; gap: .5rem; }
+.avancer-bureau > div { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.avancer-bureau p { margin: 0; text-align: center; color: var(--muet); font-size: .88rem; }

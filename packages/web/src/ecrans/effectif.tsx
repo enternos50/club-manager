@@ -3,7 +3,7 @@ import { joueursDuClub, resumeFinances, type Ligne } from '@club-manager/engine'
 import { MOI, useJeu } from '../jeu/session';
 import { Carte, LIGNES_PLURIEL, montant, Onglets, Vide } from '../ui/commun';
 import { CarteJoueur } from '../ui/carte-joueur';
-import { aller } from '../ui/routeur';
+import { aller, lien } from '../ui/routeur';
 import { TableJoueurs } from '../ui/table-joueurs';
 
 type Filtre = 'tous' | Ligne | 'pretes';
@@ -31,6 +31,10 @@ export function Effectif() {
         <div><strong>{moyenne.toFixed(1)}</strong><small>note des 11 meilleurs</small></div>
         <div><strong>{blesses}</strong><small>blessé(s)</small></div>
         <div><strong>{montant(fin.masseSalariale)}</strong><small>salaires / an (budget {montant(fin.budgetSalarial)})</small></div>
+      </div>
+      <div class="ent-liens">
+        <a class="bouton secondaire" href={lien('entrainement')}>Entraînement ›</a>
+        <a class="bouton secondaire" href={lien('formation')}>Académie ({club.academie?.length ?? 0}) ›</a>
       </div>
       <Carte>
         <Onglets valeur={filtre} changer={setFiltre} choix={[['tous', 'Tous'], ['G', 'Gardiens'], ['D', 'Défenseurs'], ['M', 'Milieux'], ['A', 'Attaquants'], ['pretes', `Prêtés (${pretes.length})`]]} />

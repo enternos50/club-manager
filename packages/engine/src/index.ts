@@ -30,3 +30,8 @@ export function deserialiser(texte: string): EtatJeu {
   return etat;
 }
 export { attribut, attributsCarte, type AttributsCarte } from './joueurs/attributs';
+export { PROGRAMMES, LISTE_PROGRAMMES, ATTRIBUTS_CHAMP, ATTRIBUTS_GARDIEN, BORNE_BONUS, programmeDe, attributsEntrainables, totalBonus, type InfoProgramme } from './club/entrainement';
+export { academieDe, estimationJeune, LIBELLE_CLASSES, TAILLE_MAX_ACADEMIE } from './club/academie';
+export { NIVEAUX_RECRUTEUR, SEMAINES_MIN, SEMAINES_MAX, etatScouting, maxRecruteurs, coutMensuel, ficheEstimee, infoNiveau, type ParamsMission } from './scouting';
+export { estDerby } from './presse';
+export { PATIENCE_MAX, type Proposition } from './marche/direct';

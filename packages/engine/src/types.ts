@@ -15,6 +15,9 @@ export type Style = 'offensif' | 'equilibre' | 'defensif';
 export type Entrainement = 'repos' | 'normal' | 'intensif';
 export type NiveauBlessures = 'rares' | 'realistes' | 'regulieres';
 export type NiveauClubCree = 'faible' | 'moyen' | 'fort';
+export type ProgrammeEntrainement = 'equilibre' | 'physique' | 'tactique' | 'technique' | 'finition' | 'defense' | 'repos';
+/** Attributs de carte : VIT TIR PAS DRI DEF PHY (champ) ; PLO MAI PIE REF VIT PLA (gardiens). */
+export type CleAttributJoueur = string;
 export type TempsDeJeu = 'titulaire' | 'rotation' | 'remplacant' | 'espoir';
 
 // ───────────────────────── Joueurs ─────────────────────────
@@ -70,6 +73,8 @@ export interface StatsSaison {
   passes: number;
   sommeNotes: number;
   blessures: number;
+  jaunes?: number;
+  rouges?: number;
 }
 
 export interface Joueur {
@@ -110,6 +115,16 @@ export interface Joueur {
   genere: boolean; // joueur inventé
   refusNegociationJusqua: number;
   arrivee: number; // jour d'arrivée au club
+  /** matchs de suspension restants (absent = 0) */
+  suspension?: number;
+  /** cartons jaunes cumulés cette saison avant suspension (absent = 0) */
+  cumulJaunes?: number;
+  /** écart d'attributs gagné ou perdu à l'entraînement (borné ±6) */
+  bonusAttributs?: Record<CleAttributJoueur, number>;
+  /** attribut travaillé en priorité (entraînement individuel) */
+  focus?: CleAttributJoueur | null;
+  /** total des points d'attributs gagnés cette saison à l'entraînement */
+  gainSaison?: { saison: number; total: number };
 }
 
 // ───────────────────────── Clubs ─────────────────────────
@@ -129,6 +144,10 @@ export interface Tactique {
   remplacants: JoueurId[];
   /** composition choisie par l'ordinateur à chaque match */
   auto: boolean;
+  /** programme d'entraînement de la semaine (défaut : équilibré) */
+  programme?: ProgrammeEntrainement;
+  /** bonus de force d'équipe gagné par le travail tactique (0 – 0,5) */
+  bonusTactique?: number;
 }
 
 export interface Finances {
@@ -166,11 +185,36 @@ export interface Club {
   cree: ClubCreeInfos | null;
   /** historique des classements */
   historique: { saison: number; comp: CompId; rang: number }[];
+  /** jeunes du centre de formation (clubs gérés par un humain) */
+  academie?: JeuneAcademie[];
+}
+
+/** Jeune du centre de formation : pas encore un joueur de l'effectif professionnel. */
+export interface JeuneAcademie {
+  id: string;
+  nom: string;
+  nomComplet: string;
+  nationalite: string;
+  age: number;
+  ligne: Ligne;
+  postes: string[];
+  note: number;
+  /** potentiel réel, caché */
+  plafond: number;
+  /** qualité réelle à l'arrivée (0 faible … 4 exceptionnel), cachée */
+  classe: number;
+  traits: Traits;
+  /** connaissance du jeune par le club (0-100) : resserre la fourchette de potentiel */
+  connaissance: number;
+  arrivee: number;
+  /** jour limite pour le promouvoir ou le libérer (à 19 ans) */
+  echeance?: number;
+  enPret?: boolean;
 }
 
 // ───────────────────────── Matchs et compétitions ─────────────────────────
 
-export type TypeEvenementMatch = 'but' | 'occasion' | 'arret' | 'poteau' | 'blessure' | 'remplacement' | 'tab';
+export type TypeEvenementMatch = 'but' | 'occasion' | 'arret' | 'poteau' | 'blessure' | 'remplacement' | 'tab' | 'jaune' | 'rouge' | 'penalty';
 
 export interface EvenementMatch {
   minute: number;
@@ -180,6 +224,12 @@ export interface EvenementMatch {
   passeur?: JoueurId;
   remplace?: JoueurId;
   reussi?: boolean;
+  /** 'rouge' : true si c'est un second carton jaune (précédé d'un événement 'jaune') */
+  secondeJaune?: boolean;
+  /** 'but' : true si marqué sur penalty (précédé d'un événement 'penalty' réussi) */
+  penalty?: boolean;
+  /** 'penalty' : défenseur qui commet la faute (club = équipe qui tire) */
+  fautif?: JoueurId;
 }
 
 export interface Match {
@@ -282,6 +332,14 @@ export interface Offre {
   contreSalaire: number | null;
   echanges: number;
   journal: { jour: number; texte: string }[];
+  /** négociation en direct : répliques, patience restante de l'interlocuteur, première offre reçue */
+  dialogue?: { qui: 'moi' | 'club' | 'joueur'; texte: string }[];
+  patience?: number;
+  offreInitiale?: number;
+  /** l'interlocuteur a demandé du temps : il répondra le jour `decision` */
+  reflexion?: boolean;
+  /** le joueur est d'accord sur le contrat, il compare avec les autres clubs avant de signer */
+  accordPrincipe?: boolean;
 }
 
 export interface OffreEmploi {
@@ -322,7 +380,7 @@ export interface Actualite {
 
 // ───────────────────────── Boîte mail ─────────────────────────
 
-export type CategorieBoite = 'joueur' | 'contrat' | 'recrutement' | 'transfert' | 'direction' | 'medical';
+export type CategorieBoite = 'joueur' | 'contrat' | 'recrutement' | 'transfert' | 'direction' | 'medical' | 'presse' | 'scouting' | 'formation';
 
 export interface MessageBoite {
   id: string;
@@ -394,6 +452,10 @@ export interface EtatJeu {
   actualites: Actualite[];
   /** boîte mail des managers humains */
   boite: MessageBoite[];
+  /** recruteurs et missions de scouting par manager */
+  scouting?: Record<ManagerId, EtatScouting>;
+  /** suivi des conférences de presse par manager */
+  presse?: Record<ManagerId, { derniere: number; pression: number; vues: string[] }>;
   palmares: Palmares[];
   /** compteurs pour générer des identifiants uniques */
   compteurs: { joueur: number; offre: number; match: number };
@@ -414,4 +476,47 @@ export interface StatsGlobales {
   prets: number;
   libres: number;
   depuisSaison: number;
+}
+
+// ───────────────────────── Scouting ─────────────────────────
+
+export interface Recruteur {
+  id: string;
+  nom: string;
+  /** 1 (stagiaire) à 4 (réseau mondial) */
+  niveau: number;
+  embauche: number;
+}
+
+export interface MissionScouting {
+  id: string;
+  recruteur: string;
+  /** pays (nom de nationalité), championnat (id de compétition) ou profil */
+  cible: { type: 'pays' | 'ligue' | 'profil'; valeur?: string; ligne?: Ligne; ageMax?: number; valeurMax?: number };
+  libelle: string;
+  debut: number;
+  semaines: number;
+  restantes: number;
+  /** joueurs repérés avec leur intérêt */
+  trouvailles: { joueur: JoueurId; score: number }[];
+  /** une piste chaude a déjà été signalée pendant cette mission */
+  chaude?: boolean;
+}
+
+export interface RapportScouting {
+  id: string;
+  mission: string;
+  libelle: string;
+  recruteur: string;
+  jour: number;
+  joueurs: JoueurId[];
+}
+
+export interface EtatScouting {
+  recruteurs: Recruteur[];
+  missions: MissionScouting[];
+  rapports: RapportScouting[];
+  /** joueurs suivis (shortlist) */
+  suivis: JoueurId[];
+  compteur: number;
 }

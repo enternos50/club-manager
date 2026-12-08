@@ -138,8 +138,9 @@ export function reponseJoueur(etat: EtatJeu, o: Offre): ReponseJoueur {
 
 // ───────────────────────── Prolongation de contrat ─────────────────────────
 
-export function reponseProlongation(etat: EtatJeu, j: Joueur, club: Club, salaire: number, duree: number, essai: number): ReponseJoueur {
-  const r = rng(etat.graine, 'prolongation', j.id, etat.jour, essai);
+export function reponseProlongation(etat: EtatJeu, j: Joueur, club: Club, salaire: number, duree: number): ReponseJoueur {
+  // même humeur toute la journée : accepter sa contre-demande suffit toujours
+  const r = rng(etat.graine, 'prolongation', j.id, etat.jour);
   let demande = salaireMarche(j, club) * (1 + 0.15 * j.traits.ambition);
   if (j.moral < 40) demande *= 1.15;
   if (j.contrat && j.contrat.fin <= etat.saison) demande *= 1.1;

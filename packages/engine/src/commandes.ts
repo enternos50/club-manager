@@ -2,17 +2,22 @@
  * Commandes des managers humains. Le client n'envoie que des intentions ; le moteur
  * les valide et les applique (c'est ce que fera le serveur en multijoueur).
  */
-import { lireMessage, repondre, toutLire } from './boite';
+import { ajouterMessage, lireMessage, repondre, toutLire } from './boite';
+import { academieDe, libererJeune, preterJeune, promouvoirJeune, superviserJeune } from './club/academie';
+import { definirFocus, definirProgramme } from './club/entrainement';
+import { repondrePresse } from './presse';
+import { annulerMission, embaucherRecruteur, lancerMission, licencierRecruteur, suivreJoueur, type ParamsMission } from './scouting';
 import { accepterEmploi } from './club/board';
 import { besoinsFormation, lignesDesTitulaires } from './club/compo';
 import { ameliorerInstallation, coutAmelioration } from './club/finances';
 import { mercatoOuvert } from './dates';
+import { discuter, type Proposition } from './marche/direct';
 import { superviser } from './joueurs/recrutement';
 import { reponseProlongation } from './marche/negociation';
 import { deposerOffre, libererJoueur, repondreOffre, retirerOffre, type ParamsOffre } from './marche/offres';
 import { FORMATIONS } from './reglages';
 import { actualite, enregistrerMouvement, formaterMontant } from './util';
-import type { Club, Entrainement, EtatJeu, Formation, Installations, JoueurId, ManagerId, Style } from './types';
+import type { Club, Entrainement, EtatJeu, Formation, Installations, JoueurId, ManagerId, ProgrammeEntrainement, Style } from './types';
 
 export type Commande =
   | { type: 'tactique'; formation?: Formation; style?: Style; entrainement?: Entrainement; auto?: boolean }
@@ -21,6 +26,7 @@ export type Commande =
   | { type: 'offre'; offre: ParamsOffre }
   | { type: 'repondreOffre'; offre: string; reponse: 'accepter' | 'refuser' | 'contre'; montant?: number; salaire?: number }
   | { type: 'retirerOffre'; offre: string }
+  | ({ type: 'discuter'; offre: string } & Proposition)
   | { type: 'prolonger'; joueur: JoueurId; salaire: number; duree: number }
   | { type: 'mettreEnVente'; joueur: JoueurId; enVente: boolean; prix?: number | null }
   | { type: 'mettreEnPret'; joueur: JoueurId; enPret: boolean }
@@ -31,7 +37,15 @@ export type Commande =
   | { type: 'emploi'; offre: string; accepter: boolean }
   | { type: 'lireMessage'; message: string }
   | { type: 'toutLire' }
-  | { type: 'repondreMessage'; message: string; reponse: string };
+  | { type: 'repondreMessage'; message: string; reponse: string }
+  | { type: 'programme'; programme: ProgrammeEntrainement }
+  | { type: 'focus'; joueur: JoueurId; attribut: string | null }
+  | { type: 'embaucherRecruteur'; niveau: number }
+  | { type: 'licencierRecruteur'; recruteur: string }
+  | { type: 'missionScouting'; mission: ParamsMission }
+  | { type: 'annulerMission'; mission: string }
+  | { type: 'suivreJoueur'; joueur: JoueurId; suivre: boolean }
+  | { type: 'jeuneAcademie'; jeune: string; action: 'promouvoir' | 'liberer' | 'preter' | 'rappeler' | 'superviser' };
 
 export interface ResultatCommande {
   ok: boolean;
@@ -56,7 +70,12 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
   }
   if (cmd.type === 'lireMessage') return lireMessage(etat, managerId, cmd.message) ? ok('Message lu.') : erreur('Message introuvable.');
   if (cmd.type === 'toutLire') { toutLire(etat, managerId); return ok('Tous les messages sont lus.'); }
-  if (cmd.type === 'repondreMessage') return repondre(etat, managerId, cmd.message, cmd.reponse);
+  if (cmd.type === 'repondreMessage') return repondrePresse(etat, managerId, cmd.message, cmd.reponse) ?? repondre(etat, managerId, cmd.message, cmd.reponse);
+  if (cmd.type === 'embaucherRecruteur') return embaucherRecruteur(etat, managerId, cmd.niveau);
+  if (cmd.type === 'licencierRecruteur') return licencierRecruteur(etat, managerId, cmd.recruteur);
+  if (cmd.type === 'missionScouting') return lancerMission(etat, managerId, cmd.mission);
+  if (cmd.type === 'annulerMission') return annulerMission(etat, managerId, cmd.mission);
+  if (cmd.type === 'suivreJoueur') return suivreJoueur(etat, managerId, cmd.joueur, cmd.suivre);
   if (!man.club) return erreur("Vous n'avez pas de club pour le moment.");
   const club = etat.clubs[man.club];
   const monJoueur = (id: JoueurId) => {
@@ -110,6 +129,12 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       const e = repondreOffre(etat, club.id, cmd.offre, cmd.reponse, cmd.montant, cmd.salaire);
       return e ? erreur(e) : ok('Réponse envoyée.');
     }
+    case 'discuter': {
+      const e = discuter(etat, club.id, cmd.offre, { ...cmd });
+      if (e) return erreur(e);
+      const o = etat.offres.find((x) => x.id === cmd.offre)!;
+      return ok(o.dialogue?.at(-1)?.texte ?? 'Réponse envoyée.', { offre: o.id, statut: o.statut });
+    }
     case 'retirerOffre': {
       const e = retirerOffre(etat, club.id, cmd.offre);
       return e ? erreur(e) : ok('Offre retirée.');
@@ -119,11 +144,16 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       if (!j || !j.contrat || j.pret) return erreur('Impossible de prolonger ce joueur.');
       if (j.refusNegociationJusqua > etat.jour) return erreur(`${j.nom} refuse de discuter pour le moment.`);
       if (cmd.duree < 1 || cmd.duree > 5) return erreur('Durée invalide (1 à 5 saisons).');
-      const rep = reponseProlongation(etat, j, club, cmd.salaire, cmd.duree, Math.round(cmd.salaire));
+      const rep = reponseProlongation(etat, j, club, cmd.salaire, cmd.duree);
       if (rep.type === 'accepte') {
         j.contrat = { ...j.contrat, salaire: Math.round(cmd.salaire), fin: etat.saison + cmd.duree };
         j.moral = Math.min(100, j.moral + 5);
         actualite(etat, 'contrat', `${j.nom} prolonge jusqu'en ${j.contrat.fin + 1} (${formaterMontant(cmd.salaire)}/an).`, [club.id]);
+        ajouterMessage(etat, {
+          manager: managerId, categorie: 'contrat', expediteur: j.nom, joueur: j.id, lien: `joueur/${j.id}`,
+          sujet: `${j.nom} a prolongé !`,
+          corps: `Heureux de continuer ici, coach. Me voilà lié au club jusqu'en ${j.contrat.fin + 1}.`,
+        });
         return ok(`${j.nom} accepte la prolongation.`, rep);
       }
       if (rep.type === 'refuse') j.refusNegociationJusqua = etat.jour + 14;
@@ -158,6 +188,30 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       enregistrerMouvement(etat, club, 'depenses', 'recrutement', cout);
       const conn = superviser(etat, club.id, j);
       return ok(`Rapport du recruteur sur ${j.nom} (connaissance ${conn} %).`);
+    }
+    case 'programme': {
+      const e = definirProgramme(club, cmd.programme);
+      return e ? erreur(e) : ok("Programme d'entraînement mis à jour.");
+    }
+    case 'focus': {
+      const j = monJoueur(cmd.joueur);
+      if (!j) return erreur('Joueur introuvable.');
+      const e = definirFocus(j, cmd.attribut);
+      return e ? erreur(e) : ok(cmd.attribut ? `${j.nom} travaillera en priorité : ${cmd.attribut}.` : `${j.nom} reprend le programme commun.`);
+    }
+    case 'jeuneAcademie': {
+      const y = academieDe(club).find((x) => x.id === cmd.jeune);
+      if (!y) return erreur('Jeune introuvable.');
+      if (cmd.action === 'promouvoir') {
+        const res = promouvoirJeune(etat, club, y.id);
+        return typeof res === 'string' ? erreur(res) : ok(`${res.nom} rejoint l'équipe première.`, { joueur: res.id });
+      }
+      if (cmd.action === 'liberer') { const e = libererJeune(club, y.id); return e ? erreur(e) : ok(`${y.nom} quitte le centre de formation.`); }
+      if (cmd.action === 'preter' || cmd.action === 'rappeler') { const e = preterJeune(club, y.id, cmd.action === 'preter'); return e ? erreur(e) : ok(cmd.action === 'preter' ? `${y.nom} est prêté jusqu'à la fin de la saison.` : `${y.nom} est rappelé.`); }
+      const cout = 20_000 + 10_000 * club.installations.recrutement;
+      if (club.finances.solde < cout) return erreur('Fonds insuffisants.');
+      enregistrerMouvement(etat, club, 'depenses', 'recrutement', cout);
+      return ok(`Rapport du recruteur sur ${y.nom} (connaissance ${superviserJeune(club, y)} %).`);
     }
     case 'installation': {
       const cout = coutAmelioration(club, cmd.installation);

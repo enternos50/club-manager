@@ -24,6 +24,7 @@ export interface OptionsTable {
 
 export function iconesStatut(etat: EtatJeu, j: Joueur, monClub: string | null) {
   const res = [];
+  if (j.suspension && j.suspension > 0) res.push(<span title={`Suspendu pour ${j.suspension} match(s)`} class="statut rouge"><i class="carton rouge" /> {j.suspension}</span>);
   if (j.blessure && j.blessure.jusqua > etat.jour) res.push(<span title={`${j.blessure.libelle} (${j.blessure.jusqua - etat.jour} j)`} class="statut rouge"><Ambulance size={14} class="ic" /> {j.blessure.jusqua - etat.jour}j</span>);
   if (j.pret && j.pret.clubPreteur === monClub) res.push(<span title={`Prêté à ${etat.clubs[j.clubId!]?.nom}`} class="statut"><ArrowUpRight size={14} class="ic" /> prêté</span>);
   else if (j.pret) res.push(<span title={`Prêté par ${etat.clubs[j.pret.clubPreteur]?.nom}`} class="statut"><Repeat size={14} class="ic" /></span>);

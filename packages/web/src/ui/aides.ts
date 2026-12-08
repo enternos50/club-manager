@@ -1,4 +1,5 @@
-import type { ClubId, EtatJeu, Match } from '@club-manager/engine';
+import { compoAuto } from '@club-manager/engine';
+import type { Club, ClubId, EtatJeu, Match } from '@club-manager/engine';
 
 export function matchsDe(etat: EtatJeu, club: ClubId): Match[] {
   return Object.values(etat.matchs).filter((m) => m.dom === club || m.ext === club).sort((a, b) => a.jour - b.jour);
@@ -27,4 +28,11 @@ export function scoreTexte(m: Match): string {
 
 export function pourcent(x: number): string {
   return `${Math.round(x * 100)} %`;
+}
+
+/** Place du joueur dans la feuille de match, composition automatique comprise. */
+export function roleDans(etat: EtatJeu, club: Club, id: string): [string, string] {
+  const t = club.tactique;
+  const feuille = t.auto || t.titulaires.length !== 11 ? compoAuto(etat, club) : t;
+  return feuille.titulaires.includes(id) ? ['Titulaire', 'vert'] : feuille.remplacants.includes(id) ? ['Remplaçant', 'orange'] : ['Hors groupe', 'gris'];
 }

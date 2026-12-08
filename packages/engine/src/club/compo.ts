@@ -3,6 +3,7 @@
  */
 import { ENERGIE, FORMATIONS, MATCH, STYLES } from '../reglages';
 import { bonusProfil } from '../joueurs/attributs';
+import { bonusTactiqueDesTitulaires } from './entrainement';
 import { disponible, joueursDuClub, moyenne } from '../util';
 import type { Club, EtatJeu, Formation, Joueur, JoueurId, Ligne, Style } from '../types';
 
@@ -183,8 +184,8 @@ export function validerCompo(etat: EtatJeu, club: Club): string[] {
 export interface Force { att: number; def: number; moyenne: number }
 
 /** Force d'une équipe à partir de ses titulaires (dans l'ordre G, D, M, A de la formation). */
-export function forceEquipe(etat: EtatJeu, titulaires: JoueurId[], formation: Formation, style: Style): Force {
-  const lignes = lignesDesTitulaires(formation);
+export function forceEquipe(etat: EtatJeu, titulaires: JoueurId[], formation: Formation, style: Style, lignesReelles?: Ligne[], exclus = 0): Force {
+  const lignes = lignesReelles ?? lignesDesTitulaires(formation);
   const parLigne: Record<Ligne, number[]> = { G: [], D: [], M: [], A: [] };
   titulaires.forEach((id, i) => {
     const j = etat.joueurs[id];
@@ -193,14 +194,16 @@ export function forceEquipe(etat: EtatJeu, titulaires: JoueurId[], formation: Fo
   // Joueurs manquants : on compte une note très basse.
   const m = (l: Ligne) => {
     const manque = (l === 'G' ? 1 : FORMATIONS[formation][l]) - parLigne[l].length;
-    const xs = [...parLigne[l], ...Array(Math.max(0, manque)).fill(35)];
-    return moyenne(xs);
+    // joueurs exclus : on ne compte pas de « joueur fantôme », le malus d'infériorité numérique s'applique à la fin
+    const xs = [...parLigne[l], ...Array(exclus > 0 ? 0 : Math.max(0, manque)).fill(35)];
+    return xs.length ? moyenne(xs) : 35;
   };
   const A = m('A'), M = m('M'), D = m('D'), G = m('G');
   const f = FORMATIONS[formation], s = STYLES[style];
+  const bt = bonusTactiqueDesTitulaires(etat, titulaires);
   return {
-    att: 0.6 * A + 0.4 * M + f.att + s.att,
-    def: 0.5 * D + 0.3 * G + 0.2 * M + f.def + s.def,
+    att: 0.6 * A + 0.4 * M + f.att + s.att + bt - exclus * MATCH.malusExclu.att,
+    def: 0.5 * D + 0.3 * G + 0.2 * M + f.def + s.def + bt - exclus * MATCH.malusExclu.def,
     moyenne: moyenne(titulaires.map((id) => etat.joueurs[id]?.note ?? 35)),
   };
 }

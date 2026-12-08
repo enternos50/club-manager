@@ -190,7 +190,7 @@ export function nouvelleSaison(etat: EtatJeu): void {
   }
   finDesPrets(etat, (j, accueil) => decisionOptionAchat(etat, j, accueil));
   finDesContrats(etat);
-  for (const j of Object.values(etat.joueurs)) j.stats = nouvellesStats(etat.saison, j.clubId);
+  for (const j of Object.values(etat.joueurs)) { j.stats = nouvellesStats(etat.saison, j.clubId); j.cumulJaunes = 0; }
   for (const c of Object.values(etat.clubs)) c.finances.saison = { recettes: {}, depenses: {} };
   etat.stats.depuisSaison = etat.saison;
   garantirEffectifs(etat);

@@ -10,6 +10,7 @@ import type { EtatJeu, Joueur } from '../types';
 /** Arrivée des jeunes du centre de formation (mi-mars). */
 export function promotionJeunes(etat: EtatJeu): void {
   for (const club of Object.values(etat.clubs)) {
+    if (club.manager) continue; // les clubs humains ont une académie (club/academie.ts)
     const r = rng(etat.graine, 'jeunes', etat.saison, club.id);
     const n = 1 + (r.chance(0.55) ? 1 : 0) + (club.installations.formation >= 4 && r.chance(0.5) ? 1 : 0);
     const noms: string[] = [];

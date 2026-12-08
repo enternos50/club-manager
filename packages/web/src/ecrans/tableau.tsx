@@ -1,13 +1,15 @@
-import { Briefcase, Building2, ArrowLeftRight, BatteryLow, ClipboardList, Coins, Hourglass, Luggage, Mail, Plane, Play, Scale, Shield, Swords, Target, Trophy, TriangleAlert, Users, Ambulance, CircleCheck, CircleX, ChevronRight } from 'lucide-preact';
+import { Briefcase, Building2, ArrowLeftRight, Ban, FileSignature, MessageSquare, BatteryLow, ClipboardList, Coins, Dumbbell, Hourglass, Luggage, Mail, Plane, Play, Scale, Shield, Swords, Target, Trophy, TriangleAlert, Users, Ambulance, CircleCheck, CircleX, ChevronRight, Handshake } from 'lucide-preact';
 import {
-  actionsEnAttente, actualitesPour, coteAvantMatch, dateDe, finMercato, formaterDate, libelleSaison, mercatoOuvert, prochainMatch,
-  type EtatJeu, type Match,
+  actionsEnAttente, actualitesPour, messagesPour, coteAvantMatch, offreActive, PROGRAMMES, programmeDe, dateDe, finMercato, formaterDate, libelleSaison, mercatoOuvert, prochainMatch,
+  type EtatJeu, type Match, type MessageBoite,
 } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
 import { lancerContinuer } from '../ui/continuer';
+import { AvancerBureau } from '../ui/avancer';
+import { delaiReponse } from '../ui/negociation';
 import { Carte, Ecusson, montant, NomClub, nomCompetition, Vide } from '../ui/commun';
 import { matchsDe, pourcent, resultat, scoreTexte } from '../ui/aides';
-import { lien, useRoute } from '../ui/routeur';
+import { aller, lien, useRoute } from '../ui/routeur';
 import { MiniClassement } from './classements';
 
 /** Ordre d'affichage des vainqueurs dans le bilan : coupes d'Europe puis grands championnats. */
@@ -48,31 +50,16 @@ export function Tableau() {
         <div class="bandeau info-b"><span class="b-icone"><Luggage size={24} /></span><div><strong>Sans club</strong><p>Réputation d'entraîneur : {Math.round(man.reputation)}/100. Avance le temps : des clubs te feront des propositions.</p></div></div>
       )}
 
-      {attente.offresEmploi.map((o) => (
-        <div class="bandeau alerte-b" key={o.id}>
-          <span class="b-icone"><Briefcase size={24} /></span>
-          <div><strong>Offre d'emploi : <NomClub etat={e} id={o.club} /></strong><p>{o.texte}</p></div>
-          <span class="boutons">
-            <button class="jaune" onClick={() => commande({ type: 'emploi', offre: o.id, accepter: true })}>Accepter</button>
-            <button class="secondaire" onClick={() => commande({ type: 'emploi', offre: o.id, accepter: false })}>Refuser</button>
-          </span>
-        </div>
-      ))}
-
-      {decisions > 0 && (
-        <a class="bandeau alerte-b" href={lien(attente.offresRecues.length ? 'mercato/recues' : 'mercato/offres')}>
-          <span class="b-icone"><Mail size={24} /></span>
-          <div><strong>{decisions} décision{decisions > 1 ? 's' : ''} à prendre</strong><p>{attente.offresRecues.length ? `${attente.offresRecues.length} offre(s) pour tes joueurs` : ''}{attente.offresRecues.length && attente.contrePropositions.length ? ' · ' : ''}{attente.contrePropositions.length ? `${attente.contrePropositions.length} réponse(s) à tes offres` : ''}</p></div>
-          <span class="b-fleche">›</span>
-        </a>
-      )}
+      <APasManquer etat={e} />
 
       {club && (
         <section class="tuile-match">
           {prochain ? <ProchainMatch etat={e} m={prochain} club={club.id} /> : <p class="muet">Pas de match prévu pour le moment.</p>}
-          <button class="jaune gros" disabled={occupe} onClick={() => lancerContinuer(route.ecran || 'tableau')}>
-            {occupe ? <><Hourglass size={18} class="ic" /> Simulation…</> : <><Play size={16} class="ic" fill="currentColor" /> {!prochain ? 'Continuer' : prochain.jour <= e.jour ? 'Jouer le match' : `Continuer · match dans ${prochain.jour - e.jour} j`}</>}
-          </button>
+          {mercato ? <AvancerBureau ecran={route.ecran || 'tableau'} match={prochain?.jour} /> : (
+            <button class="jaune gros" disabled={occupe} onClick={() => lancerContinuer(route.ecran || 'tableau')}>
+              {occupe ? <><Hourglass size={18} class="ic" /> Simulation…</> : <><Play size={16} class="ic" fill="currentColor" /> {!prochain ? 'Continuer' : prochain.jour <= e.jour ? 'Jouer le match' : `Continuer · match dans ${prochain.jour - e.jour} j`}</>}
+            </button>
+          )}
         </section>
       )}
 
@@ -87,6 +74,11 @@ export function Tableau() {
             <span class="t-icone"><ClipboardList size={26} /></span><span class="t-titre">Tactique</span>
             <strong class="t-chiffre">{club.tactique.formation}</strong>
             <span class="t-sous">{club.tactique.style === 'offensif' ? <><Swords size={14} class="ic" /> Offensif</> : club.tactique.style === 'defensif' ? <><Shield size={14} class="ic" /> Défensif</> : <><Scale size={14} class="ic" /> Équilibré</>}</span>
+          </a>
+          <a class="tuile t-cyan" href={lien('entrainement')}>
+            <span class="t-icone"><Dumbbell size={26} /></span><span class="t-titre">Entraînement</span>
+            <strong class="t-chiffre t-moyen">{PROGRAMMES[programmeDe(club)].nom}</strong>
+            <span class="t-sous">{(club.academie?.length ?? 0) > 0 ? `${club.academie!.length} jeune${club.academie!.length > 1 ? 's' : ''} à l'académie` : 'Programme de la semaine'}</span>
           </a>
           <a class="tuile t-orange" href={lien('mercato')}>
             <span class="t-icone"><ArrowLeftRight size={26} /></span><span class="t-titre">Mercato</span>
@@ -161,6 +153,150 @@ export function Tableau() {
         </Carte>
       </div>
     </div>
+  );
+}
+
+// ───────────────────────── Événements importants ─────────────────────────
+
+type Ton = 'rouge' | 'orange' | 'jaune' | 'vert' | 'bleu' | 'violet';
+interface Presentation { Icone: typeof Mail; ton: Ton; chemin: string }
+
+/** Habillage d'un message qu'on ne doit pas rater ; null pour les messages ordinaires. */
+export function presenter(m: MessageBoite): Presentation | null {
+  const fiche = m.joueur ? `joueur/${m.joueur}` : `boite/${m.id}`;
+  if (m.categorie === 'medical') return { Icone: Ambulance, ton: 'rouge', chemin: fiche };
+  if (m.categorie === 'joueur' && m.sujet.startsWith('Suspension')) return { Icone: Ban, ton: 'orange', chemin: fiche };
+  if (m.categorie === 'direction') return { Icone: Target, ton: m.cle === 'confiance' ? 'rouge' : 'violet', chemin: 'monclub' };
+  if (m.categorie === 'contrat' && m.sujet.endsWith('a prolongé !')) return { Icone: CircleCheck, ton: 'vert', chemin: fiche };
+  if (m.categorie !== 'transfert') return null;
+  if (m.sujet.endsWith('a signé !')) return { Icone: CircleCheck, ton: 'vert', chemin: m.lien ?? fiche };
+  if (m.sujet.endsWith('a quitté le club')) return { Icone: Coins, ton: 'vert', chemin: m.lien ?? fiche };
+  if (m.sujet.endsWith("c'est non")) return { Icone: CircleX, ton: 'rouge', chemin: m.lien ?? 'mercato/offres' };
+  return { Icone: Mail, ton: 'jaune', chemin: m.lien ?? 'mercato' };
+}
+
+/** Marque les messages comme lus puis ouvre la page. */
+export function ouvrirEtLire(chemin: string, messages: MessageBoite[]): void {
+  for (const m of messages) if (!m.lu) commande({ type: 'lireMessage', message: m.id }, true);
+  aller(chemin);
+}
+
+interface Alerte extends Presentation { cle: string; titre: string; ligne: string; messages: MessageBoite[] }
+
+function alertes(e: EtatJeu): Alerte[] {
+  const man = e.managers[MOI];
+  const club = man.club ? e.clubs[man.club] : null;
+  const attente = actionsEnAttente(e, MOI);
+  const nonLus = messagesPour(e, MOI).filter((m) => !m.lu);
+  const res: Alerte[] = [];
+  const joueurs = club ? club.effectif.map((id) => e.joueurs[id]).filter(Boolean) : [];
+  const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+  // offres et négociations : ce qui attend une réponse
+  const dossier = (joueur: string) => nonLus.filter((m) => m.categorie === 'transfert' && m.joueur === joueur && !/(a signé !|a quitté le club|c'est non)$/.test(m.sujet));
+  for (const o of attente.offresRecues) {
+    res.push({ cle: o.id, Icone: Mail, ton: 'jaune', chemin: 'mercato/recues', messages: dossier(o.joueur),
+      titre: `${o.type === 'pret' ? 'Prêt demandé' : 'Offre'} pour ${e.joueurs[o.joueur].nom}`,
+      ligne: `${e.clubs[o.acheteur].nom}${o.type === 'pret' ? '' : ` · ${montant(o.montant)}`}` });
+  }
+  for (const o of attente.contrePropositions) {
+    res.push({ cle: o.id, Icone: ArrowLeftRight, ton: 'jaune', chemin: 'mercato/offres', messages: dossier(o.joueur),
+      titre: `À toi de répondre : ${e.joueurs[o.joueur].nom}`,
+      ligne: o.statut === 'contre_club' ? 'Contre-proposition du club' : 'Le joueur veut mieux' });
+  }
+  // club d'accord : le contrat reste à proposer (remplace le message « Accord du club pour X »)
+  const mesDossiers = club ? e.offres.filter((o) => o.acheteur === club.id && offreActive(o)) : [];
+  for (const o of mesDossiers) {
+    if (o.statut !== 'attente_joueur' || o.reflexion || o.accordPrincipe || o.dialogue?.at(-1)?.qui !== 'club') continue;
+    res.push({ cle: o.id, Icone: Handshake, ton: 'jaune', chemin: 'mercato/offres', messages: dossier(o.joueur),
+      titre: `À toi de jouer : ${e.joueurs[o.joueur].nom}`, ligne: 'Accord du club, propose un contrat au joueur' });
+  }
+  // dossiers en réflexion : rien à faire, on rappelle le jour de la réponse
+  for (const o of mesDossiers) {
+    if (!o.reflexion) continue;
+    const n = o.decision - e.jour;
+    res.push({ cle: o.id, Icone: Hourglass, ton: 'bleu', chemin: 'mercato/offres', messages: dossier(o.joueur),
+      titre: `En cours : ${e.joueurs[o.joueur].nom}`,
+      ligne: `${o.statut === 'attente_club' ? 'Le club' : 'Le joueur'} réfléchit · réponse ${n > 1 ? `dans ${n} j` : delaiReponse(n)}` });
+  }
+
+  // conclusions pas encore vues
+  for (const m of nonLus) {
+    if (!/(a signé !|a prolongé !|a quitté le club|c'est non)$/.test(m.sujet) || e.jour - m.jour > 30) continue;
+    res.push({ ...presenter(m)!, cle: m.id, titre: m.sujet, ligne: formaterDate(m.jour), messages: [m] });
+  }
+
+  // indisponibles
+  for (const j of joueurs) {
+    if (j.blessure && j.blessure.jusqua > e.jour) {
+      res.push({ cle: `bl-${j.id}`, Icone: Ambulance, ton: 'rouge', chemin: `joueur/${j.id}`, titre: `${j.nom} blessé`,
+        ligne: `${j.blessure.libelle} · encore ${pluriel(j.blessure.jusqua - e.jour, 'jour')}`,
+        messages: nonLus.filter((m) => m.categorie === 'medical' && m.joueur === j.id) });
+    }
+    if (j.suspension && j.suspension > 0) {
+      res.push({ cle: `su-${j.id}`, Icone: Ban, ton: 'orange', chemin: `joueur/${j.id}`, titre: `${j.nom} suspendu`,
+        ligne: `${j.suspension} match${j.suspension > 1 ? 's' : ''} à purger`,
+        messages: nonLus.filter((m) => m.joueur === j.id && m.sujet.startsWith('Suspension')) });
+    }
+  }
+
+  // contrats qui finissent en juin (à partir de janvier)
+  const fins = dateDe(e.jour).mois <= 6 ? joueurs.filter((j) => !j.pret && j.contrat && j.contrat.fin === e.saison) : [];
+  if (fins.length) {
+    res.push({ cle: 'contrats', Icone: FileSignature, ton: 'bleu', chemin: fins.length === 1 ? `joueur/${fins[0].id}` : 'effectif',
+      titre: `${pluriel(fins.length, 'contrat')} à prolonger`,
+      ligne: `Fin en juin : ${fins.slice(0, 3).map((j) => j.nom).join(', ')}${fins.length > 3 ? '…' : ''}`,
+      messages: nonLus.filter((m) => m.categorie === 'contrat' && !m.reponses) });
+  }
+
+  // direction
+  const direction = nonLus.filter((m) => m.categorie === 'direction');
+  if (club && man.confiance < 35) {
+    res.push({ cle: 'confiance', Icone: TriangleAlert, ton: 'rouge', chemin: 'monclub', titre: 'La direction est inquiète',
+      ligne: `Confiance ${Math.round(man.confiance)}/100`, messages: direction.filter((m) => m.cle === 'confiance') });
+  }
+  for (const m of direction) {
+    if (m.cle !== 'confiance') res.push({ ...presenter(m)!, chemin: `boite/${m.id}`, cle: m.id, titre: m.sujet, ligne: m.expediteur, messages: [m] });
+  }
+
+  // messages qui demandent une réponse
+  const questions = nonLus.filter((m) => m.categorie !== 'transfert' && m.reponses && !m.reponseChoisie);
+  if (questions.length) {
+    res.push({ cle: 'questions', Icone: MessageSquare, ton: 'violet', chemin: questions.length === 1 ? `boite/${questions[0].id}` : 'boite',
+      titre: `${pluriel(questions.length, 'message')} à traiter`, ligne: questions.slice(0, 3).map((m) => m.expediteur).join(', '),
+      messages: questions.length === 1 ? questions : [] });
+  }
+  return res;
+}
+
+/** Le bloc en haut du Bureau : tout ce qui compte, en grandes cartes cliquables. */
+function APasManquer({ etat }: { etat: EtatJeu }) {
+  const liste = alertes(etat);
+  const emplois = actionsEnAttente(etat, MOI).offresEmploi;
+  if (!liste.length && !emplois.length) return null;
+  return (
+    <section class="apm">
+      <h2><TriangleAlert size={20} class="ic" /> À ne pas manquer <span class="apm-n">{liste.length + emplois.length}</span></h2>
+      <div class="apm-grille">
+        {emplois.map((o) => (
+          <div class="apm-carte ton-violet" key={o.id}>
+            <span class="apm-icone"><Briefcase size={24} /></span>
+            <span class="apm-texte"><strong>Offre d'emploi : <NomClub etat={etat} id={o.club} /></strong><span>{o.texte}</span></span>
+            <span class="apm-boutons">
+              <button class="jaune petit" onClick={() => commande({ type: 'emploi', offre: o.id, accepter: true })}>Accepter</button>
+              <button class="secondaire petit" onClick={() => commande({ type: 'emploi', offre: o.id, accepter: false })}>Refuser</button>
+            </span>
+          </div>
+        ))}
+        {liste.map((a) => (
+          <button class={`apm-carte ton-${a.ton}`} key={a.cle} onClick={() => ouvrirEtLire(a.chemin, a.messages)}>
+            <span class="apm-icone"><a.Icone size={24} /></span>
+            <span class="apm-texte"><strong>{a.titre}</strong><span>{a.ligne}</span></span>
+            <ChevronRight size={20} class="apm-fleche" />
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 

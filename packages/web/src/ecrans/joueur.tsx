@@ -1,11 +1,12 @@
 import { useState } from 'preact/hooks';
-import { Ambulance, Coins, FilePen, PenLine, Search, Send, X } from 'lucide-preact';
+import { Ambulance, Coins, FilePen, MessagesSquare, PenLine, Search, Send, Star, X } from 'lucide-preact';
 import {
-  estimation, mercatoOuvert, nationaliteFr, offreActive, resumeFinances, salaireDemande, tempsDeJeuProbable,
-  type Club, type EtatJeu, type Joueur, type TempsDeJeu, type TypeOffre,
+  estimation, etatScouting, mercatoOuvert, nationaliteFr, offreActive,
+  type Joueur,
 } from '@club-manager/engine';
-import { afficherMessage, commande, MOI, useJeu } from '../jeu/session';
-import { Barre, Carte, ChampMontant, Forme, LIGNES, Modale, montant, NomClub, Note, Onglets, postes, Vide } from '../ui/commun';
+import { commande, MOI, useJeu } from '../jeu/session';
+import { Barre, Carte, ChampMontant, Forme, LIGNES, Modale, montant, NomClub, postes, Vide } from '../ui/commun';
+import { Negociation, Prolongation } from '../ui/negociation';
 import { iconesStatut } from '../ui/table-joueurs';
 import { CarteJoueur } from '../ui/carte-joueur';
 import { libelleStatut } from './mercato';
@@ -16,6 +17,8 @@ export function FicheJoueur({ id }: { id: string }) {
   const j = e.joueurs[id];
   const monClubId = e.managers[MOI].club;
   const [modale, setModale] = useState<null | 'prolonger' | 'offre' | 'vente'>(null);
+  // Offre reprise dans la fenêtre de négociation (undefined : nouvelle offre).
+  const [reprise, setReprise] = useState<string | undefined>(undefined);
   if (!j) return <Vide>Ce joueur n'existe plus (retraite ?).</Vide>;
   const monClub = monClubId ? e.clubs[monClubId] : null;
   const mien = !!monClubId && (j.clubId === monClubId || j.pret?.clubPreteur === monClubId);
@@ -45,6 +48,7 @@ export function FicheJoueur({ id }: { id: string }) {
               <p class="gros-texte">{est.type === 'potentiel' ? `${est.min}${est.max !== est.min ? ` – ${est.max}` : ''}` : `${est.min} – ${est.max} dans 2 ans`}</p>
               <p class="muet">{est.type === 'potentiel' ? 'Note maximale estimée par tes recruteurs.' : 'Projection : le joueur a passé son pic.'}</p>
               <div class="jauge"><span>Connaissance</span><Barre valeur={est.connaissance} classe="b-bleu" /><strong>{Math.round(est.connaissance)} %</strong></div>
+              {!mien && <button class="secondaire" onClick={() => commande({ type: 'suivreJoueur', joueur: j.id, suivre: !etatScouting(e, MOI).suivis.includes(j.id) })}><Star size={16} class="ic" /> {etatScouting(e, MOI).suivis.includes(j.id) ? 'Ne plus suivre' : 'Suivre ce joueur'}</button>}
               {!mien && <button class="secondaire" onClick={() => commande({ type: 'superviser', joueur: j.id })}><Search size={16} class="ic" /> Superviser ({montant(coutSupervision)})</button>}
             </>
           ) : <p class="muet">—</p>}
@@ -56,6 +60,8 @@ export function FicheJoueur({ id }: { id: string }) {
           <div class="jauge"><span>Temps de jeu</span><Barre valeur={j.tempsJeu * 100} classe="b-bleu" /><strong>{Math.round(j.tempsJeu * 100)} %</strong></div>
           <p>Forme : <Forme f={j.forme} /> {j.forme > 0.4 ? 'en forme' : j.forme < -0.4 ? 'en méforme' : 'normale'}</p>
           {j.blessure && j.blessure.jusqua > e.jour && <p class="rouge"><Ambulance size={16} class="ic" /> {j.blessure.libelle} — encore {j.blessure.jusqua - e.jour} jour(s)</p>}
+          {j.suspension && j.suspension > 0 ? <p class="rouge"><i class="carton rouge" /> Suspendu pour {j.suspension} match{j.suspension > 1 ? 's' : ''}</p> : null}
+          {(j.stats.jaunes ?? 0) + (j.stats.rouges ?? 0) > 0 && <p class="muet"><i class="carton jaune" /> {j.stats.jaunes ?? 0} · <i class="carton rouge" /> {j.stats.rouges ?? 0} cette saison{(j.cumulJaunes ?? 0) > 0 ? ` (${j.cumulJaunes}/5 avant suspension)` : ''}</p>}
           {j.historiqueBlessures.length > 0 && <p class="muet">{j.historiqueBlessures.length} blessure(s) dans sa carrière.</p>}
         </Carte>
 
@@ -100,13 +106,16 @@ export function FicheJoueur({ id }: { id: string }) {
       {!mien && monClub && (
         <Carte titre="Recrutement">
           {offreEnCours ? (
-            <p>Offre en cours : <strong>{libelleStatut(offreEnCours.statut)}</strong> — <a href="#/mercato/offres">voir mes offres →</a></p>
+            <>
+              <p>Offre en cours : <strong>{libelleStatut(offreEnCours.statut, offreEnCours.reflexion)}</strong></p>
+              <button onClick={() => { setReprise(offreEnCours.id); setModale('offre'); }}><MessagesSquare size={16} class="ic" /> Reprendre la discussion</button>
+            </>
           ) : j.pret ? (
             <p class="muet">Joueur prêté : impossible de négocier avant la fin du prêt.</p>
           ) : (
             <>
               {!j.clubId ? <p>Joueur libre : aucune indemnité, seulement un salaire et une prime à la signature si tu veux. Recrutable à tout moment.</p> : !mercatoOuvert(e.jour) ? <p class="muet">Mercato fermé : tu pourras faire une offre en été (juillet-août) ou en janvier.</p> : !j.enVente && !j.enPret ? <p class="muet">Ce joueur n'est pas sur le marché : son club peut refuser ou réclamer bien plus que sa valeur.</p> : null}
-              {(j.clubId === null || mercatoOuvert(e.jour)) && <button onClick={() => setModale('offre')}><FilePen size={16} class="ic" /> Faire une offre</button>}
+              {(j.clubId === null || mercatoOuvert(e.jour)) && <button onClick={() => { setReprise(undefined); setModale('offre'); }}><FilePen size={16} class="ic" /> {j.clubId ? 'Faire une offre' : 'Lui proposer un contrat'}</button>}
             </>
           )}
           {mesOffres.filter((o) => !offreActive(o)).slice(-1).map((o) => <p class="muet" key={o.id}>Dernière offre : {libelleStatut(o.statut)}.</p>)}
@@ -134,41 +143,10 @@ export function FicheJoueur({ id }: { id: string }) {
         </Carte>
       )}
 
-      {modale === 'prolonger' && monClub && <ModaleProlonger etat={e} j={j} club={monClub} fermer={() => setModale(null)} />}
+      {modale === 'prolonger' && monClub && <Prolongation joueurId={j.id} fermer={() => setModale(null)} />}
       {modale === 'vente' && <ModaleVente j={j} fermer={() => setModale(null)} />}
-      {modale === 'offre' && monClub && <ModaleOffre etat={e} j={j} club={monClub} fermer={() => setModale(null)} />}
+      {modale === 'offre' && monClub && <Negociation joueurId={j.id} offreId={reprise} fermer={() => setModale(null)} />}
     </div>
-  );
-}
-
-function ModaleProlonger({ etat, j, club, fermer }: { etat: EtatJeu; j: Joueur; club: Club; fermer: () => void }) {
-  const demande = salaireDemande(etat, j, club);
-  const [salaire, setSalaire] = useState(Math.max(j.contrat?.salaire ?? 0, demande));
-  const [duree, setDuree] = useState(j.age >= 32 ? 1 : j.age >= 29 ? 2 : 3);
-  const [reponse, setReponse] = useState<string | null>(null);
-  const fin = resumeFinances(etat, club);
-  const hausse = salaire - (j.contrat?.salaire ?? 0);
-  function proposer() {
-    const r = commande({ type: 'prolonger', joueur: j.id, salaire, duree }, true);
-    if (r.ok) { fermer(); afficherMessage(r.message, 'ok'); return; }
-    const d = r.donnees as { type: string; salaire?: number } | undefined;
-    if (d?.type === 'contre' && d.salaire) setSalaire(d.salaire);
-    setReponse(r.message);
-  }
-  return (
-    <Modale titre={`Prolonger ${j.nom}`} fermer={fermer}>
-      <p>Salaire actuel : <strong>{montant(j.contrat?.salaire ?? 0)}</strong>/an · contrat jusqu'en {(j.contrat?.fin ?? etat.saison) + 1}</p>
-      <p class="muet">Ton agent estime qu'il demandera environ {montant(demande)}/an.</p>
-      <ChampMontant label="Salaire proposé (par an)" valeur={salaire} changer={setSalaire} pas={100_000} />
-      <label class="champ"><span>Durée</span>
-        <select value={duree} onChange={(ev) => setDuree(Number((ev.target as HTMLSelectElement).value))}>
-          {[1, 2, 3, 4, 5].map((d) => <option value={d}>{d} saison{d > 1 ? 's' : ''} (jusqu'en {etat.saison + d + 1})</option>)}
-        </select>
-      </label>
-      <p class={fin.margeSalariale - Math.max(0, hausse) < 0 ? 'rouge' : 'muet'}>Marge salariale après accord : {montant(fin.margeSalariale - Math.max(0, hausse))}</p>
-      {reponse && <p class="reponse">{reponse}</p>}
-      <div class="boutons"><button onClick={proposer}>Proposer</button><button class="secondaire" onClick={fermer}>Annuler</button></div>
-    </Modale>
   );
 }
 
@@ -182,77 +160,6 @@ function ModaleVente({ j, fermer }: { j: Joueur; fermer: () => void }) {
         <button onClick={() => { commande({ type: 'mettreEnVente', joueur: j.id, enVente: true, prix }); fermer(); }}>Mettre en vente</button>
         <button class="secondaire" onClick={fermer}>Annuler</button>
       </div>
-    </Modale>
-  );
-}
-
-function ModaleOffre({ etat, j, club, fermer }: { etat: EtatJeu; j: Joueur; club: Club; fermer: () => void }) {
-  const libre = !j.clubId;
-  const [type, setType] = useState<TypeOffre>(libre ? 'libre' : 'transfert');
-  const [montantOffre, setMontant] = useState(Math.round(j.valeur / 1e5) * 1e5);
-  const [salaire, setSalaire] = useState(salaireDemande(etat, j, club));
-  const [duree, setDuree] = useState(j.age >= 31 ? 2 : 4);
-  const [temps, setTemps] = useState<TempsDeJeu>(tempsDeJeuProbable(etat, j, club));
-  const [part, setPart] = useState(1);
-  const [option, setOption] = useState(0);
-  const [obligation, setObligation] = useState(false);
-  const [prime, setPrime] = useState(0);
-  const engage = etat.offres.filter((o) => o.acheteur === club.id && offreActive(o)).reduce((s, o) => s + o.montant, 0);
-  const fin = resumeFinances(etat, club);
-  const cout = type === 'clause' ? j.contrat?.clause ?? 0 : type === 'libre' ? 0 : montantOffre;
-  const primeEnvoyee = type === 'pret' ? 0 : prime;
-
-  function envoyer() {
-    const r = commande({
-      type: 'offre',
-      offre: {
-        joueur: j.id, type, montant: type === 'pret' ? montantOffre : cout, salaire, primeSignature: primeEnvoyee, duree: type === 'pret' ? 1 : duree, tempsDeJeu: temps,
-        pret: type === 'pret' ? { partSalaire: part, optionAchat: option > 0 ? option : null, obligationAchat: option > 0 && obligation } : undefined,
-      },
-    });
-    if (r.ok) fermer();
-  }
-
-  const types: [TypeOffre, string][] = libre ? [['libre', 'Contrat libre']] : [['transfert', 'Transfert'], ['pret', 'Prêt'], ...(j.contrat?.clause ? [['clause', 'Clause'] as [TypeOffre, string]] : [])];
-  return (
-    <Modale titre={`Offre pour ${j.nom}`} fermer={fermer}>
-      <p class="muet">Valeur {montant(j.valeur)} · trésorerie {montant(club.finances.solde)}{engage ? ` (dont ${montant(engage)} déjà engagés)` : ''} · marge salariale {montant(fin.margeSalariale)}</p>
-      {types.length > 1 && <Onglets valeur={type} changer={setType} choix={types} />}
-      {libre && <p><strong>Joueur libre :</strong> aucune indemnité à payer. Tu lui proposes seulement un salaire et, si tu veux le convaincre, une prime à la signature.</p>}
-      {type === 'transfert' && <ChampMontant label="Indemnité de transfert" valeur={montantOffre} changer={setMontant} />}
-      {type === 'clause' && <p>Tu paies la clause libératoire : <strong>{montant(j.contrat!.clause!)}</strong>. Le club ne peut pas refuser, seul le joueur décide.</p>}
-      {type === 'pret' && (
-        <>
-          <ChampMontant label="Indemnité de prêt (souvent 0)" valeur={montantOffre} changer={setMontant} />
-          <label class="champ"><span>Part du salaire payée par ton club</span>
-            <select value={part} onChange={(ev) => setPart(Number((ev.target as HTMLSelectElement).value))}>
-              {[0.25, 0.5, 0.75, 1].map((p) => <option value={p}>{p * 100} %</option>)}
-            </select>
-          </label>
-          <ChampMontant label="Option d'achat (0 = aucune)" valeur={option} changer={setOption} />
-          {option > 0 && <label class="case"><input type="checkbox" checked={obligation} onChange={(ev) => setObligation((ev.target as HTMLInputElement).checked)} /> Obligation d'achat</label>}
-        </>
-      )}
-      {type !== 'pret' && (
-        <>
-          <ChampMontant label="Salaire proposé (par an)" valeur={salaire} changer={setSalaire} />
-          <ChampMontant label="Prime à la signature (0 = aucune)" valeur={prime} changer={setPrime} />
-          <label class="champ"><span>Durée du contrat</span>
-            <select value={duree} onChange={(ev) => setDuree(Number((ev.target as HTMLSelectElement).value))}>
-              {[1, 2, 3, 4, 5].map((d) => <option value={d}>{d} saison{d > 1 ? 's' : ''}</option>)}
-            </select>
-          </label>
-        </>
-      )}
-      <label class="champ"><span>Temps de jeu promis</span>
-        <select value={temps} onChange={(ev) => setTemps((ev.target as HTMLSelectElement).value as TempsDeJeu)}>
-          <option value="titulaire">Titulaire</option><option value="rotation">Rotation</option>
-          <option value="remplacant">Remplaçant</option><option value="espoir">Jeune espoir</option>
-        </select>
-      </label>
-      {type !== 'pret' && <p>Coût immédiat : <strong>{montant(cout + primeEnvoyee)}</strong>{primeEnvoyee > 0 ? ` (dont prime ${montant(primeEnvoyee)})` : ''}, puis {montant(salaire)}/an de salaire. Une prime rend l'offre plus attractive pour le joueur.</p>}
-      <p class="muet">Les clubs et les joueurs répondent en 1 à 3 jours (clique sur « Continuer »). Le joueur compare aussi les autres offres.</p>
-      <div class="boutons"><button onClick={envoyer}>Envoyer l'offre</button><button class="secondaire" onClick={fermer}>Annuler</button></div>
     </Modale>
   );
 }

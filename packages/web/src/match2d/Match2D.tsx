@@ -4,19 +4,20 @@
  * et un panneau pour changer la tactique ou faire des remplacements en direct.
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Ambulance, ChartColumn, Check, CircleDot, ClipboardList, FastForward, Pause, Play, RefreshCw, Scale, Shield, Swords } from 'lucide-preact';
+import { Ambulance, ChartColumn, Check, CircleDot, ClipboardList, FastForward, Pause, Play, RefreshCw, Scale, Shield, Swords, Volume2, VolumeX } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
 import { ordonnerOnze, type EtatJeu, type Formation, type Match, type Style } from '@club-manager/engine';
 import {
-  BALLE, ballonA, creerScenario, cumulerStats, DT, joueursA, LARGEUR, LONGUEUR, MI_TEMPS, noteDirect, onzeA, SEC_PAR_MINUTE, sensAttaque, texteA,
+  BALLE, ballonA, cumulerStats, DT, joueursA, LARGEUR, LONGUEUR, MI_TEMPS, noteDirect, onzeA, scenarioDe, SEC_PAR_MINUTE, sensAttaque, sortantsA, texteA,
   type CumulJoueur, type Scenario,
 } from './scenario';
+import { basculerSons, son, sonsActifs } from '../ui/sons';
 
 const VITESSES = [1, 2, 4] as const;
 const FORMATIONS: Formation[] = ['4-4-2', '4-3-3', '4-5-1', '3-5-2', '5-3-2'];
 const STYLES: [Style, ComponentChildren, string][] = [['defensif', <Shield size={16} />, 'Défendre'], ['equilibre', <Scale size={16} />, 'Équilibré'], ['offensif', <Swords size={16} />, 'Attaquer']];
 
-type Couleurs = [[string, string], [string, string]];
+export type Couleurs = [[string, string], [string, string]];
 
 function rgb(hex: string): [number, number, number] {
   const n = parseInt(hex.replace('#', '').padEnd(6, '0').slice(0, 6), 16);
@@ -24,8 +25,40 @@ function rgb(hex: string): [number, number, number] {
 }
 const claire = (hex: string) => { const [r, g, b] = rgb(hex); return r * 0.299 + g * 0.587 + b * 0.114 > 160; };
 
+/** Sons du match, déduits de la chronologie du scénario (coups de sifflet, buts, occasions, cartons). */
+export interface EvenementSon { t: number; k: 'long' | 'court' | 'triple' | 'but' | 'ooh' | 'murmure' }
+export function evenementsSons(s: Scenario): EvenementSon[] {
+  const l: EvenementSon[] = [{ t: 0, k: 'long' }, { t: MI_TEMPS, k: 'long' }, { t: s.duree, k: 'triple' }];
+  for (const b of s.buts) l.push({ t: b.t, k: 'but' });
+  for (const c of s.chances) if (c.type !== 'but') l.push({ t: c.t + 0.5, k: 'ooh' });
+  for (const x of s.sifflets) l.push({ t: x, k: 'court' });
+  for (const c of s.cartons) l.push({ t: c.t, k: 'murmure' });
+  return l.sort((a, b) => a.t - b.t);
+}
+
+/** Joue les sons dont l'instant est passé entre `de` (exclu) et `a` (inclus), et règle l'ambiance du stade. */
+export function jouerSons(evs: EvenementSon[], de: number, a: number): void {
+  if (a - de > 2) return; // saut dans le temps : on ne rejoue pas tout d'un coup
+  for (const e of evs) {
+    if (e.t <= de) continue;
+    if (e.t > a) break;
+    if (e.k === 'but') son.but();
+    else if (e.k === 'ooh') son.ooh();
+    else if (e.k === 'murmure') son.murmure();
+    else son.sifflet(e.k);
+  }
+}
+
+/** Intensité de la rumeur du public : monte quand le ballon approche d'une surface, au maximum sur un tir. */
+export function intensiteAmbiance(s: Scenario, t: number): number {
+  const b = ballonA(s, t);
+  const d = Math.min(b.p[0], LONGUEUR - b.p[0]);
+  const k = Math.max(0, 1 - d / 40);
+  return Math.min(1, k * k + (b.etat === BALLE.TIR ? 0.6 : 0));
+}
+
 /** Couleurs de l'équipe extérieure : si elles ressemblent trop à celles du domicile, on prend la 2e couleur. */
-function maillots(s: Scenario): Couleurs {
+export function maillots(s: Scenario): Couleurs {
   const dom = s.equipes[0].couleurs;
   let ext = s.equipes[1].couleurs;
   const proche = (a: string, b: string) => { const x = rgb(a), y = rgb(b); return Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1]) + Math.abs(x[2] - y[2]) < 120; };
@@ -58,7 +91,9 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
   etat: EtatJeu; m: Match; monClub: string | null; modifiable: boolean;
   onMinute: (minute: number) => void; onPasser: () => void; onIntervenir: (iv: ChangementDirect) => void;
 }) {
-  const s = useMemo(() => creerScenario(etat, m), [m.id, m.evenements]);
+  const s = useMemo(() => scenarioDe(etat, m), [m.id, m.evenements]);
+  const evsSons = useMemo(() => evenementsSons(s), [s]);
+  const [sonOn, setSonOn] = useState(sonsActifs());
   const canvas = useRef<HTMLCanvasElement>(null);
   const [vitesse, setVitesse] = useState<(typeof VITESSES)[number]>(1);
   const [pause, setPause] = useState(false);
@@ -68,7 +103,7 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
   const [texte, setTexte] = useState("Coup d'envoi");
   const [panneauStats, setPanneauStats] = useState(false);
   const [, setTick] = useState(0);
-  const anim = useRef({ t: 0, dernier: 0, minute: -1, texte: '', miTempsFaite: false, tick: -1 });
+  const anim = useRef({ t: 0, dernier: 0, minute: -1, texte: '', miTempsFaite: false, tick: -1, sonT: -1, sonAmb: -1 });
   const reglages = useRef({ vitesse, arret: false, stats: false });
   reglages.current = { vitesse, arret: pause || miTemps || panneau, stats: panneauStats };
   const couleurs = useMemo(() => maillots(s), [s]);
@@ -90,6 +125,10 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
       }
       const mn = Math.floor(a.t / SEC_PAR_MINUTE);
       if (mn !== a.minute) { a.minute = mn; setMinute(mn); onMinute(a.t >= s.duree ? 999 : mn); }
+      // sons : événements passés depuis la dernière image, puis rumeur du public (réglée 4 fois par seconde)
+      if (dts > 0) jouerSons(evsSons, a.sonT, a.t);
+      a.sonT = a.t;
+      if (now - a.sonAmb > 250) { a.sonAmb = now; son.ambiance(arret ? 0.1 : intensiteAmbiance(s, a.t)); }
       dessiner(ctx, s, a.t, couleurs);
       if (stats) { const tk = Math.floor(a.t / 2); if (tk !== a.tick) { a.tick = tk; setTick(tk); } }
       const fait = s.faits.filter((f) => f.t <= a.t && f.t > a.t - 3).pop();
@@ -99,7 +138,7 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
       id = requestAnimationFrame(boucle);
     };
     id = requestAnimationFrame(boucle);
-    return () => cancelAnimationFrame(id);
+    return () => { cancelAnimationFrame(id); son.arreterAmbiance(); };
   }, [s]);
 
   const t = anim.current.t;
@@ -111,10 +150,13 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
   const vus = [0, 0];
   const faits = m.evenements.filter((ev) => {
     if (ev.type === 'but') { const e = ev.club === m.dom ? 0 : 1; if (vus[e] >= score[e]) return false; vus[e]++; return true; }
-    return ev.minute <= minute && (ev.type === 'blessure' || ev.type === 'remplacement' || ev.type === 'poteau');
-  }).slice(-3).reverse();
+    return ev.minute <= minute && (ev.type === 'blessure' || ev.type === 'remplacement' || ev.type === 'poteau' || ev.type === 'jaune' || ev.type === 'rouge' || (ev.type === 'penalty' && !ev.reussi));
+  }).slice(-4).reverse();
   const nom = (id?: string) => (id ? etat.joueurs[id]?.nom ?? '?' : '');
-  const ICONE: Record<string, ComponentChildren> = { but: <CircleDot size={14} class="ic" />, blessure: <Ambulance size={14} class="ic" />, remplacement: <RefreshCw size={14} class="ic" />, poteau: <CircleDot size={14} class="ic" /> };
+  const ICONE: Record<string, ComponentChildren> = {
+    but: <CircleDot size={14} class="ic" />, blessure: <Ambulance size={14} class="ic" />, remplacement: <RefreshCw size={14} class="ic" />, poteau: <CircleDot size={14} class="ic" />,
+    jaune: <i class="carton jaune" />, rouge: <i class="carton rouge" />, penalty: <CircleDot size={14} class="ic" />,
+  };
 
   return (
     <div class="match2d">
@@ -133,7 +175,7 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
               <p class="score-gros">{score[0]} - {score[1]}</p>
               <div class="boutons">
                 {peutChanger && <button class="secondaire" onClick={() => setPanneau(true)}><ClipboardList size={18} /> Tactique</button>}
-                <button class="jaune" onClick={() => setMiTemps(false)}><Play size={18} /> Reprendre</button>
+                <button class="jaune" onClick={() => { son.sifflet('long'); setMiTemps(false); }}><Play size={18} /> Reprendre</button>
               </div>
             </div>
           </div>
@@ -164,7 +206,7 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
       <div class="m2d-faits">
         <span class="m2d-texte">{texte}</span>
         {faits.map((ev, i) => (
-          <span key={i} class={`m2d-fait ${ev.club === m.dom ? 'dom' : 'ext'}`}>{ev.minute}' {ICONE[ev.type]} {nom(ev.joueur)}</span>
+          <span key={i} class={`m2d-fait ${ev.club === m.dom ? 'dom' : 'ext'}`}>{ev.minute}' {ICONE[ev.type]} {nom(ev.joueur)}{ev.type === 'penalty' ? ' (penalty raté)' : ev.penalty ? ' (pen.)' : ev.secondeJaune ? ' (2e jaune)' : ''}</span>
         ))}
       </div>
 
@@ -175,6 +217,7 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
         <span class="m2d-vitesses">
           {VITESSES.map((v) => <button key={v} class={`petit ${v === vitesse ? 'jaune' : 'secondaire'}`} onClick={() => setVitesse(v)}>x{v}</button>)}
         </span>
+        <button class="rond secondaire" onClick={() => setSonOn(basculerSons())} aria-label={sonOn ? 'Couper le son' : 'Activer le son'} title={sonOn ? 'Couper le son' : 'Activer le son'}>{sonOn ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
         {peutChanger && <button class="secondaire" onClick={() => setPanneau(true)}><ClipboardList size={18} /> Tactique</button>}
         <button class={panneauStats ? 'jaune' : 'secondaire'} onClick={() => setPanneauStats(!panneauStats)}><ChartColumn size={18} /> Joueurs</button>
         <button class="secondaire" onClick={onPasser}>Résultat <FastForward size={18} /></button>
@@ -258,13 +301,13 @@ function PanneauTactique({ etat, m, s, cote, t, fermer, valider }: {
 
 /** Statistiques en direct de mes joueurs sur le terrain : passes, duels, pertes de balle et mini-note. */
 function StatsJoueurs({ s, t, cote, couleur }: { s: Scenario; t: number; cote: 0 | 1; couleur: string }) {
-  const { ids, d } = onzeA(s, cote, t);
+  const { ids, d, orig } = onzeA(s, cote, t);
   const cumul = cumulerStats(s, t);
   const lignes = ids.map((id, k) => {
     const c: CumulJoueur | undefined = cumul.get(id);
     const passes = (c?.passeOk ?? 0) + (c?.passeKo ?? 0);
     return {
-      id, ligne: d.lignes[k], passesOk: c?.passeOk ?? 0, passes,
+      id, ligne: d.lignes[orig[k]], passesOk: c?.passeOk ?? 0, passes,
       gagnes: (c?.dribOk ?? 0) + (c?.tacle ?? 0) + (c?.inter ?? 0), perdus: (c?.dribKo ?? 0) + (c?.defKo ?? 0),
       pertes: (c?.passeKo ?? 0) + (c?.dribKo ?? 0), note: noteDirect(c),
     };
@@ -286,7 +329,7 @@ function StatsJoueurs({ s, t, cote, couleur }: { s: Scenario; t: number; cote: 0
 }
 
 /** Dessin d'une image : pelouse, trajectoire du ballon, joueurs (un rond chacun), ballon. */
-function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, couleurs: Couleurs) {
+export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, couleurs: Couleurs) {
   const W = ctx.canvas.width, H = ctx.canvas.height;
   const ex = W / LONGUEUR, ey = H / LARGEUR;
   // sur petit écran, on grossit joueurs et ballon pour qu'ils restent lisibles
@@ -306,7 +349,8 @@ function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, couleur
   }
 
   const b = ballonA(s, t);
-  const joueurs = joueursA(s, t);
+  // les expulsés qui quittent la pelouse sont dessinés comme les autres (ils ne comptent plus dans le onze)
+  const joueurs = [...joueursA(s, t), ...sortantsA(s, t)];
 
   // trajectoire de la passe ou du tir en cours
   if (b.etat === BALLE.PASSE || b.etat === BALLE.TIR) {
@@ -360,6 +404,27 @@ function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, couleur
     ctx.restore();
   }
 
+  // cartons : un rectangle jaune ou rouge flotte ~2 s au-dessus du joueur sanctionné
+  for (const c of s.cartons) {
+    const u = t - c.t;
+    if (u < 0 || u > 2.2) continue;
+    const J = joueurs.find((q) => q.id === c.id);
+    if (!J) continue;
+    const pop = Math.min(1, u / 0.18);
+    const k = 0.6 + 0.4 * pop;
+    const w = 17 * z * k, h = 24 * z * k;
+    ctx.save();
+    ctx.globalAlpha = u > 1.7 ? Math.max(0, 1 - (u - 1.7) / 0.5) : 1;
+    ctx.translate(J.x * ex, J.y * ey - r - 30 * z - Math.sin(u * 5) * 2 * z);
+    ctx.rotate(-0.12);
+    ctx.fillStyle = c.type === 'jaune' ? '#ffd23f' : '#e5322d';
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 2.2 * z;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(-w / 2, -h / 2, w, h, 3 * z); else ctx.rect(-w / 2, -h / 2, w, h);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
   // nom du joueur qui a le ballon (ou qui va le recevoir)
   const montre = b.porteur ?? b.receveur;
   const mob = montre ? joueurs.find((q) => q.id === montre) : null;
@@ -380,6 +445,19 @@ function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, couleur
   const rb = (6.5 + b.hauteur * 4) * z;
   ctx.beginPath(); ctx.arc(b.p[0] * ex, b.p[1] * ey - b.hauteur * 12 * z, rb, 0, Math.PI * 2);
   ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2 * z; ctx.strokeStyle = '#111'; ctx.stroke();
+
+  // annonce (« PENALTY ! ») au moment de la faute
+  const ann = s.annonces.find((x) => t >= x.t && t < x.t + 2.2);
+  if (ann) {
+    const u = (t - ann.t) / 2.2;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (1 - u) * 3);
+    ctx.font = `700 ${Math.round(100 * (0.9 + Math.min(0.1, u)))}px "Barlow Condensed", system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.strokeText(ann.texte, W / 2, H / 2);
+    ctx.fillStyle = '#ffffff'; ctx.fillText(ann.texte, W / 2, H / 2);
+    ctx.restore();
+  }
 
   // grand « BUT ! » pendant la célébration
   const but = s.buts.find((x) => t >= x.t && t < x.t + 3.5);

@@ -3,6 +3,7 @@
  * et durée selon le réglage choisi à la création de la partie.
  */
 import { boiteBlessure } from '../boite';
+import { PROGRAMMES } from '../club/entrainement';
 import { BLESSURES } from '../reglages';
 import { borner, type Rng } from '../rng';
 import { actualiteSiHumain } from '../util';
@@ -20,6 +21,7 @@ export function facteurRisque(etat: EtatJeu, j: Joueur): number {
     const e = club.tactique.entrainement;
     if (e === 'repos') f *= 0.85;
     if (e === 'intensif') f *= 1.2;
+    f *= PROGRAMMES[club.tactique.programme ?? 'equilibre'].risque;
   }
   return f;
 }

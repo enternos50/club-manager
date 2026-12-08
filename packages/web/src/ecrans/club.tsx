@@ -7,6 +7,7 @@ import {
 import { commande, MOI, useJeu } from '../jeu/session';
 import { Barre, Carte, Ecusson, montant, NomClub, nomCompetition, Vide } from '../ui/commun';
 import { TableJoueurs } from '../ui/table-joueurs';
+import { lien } from '../ui/routeur';
 
 const INSTALLATIONS: [keyof Installations, string, string, LucideIcon][] = [
   ['stade', 'Stade', 'Plus de places (+15 %) et de recettes les jours de match.', Building2],
@@ -38,6 +39,10 @@ export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
       </section>
 
       {moi && <Finances etat={e} id={id} />}
+
+      {moi && (
+        <a class="bouton secondaire aca-lien" href={lien('formation')}><Sprout size={18} class="ic" /> Centre de formation : {club.academie?.length ?? 0} jeune{(club.academie?.length ?? 0) > 1 ? 's' : ''} › </a>
+      )}
 
       {moi && (
         <Carte titre="Installations">

@@ -1,23 +1,28 @@
+import { roleDans } from '../ui/aides';
 import { useState } from 'preact/hooks';
-import { Ambulance, Circle, CircleDot, FileText } from 'lucide-preact';
+import { Ambulance, Circle, CircleDot, FileText, Hourglass, MessagesSquare, Minus, Plus, RotateCcw } from 'lucide-preact';
 import {
-  CHAMPIONNATS, finMercato, formaterDate, mercatoOuvert, offreActive, resumeFinances,
+  CHAMPIONNATS, finMercato, formaterDate, mercatoOuvert, offreActive,
   type EtatJeu, type Joueur, type Ligne, type Offre, type StatutOffre,
 } from '@club-manager/engine';
-import { commande, MOI, useJeu } from '../jeu/session';
-import { Carte, ChampMontant, Ecusson, montant, NomClub, Note, Onglets, Vide } from '../ui/commun';
+import { MOI, useJeu } from '../jeu/session';
+import { Carte, Ecusson, montant, NomClub, Note, Onglets, Vide } from '../ui/commun';
+import { BandeauBudget, concurrents, delaiReponse, Negociation } from '../ui/negociation';
 import { TableJoueurs } from '../ui/table-joueurs';
 import { CarteJoueur } from '../ui/carte-joueur';
 import { aller, lien } from '../ui/routeur';
+import { Recruteurs } from './scouting';
 
-type Onglet = 'recherche' | 'offres' | 'recues' | 'liste';
+type Onglet = 'recherche' | 'offres' | 'recues' | 'liste' | 'recruteurs';
 
 const STATUTS: Record<StatutOffre, string> = {
   attente_club: 'En attente du club', contre_club: 'Contre-proposition du club', attente_joueur: 'En attente du joueur',
   contre_joueur: 'Le joueur demande plus', acceptee_club: 'Acceptée par le club', refusee: 'Refusée par le club',
   expiree: 'Expirée', retiree: 'Retirée', conclue: 'Conclue', refusee_joueur: 'Refusée par le joueur',
 };
-export function libelleStatut(s: StatutOffre): string {
+export function libelleStatut(s: StatutOffre, reflexion?: boolean): string {
+  if (reflexion && s === 'attente_club') return 'Le club réfléchit';
+  if (reflexion && s === 'attente_joueur') return 'Le joueur réfléchit';
   return STATUTS[s];
 }
 
@@ -25,44 +30,87 @@ export function Mercato({ onglet }: { onglet?: string }) {
   const { etat } = useJeu();
   const e = etat!;
   const clubId = e.managers[MOI].club;
-  const actif = (['recherche', 'offres', 'recues', 'liste'].includes(onglet ?? '') ? onglet : 'recherche') as Onglet;
+  const actif = (['recherche', 'offres', 'recues', 'liste', 'recruteurs'].includes(onglet ?? '') ? onglet : 'recherche') as Onglet;
+  // La fenêtre de négociation reste ouverte même quand l'offre quitte la liste (signature, refus).
+  const [ouverte, setOuverte] = useState<{ offre: string; joueur: string } | null>(null);
   if (!clubId) return <Vide>Tu n'as pas de club.</Vide>;
-  const club = e.clubs[clubId];
   const ouvert = mercatoOuvert(e.jour);
   const fin = finMercato(e.jour);
   const envoyees = e.offres.filter((o) => o.acheteur === clubId).sort((a, b) => b.creee - a.creee);
   const recues = e.offres.filter((o) => o.vendeur === clubId && offreActive(o));
-  const engage = envoyees.filter(offreActive).reduce((s, o) => s + o.montant, 0);
-  const finances = resumeFinances(e, club);
+  const ouvrir = (o: Offre) => setOuverte({ offre: o.id, joueur: o.joueur });
 
   return (
     <div class="pile">
-      <div class="resume-chiffres">
-        <div><strong><Circle size={12} class={`ic ${ouvert ? 'vert' : 'rouge'}`} fill="currentColor" /> {ouvert ? 'Ouvert' : 'Fermé'}</strong><small>{ouvert && fin !== null ? `jusqu'au ${formaterDate(fin)}` : 'libres : toute l\'année'}</small></div>
-        <div><strong>{montant(club.finances.solde - engage)}</strong><small>disponible{engage ? ` (${montant(engage)} engagés)` : ''}</small></div>
-        <div><strong class={finances.margeSalariale < 0 ? 'rouge' : ''}>{montant(finances.margeSalariale)}</strong><small>marge salariale / an</small></div>
-      </div>
+      <BandeauBudget etat={e} clubId={clubId}>
+        <div class="budget">
+          <small>Mercato</small>
+          <strong><Circle size={12} class={`ic ${ouvert ? 'vert' : 'rouge'}`} fill="currentColor" /> {ouvert ? 'Ouvert' : 'Fermé'}</strong>
+          <span class="muet">{ouvert && fin !== null ? `jusqu'au ${formaterDate(fin)}` : 'libres : toute l\'année'}</span>
+        </div>
+      </BandeauBudget>
       <Onglets valeur={actif} changer={(o) => aller(`mercato/${o}`, true)} choix={[
         ['recherche', 'Recherche'], ['offres', `Mes offres (${envoyees.filter(offreActive).length})`],
-        ['recues', `Reçues (${recues.length})`], ['liste', 'Ma liste'],
+        ['recues', `Reçues (${recues.length})`], ['liste', 'Ma liste'], ['recruteurs', 'Recruteurs'],
       ]} />
       {actif === 'recherche' && <Recherche etat={e} clubId={clubId} />}
-      {actif === 'offres' && <ListeOffres etat={e} offres={envoyees} sens="envoyee" />}
-      {actif === 'recues' && <ListeOffres etat={e} offres={recues} sens="recue" />}
+      {actif === 'offres' && <ListeOffres etat={e} offres={envoyees} sens="envoyee" ouvrir={ouvrir} />}
+      {actif === 'recues' && <ListeOffres etat={e} offres={recues} sens="recue" ouvrir={ouvrir} />}
       {actif === 'liste' && <MaListe etat={e} clubId={clubId} />}
+      {actif === 'recruteurs' && <Recruteurs etat={e} clubId={clubId} />}
+      {ouverte && <Negociation key={ouverte.offre} joueurId={ouverte.joueur} offreId={ouverte.offre} fermer={() => setOuverte(null)} />}
+    </div>
+  );
+}
+
+/** Positions du curseur « Valeur max » : crans fins en bas, larges en haut ; au bout, sans limite. */
+const PALIERS: number[] = [];
+for (const [jusqua, pas] of [[2e6, 1e5], [10e6, 5e5], [50e6, 1e6], [250e6, 5e6]]) {
+  for (let v = (PALIERS.at(-1) ?? 0) + pas; v <= jusqua; v += pas) PALIERS.push(v);
+}
+
+interface Filtres {
+  ligne: Ligne | 'tous'; ageMax: number; noteMin: number; noteMax: number;
+  /** 0 = sans limite */
+  valeurMax: number;
+  ligue: string; statut: 'marche' | 'vente' | 'pret' | 'libres'; texte: string;
+}
+const FILTRES_DEFAUT: Filtres = { ligne: 'tous', ageMax: 40, noteMin: 65, noteMax: 99, valeurMax: 0, ligue: 'toutes', statut: 'marche', texte: '' };
+const CLE_FILTRES = 'cm-filtres-marche';
+
+function lireFiltres(): Filtres {
+  try {
+    const lu = JSON.parse(localStorage.getItem(CLE_FILTRES) ?? '{}') as Partial<Filtres>;
+    return { ...FILTRES_DEFAUT, ...lu };
+  } catch {
+    return FILTRES_DEFAUT;
+  }
+}
+
+function CurseurValeur({ valeur, changer }: { valeur: number; changer: (v: number) => void }) {
+  const trouve = PALIERS.findIndex((p) => p >= valeur);
+  const position = valeur <= 0 || trouve < 0 ? PALIERS.length : trouve;
+  const placer = (i: number) => changer(i >= PALIERS.length ? 0 : PALIERS[Math.max(0, i)]);
+  return (
+    <div class="champ filtre-valeur">
+      <span>Valeur max : <b>{valeur > 0 ? montant(valeur) : 'sans limite'}</b></span>
+      <div>
+        <button type="button" class="secondaire petit" aria-label="Baisser la valeur max" disabled={position === 0} onClick={() => placer(position - 1)}><Minus size={16} /></button>
+        <input type="range" min={0} max={PALIERS.length} value={position} aria-label="Valeur max" onInput={(ev) => placer(Number((ev.target as HTMLInputElement).value))} />
+        <button type="button" class="secondaire petit" aria-label="Monter la valeur max" disabled={position === PALIERS.length} onClick={() => placer(position + 1)}><Plus size={16} /></button>
+      </div>
     </div>
   );
 }
 
 function Recherche({ etat, clubId }: { etat: EtatJeu; clubId: string }) {
-  const [ligne, setLigne] = useState<Ligne | 'tous'>('tous');
-  const [ageMax, setAgeMax] = useState(40);
-  const [noteMin, setNoteMin] = useState(65);
-  const [noteMax, setNoteMax] = useState(99);
-  const [valeurMax, setValeurMax] = useState(0);
-  const [ligue, setLigue] = useState('toutes');
-  const [statut, setStatut] = useState<'marche' | 'vente' | 'pret' | 'libres'>('marche');
-  const [texte, setTexte] = useState('');
+  const [filtres, setFiltres] = useState(lireFiltres);
+  const { ligne, ageMax, noteMin, noteMax, valeurMax, ligue, statut, texte } = filtres;
+  const regler = (partiel: Partial<Filtres>) => {
+    const neufs = { ...filtres, ...partiel };
+    setFiltres(neufs);
+    try { localStorage.setItem(CLE_FILTRES, JSON.stringify(neufs)); } catch { /* navigation privée */ }
+  };
   const t = texte.trim().toLowerCase();
   const res = Object.values(etat.joueurs).filter((j) => {
     if (j.clubId === clubId || j.pret?.clubPreteur === clubId) return false;
@@ -86,112 +134,87 @@ function Recherche({ etat, clubId }: { etat: EtatJeu; clubId: string }) {
   return (
     <Carte>
       <div class="filtres">
-        <label class="champ"><span>Nom</span><input value={texte} placeholder="Rechercher…" onInput={(ev) => setTexte((ev.target as HTMLInputElement).value)} /></label>
+        <label class="champ"><span>Nom</span><input value={texte} placeholder="Rechercher…" onInput={(ev) => regler({ texte: (ev.target as HTMLInputElement).value })} /></label>
         <label class="champ"><span>Poste</span>
-          <select value={ligne} onChange={(ev) => setLigne((ev.target as HTMLSelectElement).value as Ligne | 'tous')}>
+          <select value={ligne} onChange={(ev) => regler({ ligne: (ev.target as HTMLSelectElement).value as Ligne | 'tous' })}>
             <option value="tous">Tous</option><option value="G">Gardiens</option><option value="D">Défenseurs</option><option value="M">Milieux</option><option value="A">Attaquants</option>
           </select>
         </label>
-        <label class="champ"><span>Âge max : {ageMax}</span><input type="range" min={16} max={40} value={ageMax} onInput={(ev) => setAgeMax(Number((ev.target as HTMLInputElement).value))} /></label>
-        <label class="champ"><span>Note min : {noteMin}</span><input type="range" min={40} max={99} value={noteMin} onInput={(ev) => { const v = Number((ev.target as HTMLInputElement).value); setNoteMin(v); if (v > noteMax) setNoteMax(v); }} /></label>
-        <label class="champ"><span>Note max : {noteMax}</span><input type="range" min={40} max={99} value={noteMax} onInput={(ev) => { const v = Number((ev.target as HTMLInputElement).value); setNoteMax(v); if (v < noteMin) setNoteMin(v); }} /></label>
-        <label class="champ"><span>Valeur max</span>
-          <select value={valeurMax} onChange={(ev) => setValeurMax(Number((ev.target as HTMLSelectElement).value))}>
-            <option value={0}>Sans limite</option>
-            {[1e6, 3e6, 5e6, 10e6, 20e6, 35e6, 50e6, 80e6].map((v) => <option value={v}>{montant(v)}</option>)}
-          </select>
-        </label>
+        <label class="champ"><span>Âge max : {ageMax}</span><input type="range" min={16} max={40} value={ageMax} onInput={(ev) => regler({ ageMax: Number((ev.target as HTMLInputElement).value) })} /></label>
+        <label class="champ"><span>Note min : {noteMin}</span><input type="range" min={40} max={99} value={noteMin} onInput={(ev) => { const v = Number((ev.target as HTMLInputElement).value); regler({ noteMin: v, noteMax: Math.max(v, noteMax) }); }} /></label>
+        <label class="champ"><span>Note max : {noteMax}</span><input type="range" min={40} max={99} value={noteMax} onInput={(ev) => { const v = Number((ev.target as HTMLInputElement).value); regler({ noteMax: v, noteMin: Math.min(v, noteMin) }); }} /></label>
+        <CurseurValeur valeur={valeurMax} changer={(v) => regler({ valeurMax: v })} />
         <label class="champ"><span>Championnat</span>
-          <select value={ligue} onChange={(ev) => setLigue((ev.target as HTMLSelectElement).value)}>
+          <select value={ligue} onChange={(ev) => regler({ ligue: (ev.target as HTMLSelectElement).value })}>
             <option value="toutes">Tous</option>
             {Object.entries(CHAMPIONNATS).map(([id, c]) => <option value={id}>{c.nom}</option>)}
             <option value="europe">Autres clubs européens</option>
           </select>
         </label>
         <label class="champ"><span>Statut</span>
-          <select value={statut} onChange={(ev) => setStatut((ev.target as HTMLSelectElement).value as typeof statut)}>
+          <select value={statut} onChange={(ev) => regler({ statut: (ev.target as HTMLSelectElement).value as Filtres['statut'] })}>
             <option value="marche">Tout le marché</option><option value="vente">À vendre</option>
             <option value="pret">À prêter</option><option value="libres">Libres (sans indemnité)</option>
           </select>
         </label>
       </div>
+      <button type="button" class="secondaire petit" onClick={() => regler(FILTRES_DEFAUT)}><RotateCcw size={15} /> Réinitialiser</button>
       <p class="muet">{res.length} joueur(s) sur le marché. Un joueur qui n'y est pas se contacte depuis la page de son club (Compétitions → club → fiche du joueur).</p>
       <TableJoueurs etat={etat} joueurs={res} options={{ monClub: clubId, club: true, limite: 150, triNote: true, demandePour: clubId }} />
     </Carte>
   );
 }
 
-function ListeOffres({ etat, offres, sens }: { etat: EtatJeu; offres: Offre[]; sens: 'envoyee' | 'recue' }) {
+function ListeOffres({ etat, offres, sens, ouvrir }: { etat: EtatJeu; offres: Offre[]; sens: 'envoyee' | 'recue'; ouvrir: (o: Offre) => void }) {
   if (!offres.length) return <Vide>{sens === 'envoyee' ? "Tu n'as pas encore fait d'offre. Ouvre la fiche d'un joueur pour en faire une." : "Aucune offre reçue pour l'instant."}</Vide>;
   return (
     <div class="pile">
-      {offres.map((o) => <CarteOffre key={o.id} etat={etat} o={o} sens={sens} />)}
+      {offres.map((o) => <CarteOffre key={o.id} etat={etat} o={o} sens={sens} ouvrir={() => ouvrir(o)} />)}
     </div>
   );
 }
 
-function CarteOffre({ etat, o, sens }: { etat: EtatJeu; o: Offre; sens: 'envoyee' | 'recue' }) {
+function CarteOffre({ etat, o, sens, ouvrir }: { etat: EtatJeu; o: Offre; sens: 'envoyee' | 'recue'; ouvrir: () => void }) {
   const j = etat.joueurs[o.joueur];
-  const [montantContre, setMontantContre] = useState(o.contreMontant ?? Math.round(o.montant * 1.2 / 1e5) * 1e5);
-  const [salaire, setSalaire] = useState(o.contreSalaire ?? o.salaire);
-  const [contre, setContre] = useState(false);
-  const active = offreActive(o);
   const type = o.type === 'pret' ? 'Prêt' : o.type === 'libre' ? 'Joueur libre' : o.type === 'clause' ? 'Clause libératoire' : 'Transfert';
+  const autre = sens === 'envoyee' ? o.vendeur : o.acheteur;
+  // Une réponse est possible : offre envoyée en cours, ou offre reçue pas encore tranchée.
+  const attend = sens === 'envoyee' && offreActive(o) && !!o.reflexion;
+  const aMoi = offreActive(o) && !attend && (sens === 'envoyee' || o.statut === 'attente_club' || o.statut === 'contre_club');
+  const rivaux = attend && o.statut === 'attente_joueur' ? concurrents(etat, o) : [];
+  if (!j) return null;
   return (
-    <Carte classe={active && (o.statut === 'contre_club' || o.statut === 'contre_joueur' || (sens === 'recue' && o.statut === 'attente_club')) ? 'alerte' : ''}>
+    <section class={`carte offre-cliquable ${aMoi ? 'alerte' : ''}`} role="button" tabIndex={0} onClick={ouvrir}
+      onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ouvrir(); } }}>
       <div class="offre-grille">
-        {j && <CarteJoueur etat={etat} j={j} monClub={MOI_CLUB(etat)} onClick={() => aller(`joueur/${j.id}`)} />}
+        <CarteJoueur etat={etat} j={j} monClub={etat.managers[MOI].club} />
         <div class="offre-detail">
           <div class="entete-offre">
             <span class="offre-type">{type}</span>
-            {(() => { const id = sens === 'envoyee' ? o.vendeur : o.acheteur; return id ? <span class="offre-club">{sens === 'envoyee' ? 'Vendeur' : 'Acheteur'} : <Ecusson club={etat.clubs[id]} taille={20} /> <NomClub etat={etat} id={id} /></span> : null; })()}
-            <span class={`statut-offre s-${o.statut}`}>{libelleStatut(o.statut)}</span>
+            {autre && <span class="offre-club">{sens === 'envoyee' ? 'Vendeur' : 'Acheteur'} : <NomClub etat={etat} id={autre} lienActif={false} /></span>}
+            <span class={`statut-offre s-${o.statut}`}>{libelleStatut(o.statut, o.reflexion)}</span>
           </div>
-          {o.type !== 'libre' && o.type !== 'pret' && j && <JaugePrix montant={o.montant} valeur={j.valeur} />}
+          {o.type !== 'libre' && o.type !== 'pret' && <JaugePrix montant={o.montant} valeur={j.valeur} />}
           {o.type === 'pret' && <p class="offre-montant">{Math.round((o.pret?.partSalaire ?? 1) * 100)} % du salaire pris en charge{o.pret?.optionAchat ? <small> · option d'achat {montant(o.pret.optionAchat)}</small> : null}</p>}
-          {j && <FaitsJoueur etat={etat} j={j} />}
-          {o.type !== 'pret' && <p class="muet petit-texte">Contrat proposé : {montant(o.salaire)}/an{o.primeSignature ? ` · prime ${montant(o.primeSignature)}` : ''} · {o.duree} saison(s)</p>}
-          <details class="journal-offre"><summary>Historique</summary><ul class="journal">{o.journal.slice(-6).map((l, i) => <li key={i}><small class="muet">{formaterDate(l.jour)}</small> {l.texte}</li>)}</ul></details>
+          {attend && (
+            <div class="offre-attente">
+              <Hourglass size={18} class="ic" />
+              <span><b>Réponse le {formaterDate(o.decision)}</b> ({delaiReponse(o.decision - etat.jour)})</span>
+              {rivaux.length > 0 && (
+                <span class="offre-rivaux">En course avec toi :
+                  {rivaux.map((r) => <span key={r.id} title={etat.clubs[r.acheteur].nom}><Ecusson club={etat.clubs[r.acheteur]} taille={22} /></span>)}
+                </span>
+              )}
+            </div>
+          )}
+          <FaitsJoueur etat={etat} j={j} />
+          {aMoi && sens === 'recue' && <p class="muet petit-texte">Réponds avant le {formaterDate(o.decision)}, sinon l'offre expire.</p>}
+          <button type="button" class={aMoi ? 'offre-bouton' : 'offre-bouton secondaire'} tabIndex={-1}>
+            <MessagesSquare size={17} /> {attend ? 'Voir le dossier' : !aMoi ? 'Voir la discussion' : sens === 'recue' ? 'Voir et négocier' : 'Reprendre la discussion'}
+          </button>
         </div>
       </div>
-
-      {active && sens === 'envoyee' && o.statut === 'contre_club' && (
-        <div class="actions-offre">
-          <p>Le club demande <strong>{montant(o.contreMontant!)}</strong>.</p>
-          <div class="boutons">
-            <button onClick={() => commande({ type: 'repondreOffre', offre: o.id, reponse: 'accepter' })}>Accepter</button>
-            <button class="secondaire" onClick={() => setContre(!contre)}>Proposer un autre montant</button>
-            <button class="danger" onClick={() => commande({ type: 'repondreOffre', offre: o.id, reponse: 'refuser' })}>Abandonner</button>
-          </div>
-          {contre && <div class="contre"><ChampMontant label="Nouveau montant" valeur={montantContre} changer={setMontantContre} /><button onClick={() => commande({ type: 'repondreOffre', offre: o.id, reponse: 'contre', montant: montantContre })}>Envoyer</button></div>}
-        </div>
-      )}
-      {active && sens === 'envoyee' && o.statut === 'contre_joueur' && (
-        <div class="actions-offre">
-          <p>{j?.nom} demande <strong>{montant(o.contreSalaire!)}</strong>/an.</p>
-          <div class="boutons">
-            <button onClick={() => commande({ type: 'repondreOffre', offre: o.id, reponse: 'accepter' })}>Accepter</button>
-            <button class="secondaire" onClick={() => setContre(!contre)}>Proposer un autre salaire</button>
-            <button class="danger" onClick={() => commande({ type: 'repondreOffre', offre: o.id, reponse: 'refuser' })}>Abandonner</button>
-          </div>
-          {contre && <div class="contre"><ChampMontant label="Nouveau salaire (par an)" valeur={salaire} changer={setSalaire} /><button onClick={() => commande({ type: 'repondreOffre', offre: o.id, reponse: 'contre', salaire })}>Envoyer</button></div>}
-        </div>
-      )}
-      {active && sens === 'envoyee' && (o.statut === 'attente_club' || o.statut === 'attente_joueur') && (
-        <button class="secondaire petit" onClick={() => commande({ type: 'retirerOffre', offre: o.id })}>Retirer l'offre</button>
-      )}
-      {active && sens === 'recue' && o.statut === 'attente_club' && (
-        <div class="actions-offre">
-          <p class="muet">Réponds avant le {formaterDate(o.decision)}, sinon l'offre expire.</p>
-          <div class="boutons">
-            <button onClick={() => commande({ type: 'repondreOffre', offre: o.id, reponse: 'accepter' })}>Accepter</button>
-            <button class="secondaire" onClick={() => setContre(!contre)}>Contre-proposition</button>
-            <button class="danger" onClick={() => commande({ type: 'repondreOffre', offre: o.id, reponse: 'refuser' })}>Refuser</button>
-          </div>
-          {contre && <div class="contre"><ChampMontant label="Montant demandé" valeur={montantContre} changer={setMontantContre} /><button onClick={() => commande({ type: 'repondreOffre', offre: o.id, reponse: 'contre', montant: montantContre })}>Envoyer</button></div>}
-        </div>
-      )}
-    </Carte>
+    </section>
   );
 }
 
@@ -212,8 +235,6 @@ function MaListe({ etat, clubId }: { etat: EtatJeu; clubId: string }) {
   );
 }
 
-const MOI_CLUB = (etat: EtatJeu) => etat.managers[MOI].club;
-
 /** Montant de l'offre comparé à la valeur du joueur, en couleur. */
 function JaugePrix({ montant: m, valeur }: { montant: number; valeur: number }) {
   const ratio = valeur > 0 ? m / valeur : 1;
@@ -229,7 +250,7 @@ function JaugePrix({ montant: m, valeur }: { montant: number; valeur: number }) 
 /** Ce qu'il faut savoir d'un joueur pour décider : rôle, saison, contrat. */
 function FaitsJoueur({ etat, j }: { etat: EtatJeu; j: Joueur }) {
   const club = j.clubId ? etat.clubs[j.clubId] : null;
-  const role = !club ? null : club.tactique.titulaires.includes(j.id) ? ['Titulaire', 'vert'] : club.tactique.remplacants.includes(j.id) ? ['Remplaçant', 'orange'] : ['Hors groupe', 'gris'];
+  const role = club ? roleDans(etat, club, j.id) : null;
   const s = j.stats;
   const moyenne = s.matchs ? (s.sommeNotes / s.matchs).toFixed(1) : null;
   return (

@@ -40,17 +40,32 @@ const PROFIL_GARDIEN: Record<CleAttributGardien, number> = { PLO: 1, MAI: -1, PI
 const ORDRE: CleAttribut[] = ['VIT', 'TIR', 'PAS', 'DRI', 'DEF', 'PHY'];
 const ORDRE_GARDIEN: CleAttributGardien[] = ['PLO', 'MAI', 'PIE', 'REF', 'VIT', 'PLA'];
 
-const cache = new Map<string, AttributsCarte>();
+/** Cache par joueur (sans allouer de clé) : recalculé seulement si note, âge, ligne, poste ou bonus d'entraînement changent. */
+interface Entree { note: number; age: number; ligne: Ligne; poste: string; bo: number; a: AttributsCarte; bonus: Partial<Record<Ligne, number>> }
+const cache = new Map<string, Entree>();
+
+/** Empreinte des bonus d'entraînement (sans allouer) : change dès qu'un bonus change. */
+function empreinte(j: Joueur): number {
+  const b = j.bonusAttributs;
+  if (!b) return 0;
+  let h = 0, k = 1;
+  for (const c in b) { h += (b as Record<string, number>)[c] * k; k += 1.618; }
+  return h;
+}
+
+function entree(j: Joueur): Entree {
+  let x = cache.get(j.id);
+  const bo = empreinte(j);
+  if (!x || x.note !== j.note || x.age !== j.age || x.ligne !== j.ligne || x.poste !== j.postes[0] || x.bo !== bo) {
+    if (cache.size > 30000) cache.clear();
+    x = { note: j.note, age: j.age, ligne: j.ligne, poste: j.postes[0], bo, a: calculerAttributs(j), bonus: {} };
+    cache.set(j.id, x);
+  }
+  return x;
+}
 
 export function attributsCarte(j: Joueur): AttributsCarte {
-  const cle = `${j.id}|${j.note}|${j.age}|${j.ligne}|${j.postes[0]}`;
-  let a = cache.get(cle);
-  if (!a) {
-    if (cache.size > 20000) cache.clear();
-    a = calculerAttributs(j);
-    cache.set(cle, a);
-  }
-  return a;
+  return entree(j).a;
 }
 
 function calculerAttributs(j: Joueur): AttributsCarte {
@@ -62,10 +77,10 @@ function calculerAttributs(j: Joueur): AttributsCarte {
     cle === 'VIT' ? -Math.max(0, age - 28) * 1.2 + Math.max(0, 22 - age) * 0.6 : cle === 'PHY' ? (age < 21 ? -(21 - age) * 1.5 : age <= 31 ? 1 : 0) : 0;
   const borne = (x: number) => Math.round(borner(x, 20, 99));
   if (j.ligne === 'G') {
-    return { gardien: true, valeurs: ORDRE_GARDIEN.map((c) => [c, borne(note + PROFIL_GARDIEN[c] + ajustAge(c) + r.normal(0, 2.5))]) };
+    return { gardien: true, valeurs: ORDRE_GARDIEN.map((c) => [c, borne(note + PROFIL_GARDIEN[c] + ajustAge(c) + r.normal(0, 2.5) + (j.bonusAttributs?.[c] ?? 0))]) };
   }
   const profil = PROFILS[j.postes[0]] ?? PROFILS.CM;
-  return { gardien: false, valeurs: ORDRE.map((c) => [c, borne(note + profil[c] + ajustAge(c) + r.normal(0, 3))]) };
+  return { gardien: false, valeurs: ORDRE.map((c) => [c, borne(note + profil[c] + ajustAge(c) + r.normal(0, 3) + (j.bonusAttributs?.[c] ?? 0))]) };
 }
 
 /** Accès direct à un attribut (0-99), utile à la mise en scène du match. */
@@ -90,7 +105,11 @@ const BONUS_MAX = 4;
  * défenseur rapide et costaud, un gardien aux grands réflexes : bonus ; un joueur vieillissant et lent : malus.
  */
 export function bonusProfil(j: Joueur, ligne: Ligne = j.ligne): number {
-  const a = attributsCarte(j);
+  const x = entree(j);
+  return (x.bonus[ligne] ??= calculerBonus(j, x.a, ligne));
+}
+
+function calculerBonus(j: Joueur, a: AttributsCarte, ligne: Ligne): number {
   const v = (c: string) => a.valeurs.find(([k]) => k === c)?.[1] ?? j.note;
   if (ligne === 'G') {
     if (!a.gardien) return 0;

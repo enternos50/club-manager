@@ -1,15 +1,16 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { ArrowLeftRight, Building2, CalendarDays, ClipboardList, Download, House, ChevronLeft, LogOut, Mail, Menu, Newspaper, Play, Save, Trophy, Users } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
-import { actionsEnAttente, formaterDate, nbNonLus, libelleSaison, mercatoOuvert, nbActionsEnAttente } from '@club-manager/engine';
+import { actionsEnAttente, formaterDate, messagesPour, nbNonLus, libelleSaison, mercatoOuvert, nbActionsEnAttente } from '@club-manager/engine';
 import { afficherMessage, fermer, MOI, sauvegarderMaintenant, useJeu } from './jeu/session';
 import { exporter } from './jeu/sauvegarde';
 import { Ecusson, montant } from './ui/commun';
 import { aller, lien, retour, useRoute } from './ui/routeur';
-import { lancerContinuer } from './ui/continuer';
+import { dejaConnus, lancerContinuer, nouveautesVues } from './ui/continuer';
+import { AvancerBarre } from './ui/avancer';
 import { Accueil } from './ecrans/accueil';
 import { NouvellePartie } from './ecrans/nouvelle-partie';
-import { Tableau } from './ecrans/tableau';
+import { ouvrirEtLire, presenter, Tableau } from './ecrans/tableau';
 import { Effectif } from './ecrans/effectif';
 import { FicheJoueur } from './ecrans/joueur';
 import { Tactique } from './ecrans/tactique';
@@ -20,6 +21,9 @@ import { Mercato } from './ecrans/mercato';
 import { EcranClub } from './ecrans/club';
 import { Actualites } from './ecrans/actualites';
 import { EcranBoite } from './ecrans/boite';
+import { EcranEntrainement } from './ecrans/entrainement';
+import { EcranAcademie } from './ecrans/academie';
+import './bureau.css';
 
 type NavItem = [string, string, LucideIcon];
 const NAV: NavItem[] = [
@@ -59,6 +63,17 @@ function Coque() {
   const mercato = mercatoOuvert(e.jour);
   const nonLus = nbNonLus(e, MOI);
 
+  // hauteur réelle de la barre du haut (une ou deux rangées) : le bouton Retour se colle dessous
+  const entete = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = entete.current!;
+    const mesurer = () => document.documentElement.style.setProperty('--entete', `${el.offsetHeight}px`);
+    mesurer();
+    const obs = new ResizeObserver(mesurer);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
   const onContinuer = () => lancerContinuer(route.ecran || 'tableau');
 
   async function quitter() {
@@ -81,13 +96,15 @@ function Coque() {
     case 'club': contenu = <EcranClub id={route.params[0]} moi={route.params[0] === club?.id} />; break;
     case 'actualites': contenu = <Actualites />; break;
     case 'boite': contenu = <EcranBoite id={route.params[0]} />; break;
+    case 'entrainement': contenu = <EcranEntrainement />; break;
+    case 'formation': contenu = <EcranAcademie />; break;
     default: contenu = <Tableau />;
   }
 
   // pages de détail : un bouton « Retour » (page précédente, sinon page parente)
-  const PARENTS: Record<string, string> = { joueur: 'effectif', club: 'classements', match: 'calendrier', boite: 'boite', classements: 'classements', mercato: 'mercato' };
+  const PARENTS: Record<string, string> = { entrainement: 'tactique', formation: 'monclub', joueur: 'effectif', club: 'classements', match: 'calendrier', boite: 'boite', classements: 'classements', mercato: 'mercato' };
   const enDirect = ecran === 'match' && route.query.get('direct') === '1';
-  const detail = ecran === 'joueur' || ecran === 'club' || (ecran === 'match' && !enDirect);
+  const detail = ecran === 'joueur' || ecran === 'club' || ecran === 'entrainement' || ecran === 'formation' || (ecran === 'match' && !enDirect);
   const parent = detail ? PARENTS[ecran] : null;
 
   const lienNav = ([id, libelle, Icone]: NavItem) => (
@@ -100,7 +117,7 @@ function Coque() {
 
   return (
     <div class="coque">
-      <header class="barre-haut">
+      <header class="barre-haut" ref={entete}>
         <a class="identite" href={lien('tableau')}>
           <Ecusson club={club} taille={30} />
           <span>
@@ -116,18 +133,28 @@ function Coque() {
           <button class="icone" title="Exporter la partie" onClick={() => void exporter(e, `club-manager-${libelleSaison(e.saison)}.cmsave`)}><Download size={18} /></button>
           <button class="icone" title="Quitter (menu principal)" onClick={quitter}><LogOut size={18} /></button>
         </span>
-        {club && <span class="solde" title="Trésorerie">{montant(club.finances.solde)}</span>}
-        <button class="continuer" onClick={onContinuer} disabled={occupe}>
-          {occupe ? <span class="roue" /> : null}{occupe ? 'Simulation…' : <>Continuer <Play size={14} class="ic" fill="currentColor" /></>}
-        </button>
+        {club && (
+          <a class="budget" href={lien('monclub')} title="Argent en caisse">
+            <small>Budget</small><strong class={club.finances.solde < 0 ? 'rouge' : ''}>{montant(club.finances.solde)}</strong>
+          </a>
+        )}
+        {mercato ? <AvancerBarre ecran={ecran} /> : (
+          <button class="continuer" onClick={onContinuer} disabled={occupe}>
+            {occupe ? <span class="roue" /> : null}{occupe ? 'Simulation…' : <>Continuer <Play size={14} class="ic" fill="currentColor" /></>}
+          </button>
+        )}
       </header>
 
       <main class="principal">
         {parent !== null && (
-          <button class="retour-haut secondaire petit" onClick={() => retour(parent)}><ChevronLeft size={18} class="ic" /> Retour</button>
+          <div class="retour-barre">
+            <button class="retour-haut" onClick={() => retour(parent)}><ChevronLeft size={22} class="ic" /> Retour</button>
+          </div>
         )}
         {contenu}
       </main>
+
+      {!enDirect && !occupe && <Nouveautes />}
 
       <nav class="nav-bas">
         {NAV.filter(([id]) => NAV_MOBILE.includes(id)).map(lienNav)}
@@ -143,6 +170,42 @@ function Coque() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Fenêtre au centre après un « Continuer » qui apporte du nouveau important. */
+function Nouveautes() {
+  const { etat } = useJeu();
+  const avant = dejaConnus();
+  if (!avant) return null;
+  const neufs = messagesPour(etat!, MOI).filter((m) => !m.lu && !avant.has(m.id) && presenter(m));
+  if (!neufs.length) return null;
+  const voir = () => {
+    nouveautesVues();
+    if (neufs.length === 1) ouvrirEtLire(presenter(neufs[0])!.chemin, neufs);
+    else aller('tableau');
+  };
+  return (
+    <div class="voile voile-nouveau">
+      <div class="modale" role="dialog" aria-modal="true" aria-label="Nouveau">
+        <header><h2>Nouveau</h2></header>
+        <div class="contenu apm-grille une">
+          {neufs.map((m) => {
+            const { Icone, ton, chemin } = presenter(m)!;
+            return (
+              <button class={`apm-carte ton-${ton}`} key={m.id} onClick={() => { nouveautesVues(); ouvrirEtLire(chemin, [m]); }}>
+                <span class="apm-icone"><Icone size={24} /></span>
+                <span class="apm-texte"><strong>{m.sujet}</strong><span>{m.expediteur}</span></span>
+              </button>
+            );
+          })}
+        </div>
+        <footer>
+          <button class="secondaire" onClick={nouveautesVues}>OK</button>
+          <button onClick={voir}>Voir</button>
+        </footer>
+      </div>
     </div>
   );
 }

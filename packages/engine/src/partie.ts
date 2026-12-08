@@ -1,6 +1,7 @@
 /**
  * Création d'une partie à partir des données réelles (data/base-2025-26.json) et des réglages.
  */
+import { arriveeJeunes } from './club/academie';
 import { fixerObjectifs, objectifPour, rangAttendu } from './club/board';
 import { forceReference, meilleureFormation } from './club/compo';
 import { initialiserFinances, primeParticipationEurope } from './club/finances';
@@ -151,6 +152,7 @@ export function creerPartie(base: DonneesBase, configPartielle: Partial<ConfigPa
   creerCompetitionsSaison(etat, saison);
   for (const id of ['LDC', 'LE', 'LC'] as const) for (const c of etat.competitions[id].clubs) primeParticipationEurope(etat, id, c);
   fixerObjectifs(etat);
+  arriveeJeunes(etat, true, true);
   // Dès le 1er juillet, les clubs de l'ordinateur ont déjà mis leurs joueurs en trop sur le marché.
   for (const club of Object.values(etat.clubs)) if (!club.manager) actionVente(etat, club);
   actualite(etat, 'info', base.meta.avertissement);
@@ -233,6 +235,13 @@ export { joueursDuClub, objectifPour };
  */
 export function mettreAJourPartie(etat: EtatJeu): void {
   etat.boite ??= [];
+  etat.scouting ??= {};
+  etat.presse ??= {};
+  for (const c of Object.values(etat.clubs)) {
+    c.academie ??= [];
+    c.tactique.programme ??= 'equilibre';
+    c.tactique.bonusTactique ??= 0;
+  }
   const ia = Object.values(etat.clubs).filter((c) => !c.manager);
   const marcheVide = !ia.some((c) => c.effectif.some((id) => etat.joueurs[id]?.enVente || etat.joueurs[id]?.enPret));
   if (marcheVide) for (const club of ia) actionVente(etat, club);

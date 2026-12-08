@@ -4,6 +4,10 @@
 import { boiteApresMatch, boiteJour } from './boite';
 import { confianceMensuelle, genererOffresEmploi } from './club/board';
 import { meilleureFormation } from './club/compo';
+import { academieHebdo, academieJour, academieNouvelleSaison, arriveeJeunes } from './club/academie';
+import { entrainementHebdo } from './club/entrainement';
+import { presseJour } from './presse';
+import { scoutingHebdo, scoutingMensuel } from './scouting';
 import { financesHebdo, investissementsMensuels, masseSalariale } from './club/finances';
 import { jourFinSaison } from './competitions/calendrier';
 import { dateDe } from './dates';
@@ -28,7 +32,8 @@ export interface RapportJour {
 /** Joue une journée complète du calendrier. */
 export function avancerJour(etat: EtatJeu): RapportJour {
   const d = dateDe(etat.jour);
-  if (d.mois === 7 && d.jour === 1 && etat.jour > 0) nouvelleSaison(etat);
+  if (d.mois === 7 && d.jour === 1 && etat.jour > 0) { nouvelleSaison(etat); academieNouvelleSaison(etat); arriveeJeunes(etat, true); }
+  if (d.mois === 1 && d.jour === 1) arriveeJeunes(etat, false);
   if (d.mois === 1 && d.jour === 1) prolongationsIA(etat);
   if (d.mois === 3 && d.jour === 15) promotionJeunes(etat);
 
@@ -45,10 +50,14 @@ export function avancerJour(etat: EtatJeu): RapportJour {
   if (joues.length) verifierBarrages(etat);
 
   recuperationJour(etat);
+  presseJour(etat);
 
   if (d.jourSemaine === 1) {
     blessuresEntrainement(etat);
     progressionHebdo(etat);
+    entrainementHebdo(etat);
+    academieHebdo(etat);
+    scoutingHebdo(etat);
     financesHebdo(etat);
     mettreAJourValeurs(etat);
     joueursLibresIAHebdo(etat);
@@ -58,6 +67,7 @@ export function avancerJour(etat: EtatJeu): RapportJour {
   if (d.jour === 1) {
     evolutionPotentielMensuelle(etat);
     connaissanceMensuelle(etat);
+    scoutingMensuel(etat);
     confianceMensuelle(etat, (c) => masseSalariale(etat, c));
     genererOffresEmploi(etat, false);
     allegerEffectifsIA(etat);
@@ -65,6 +75,7 @@ export function avancerJour(etat: EtatJeu): RapportJour {
     nettoyerLibres(etat);
     for (const c of Object.values(etat.clubs)) if (!c.manager) c.tactique.formation = meilleureFormation(etat, c);
   }
+  academieJour(etat);
   boiteJour(etat);
   if (etat.jour === jourFinSaison(etat.saison)) finDeSaison(etat);
   const rapport = { jour: etat.jour, matchs: joues };

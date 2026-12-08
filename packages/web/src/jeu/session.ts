@@ -137,9 +137,10 @@ const pause = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /**
  * Avance jusqu'au prochain match du club (joué inclus). S'arrête plus tôt si une décision
- * nous attend (offre reçue, contre-proposition, offre d'emploi).
+ * nous attend (offre reçue, contre-proposition, offre d'emploi, réponse à une de nos offres).
+ * `dureeMax` limite l'avancée en jours (choix « 1 jour » / « 1 semaine » pendant le mercato).
  */
-export async function continuer(): Promise<ResultatAvancee> {
+export async function continuer(dureeMax?: number): Promise<ResultatAvancee> {
   const e = partie();
   if (occupe) return { match: null, arret: null, nouvelleSaison: false };
   occupe = true;
@@ -166,6 +167,8 @@ export async function continuer(): Promise<ResultatAvancee> {
     // Pendant le mercato, on avance au plus d'une semaine pour pouvoir suivre ses négociations.
     const mercatoAuDepart = mercatoOuvert(e.jour) !== null;
     const mesOffres = e.offres.filter((o) => o.acheteur === clubInitial && offreActive(o));
+    const duree = dureeMax ?? (mercatoAuDepart ? 7 : undefined);
+    const enReflexion = new Set(mesOffres.filter((o) => o.reflexion).map((o) => o.id));
     for (let i = 0; i < maxJours; i++) {
       // la veille de notre match, on garde une copie pour pouvoir le rejouer avec nos changements en direct
       if (cible && e.jour === cible.jour) direct = { match: cible.id, avant: structuredClone(e), interventions: [] };
@@ -174,16 +177,34 @@ export async function continuer(): Promise<ResultatAvancee> {
       const finie = mesOffres.find((o) => !offreActive(o));
       if (finie) {
         const nomJ = e.joueurs[finie.joueur]?.nom ?? 'Le joueur';
-        res.arret = finie.statut === 'conclue' ? `${nomJ} a signé chez vous !` : `Votre offre pour ${nomJ} n'a pas abouti.`;
+        const ailleurs = e.joueurs[finie.joueur]?.clubId;
+        res.arret = finie.statut === 'conclue' ? `${nomJ} a signé chez vous !`
+          : enReflexion.has(finie.id) && finie.statut === 'refusee_joueur' && ailleurs && ailleurs !== finie.vendeur && ailleurs !== clubInitial
+            ? `${nomJ} a choisi ${e.clubs[ailleurs].nom}.`
+            : `Votre offre pour ${nomJ} n'a pas abouti.`;
+        break;
+      }
+      // réponse arrivée sur un dossier qui était en réflexion
+      const repondue = mesOffres.find((o) => enReflexion.has(o.id) && !o.reflexion);
+      if (repondue) {
+        const nomJ = e.joueurs[repondue.joueur]?.nom ?? 'le joueur';
+        const vendeur = repondue.vendeur ? e.clubs[repondue.vendeur]?.nom : undefined;
+        res.arret = repondue.statut === 'contre_club' ? `Réponse reçue : ${vendeur ?? 'le club'} fait une contre-proposition pour ${nomJ}.`
+          : repondue.statut === 'contre_joueur' ? `Réponse reçue : ${nomJ} demande mieux.`
+            : repondue.statut === 'attente_joueur' ? `Réponse reçue : ${vendeur ?? 'le club'} est d'accord. Propose un contrat à ${nomJ} !`
+              : `Réponse reçue pour ${nomJ}.`;
         break;
       }
       if (mercatoAuDepart && mercatoOuvert(e.jour) === null) { res.arret = 'Le mercato est fermé.'; break; }
       if (!mercatoAuDepart && mercatoOuvert(e.jour) !== null && e.saison === saison) { res.arret = 'Le mercato est ouvert !'; break; }
-      if (mercatoAuDepart && i >= 6) { res.arret = 'Une semaine de mercato est passée.'; break; }
       if (e.saison !== saison) { res.nouvelleSaison = true; res.arret = `Nouvelle saison ${e.saison}-${String((e.saison + 1) % 100).padStart(2, '0')} !`; break; }
       if ([...importantes()].some((id) => !deja.has(id))) { res.arret = 'Une décision vous attend.'; break; }
       // le club a pu changer (licenciement, nouvel emploi)
       if (moi.club !== clubInitial) { res.arret = 'Votre situation a changé.'; break; }
+      if (duree !== undefined && i + 1 >= duree) {
+        res.arret = duree === 1 ? 'Un jour est passé.' : mercatoAuDepart ? 'Une semaine de mercato est passée.' : 'Une semaine est passée.';
+        break;
+      }
       if (i % 2 === 1) { notifier(); await pause(); }
     }
     if (!res.match && !res.arret && !clubInitial) res.arret = 'Une semaine est passée.';

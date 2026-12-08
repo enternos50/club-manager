@@ -5,9 +5,10 @@
 import { debutSaison, mercatoOuvert } from '../dates';
 import { rng } from '../rng';
 import { actualite, actualiteSiHumain, ajouterALEffectif, enregistrerMouvement, estHumain, formaterMontant, retirerDeLEffectif } from '../util';
-import { boiteOffreRecue } from '../boite';
+import { boiteDossier, boiteOffreRecue } from '../boite';
 import { reponseClubPret, reponseClubTransfert, reponseJoueur, utiliteOffre } from './negociation';
 import { budgetTransferts, margeSalariale } from '../club/finances';
+import { traiterReflexions } from './direct';
 import type { Club, ClubId, EtatJeu, Joueur, Offre, StatutOffre, TempsDeJeu, TypeOffre } from '../types';
 
 export const STATUTS_ACTIFS: StatutOffre[] = ['attente_club', 'contre_club', 'attente_joueur', 'contre_joueur'];
@@ -129,6 +130,13 @@ export function passerAuJoueur(etat: EtatJeu, o: Offre, delai: number): void {
 
 /** Traitement quotidien des offres arrivées à échéance. */
 export function traiterOffres(etat: EtatJeu): void {
+  traiterReflexions(etat);
+  // Club d'accord mais aucun contrat proposé à temps par le manager : le dossier tombe.
+  for (const o of etat.offres) {
+    if (o.statut === 'attente_joueur' && o.dialogue && !o.accordPrincipe && o.decision <= etat.jour && o.vendeur !== null && estHumain(etat, o.acheteur) && o.dialogue.at(-1)?.qui === 'club') {
+      o.statut = 'expiree'; journal(etat, o, 'Aucun contrat proposé au joueur : il est passé à autre chose.'); notifierAcheteur(etat, o);
+    }
+  }
   const aujourdHui = etat.offres.filter((o) => offreActive(o) && o.decision <= etat.jour);
   // 1. Décisions des clubs vendeurs (gérés par l'ordinateur), offres concurrentes ensemble.
   const parJoueur = new Map<string, Offre[]>();
@@ -191,6 +199,16 @@ function decisionJoueur(etat: EtatJeu, offres: Offre[]): void {
   if (offres.some((o) => o.type !== 'libre') && !mercatoOuvert(etat.jour)) return;
   // Le joueur compare toutes les offres que les clubs ont acceptées.
   const classees = offres.map((o) => ({ o, u: utiliteOffre(etat, o) })).sort((a, b) => b.u - a.u);
+  // Un manager a trouvé un accord : le joueur choisit entre lui et les concurrents qui lui conviennent.
+  if (offres.some((o) => o.accordPrincipe)) {
+    const note = (x: { o: Offre; u: number }) => (x.o.accordPrincipe ? Math.max(0, x.u) : x.u);
+    const [choix, ...perdants] = classees.filter((x) => note(x) >= 0).sort((a, b) => note(b) - note(a));
+    for (const { o } of [...perdants, ...classees.filter((x) => note(x) < 0)]) {
+      o.statut = 'refusee_joueur'; journal(etat, o, `${j.nom} a choisi ${etat.clubs[choix.o.acheteur].nom}.`); notifierAcheteur(etat, o);
+    }
+    conclure(etat, choix.o);
+    return;
+  }
   const [premiere, ...autres] = classees;
   for (const { o } of autres) {
     o.statut = 'refusee_joueur'; journal(etat, o, `${j.nom} a choisi un autre club.`); notifierAcheteur(etat, o);
@@ -210,6 +228,7 @@ function decisionJoueur(etat: EtatJeu, offres: Offre[]): void {
 function notifierAcheteur(etat: EtatJeu, o: Offre): void {
   const acheteur = etat.clubs[o.acheteur];
   if (!acheteur.manager) return;
+  boiteDossier(etat, o, acheteur.manager);
   const derniere = o.journal[o.journal.length - 1];
   if (derniere) actualite(etat, 'offre', `${etat.joueurs[o.joueur].nom} : ${derniere.texte}`, [acheteur.id], acheteur.manager);
 }
@@ -250,6 +269,7 @@ export function conclure(etat: EtatJeu, o: Offre): void {
   }
   journal(etat, o, 'Accord conclu !');
   notifierAcheteur(etat, o);
+  if (vendeur?.manager) boiteDossier(etat, o, vendeur.manager);
   // Les autres offres pour ce joueur deviennent caduques.
   for (const x of etat.offres) if (x !== o && x.joueur === j.id && offreActive(x)) { x.statut = 'expiree'; journal(etat, x, 'Le joueur a signé ailleurs.'); notifierAcheteur(etat, x); }
 }

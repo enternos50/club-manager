@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { Ambulance, CircleCheck, CircleDot, CircleX, Goal, RefreshCw, Star } from 'lucide-preact';
+import { Ambulance, CircleCheck, CircleDot, CircleX, Clapperboard, Goal, RefreshCw, Star } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
 import { coteAvantMatch, formaterDate, type EtatJeu, type EvenementMatch, type Match } from '@club-manager/engine';
 import { intervenir, matchModifiable, MOI, useJeu } from '../jeu/session';
@@ -7,6 +7,7 @@ import { Carte, Ecusson, NoteMatch, nomCompetition, Vide } from '../ui/commun';
 import { pourcent } from '../ui/aides';
 import { aller, lien } from '../ui/routeur';
 import { Match2D } from '../match2d/Match2D';
+import { Relecture } from '../match2d/Relecture';
 
 export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
   const { etat } = useJeu();
@@ -100,8 +101,9 @@ function Pronostic({ etat, m }: { etat: EtatJeu; m: Match }) {
 const ICONES: Partial<Record<EvenementMatch['type'], LucideIcon>> = { but: CircleDot, blessure: Ambulance, remplacement: RefreshCw, poteau: Goal };
 
 function Chronologie({ etat, m, evts }: { etat: EtatJeu; m: Match; evts: EvenementMatch[] }) {
+  const [revoir, setRevoir] = useState<EvenementMatch | null>(null);
   const nom = (id?: string) => (id ? etat.joueurs[id]?.nom ?? '?' : '');
-  const affiches = evts.filter((ev) => ev.type in ICONES).sort((a, b) => a.minute - b.minute);
+  const affiches = evts.filter((ev) => ev.type in ICONES || ev.type === 'jaune' || ev.type === 'rouge' || (ev.type === 'penalty' && !ev.reussi)).sort((a, b) => a.minute - b.minute);
   const tab = evts.filter((ev) => ev.type === 'tab');
   if (!affiches.length && !tab.length) return <p class="muet">Rien à signaler pour l'instant.</p>;
   return (
@@ -110,14 +112,19 @@ function Chronologie({ etat, m, evts }: { etat: EtatJeu; m: Match; evts: Eveneme
         {affiches.map((ev, i) => (
           <li key={i} class={ev.club === m.dom ? 'gauche' : 'droite'}>
             <span class="min">{ev.minute}'</span>
-            <span>{(() => { const I = ICONES[ev.type]!; return <I size={16} class="ic" />; })()} {ev.type === 'remplacement'
+            <span>{ev.type === 'jaune' || ev.type === 'rouge' ? <i class={`carton ${ev.type}`} /> : ev.type === 'penalty' ? <CircleX size={16} class="ic rouge" /> : (() => { const I = ICONES[ev.type]!; return <I size={16} class="ic" />; })()} {ev.type === 'remplacement'
               ? <>{nom(ev.joueur)} <small class="muet">remplace {nom(ev.remplace)}</small></>
-              : ev.type === 'but' ? <><strong>{nom(ev.joueur)}</strong>{ev.passeur && <small class="muet"> (passe de {nom(ev.passeur)})</small>}</>
+              : ev.type === 'but' ? <><strong>{nom(ev.joueur)}</strong>{ev.penalty ? <small class="muet"> (penalty)</small> : ev.passeur && <small class="muet"> (passe de {nom(ev.passeur)})</small>}</>
                 : ev.type === 'poteau' ? <>Poteau pour {nom(ev.joueur)}</>
-                  : <>{nom(ev.joueur)} se blesse</>}</span>
+                  : ev.type === 'jaune' ? <>Carton jaune pour {nom(ev.joueur)}</>
+                    : ev.type === 'rouge' ? <>{nom(ev.joueur)} est expulsé{ev.secondeJaune ? <small class="muet"> (deuxième jaune)</small> : ''}</>
+                      : ev.type === 'penalty' ? <>Penalty raté par {nom(ev.joueur)}</>
+                        : <>{nom(ev.joueur)} se blesse</>}</span>
+            {ev.type === 'but' && m.joue && <button class="petit secondaire btn-revoir" onClick={() => setRevoir(ev)} aria-label={`Revoir le but de ${nom(ev.joueur)}`}><Clapperboard size={14} /> Revoir</button>}
           </li>
         ))}
       </ul>
+      {revoir && <Relecture etat={etat} m={m} ev={revoir} fermer={() => setRevoir(null)} />}
       {tab.length > 0 && (
         <>
           <h4>Tirs au but</h4>
@@ -137,6 +144,11 @@ function Stats({ m }: { m: Match }) {
     ['Occasions cadrées', compte(m.dom, ['but', 'arret']), compte(m.ext, ['but', 'arret'])],
     ['Poteaux', compte(m.dom, ['poteau']), compte(m.ext, ['poteau'])],
   ];
+  if (m.evenements.some((ev) => ev.type === 'jaune' || ev.type === 'rouge' || ev.type === 'penalty')) {
+    lignes.push(['Cartons jaunes', compte(m.dom, ['jaune']), compte(m.ext, ['jaune'])]);
+    lignes.push(['Cartons rouges', compte(m.dom, ['rouge']), compte(m.ext, ['rouge'])]);
+    lignes.push(['Penalties obtenus', compte(m.dom, ['penalty']), compte(m.ext, ['penalty'])]);
+  }
   if (m.cotes) lignes.push(['Chances avant match (%)', Math.round(m.cotes[0] * 100), Math.round(m.cotes[2] * 100)]);
   return (
     <table class="table stats">

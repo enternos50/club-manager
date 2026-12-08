@@ -3,12 +3,12 @@
  * blessures, prolongation et tirs au but, notes des joueurs, fatigue, forme, moral.
  */
 import { compoAuto, forceEquipe, lignesDesTitulaires, noteEffective, validerCompo, type Force } from '../club/compo';
-import { attribut } from '../joueurs/attributs';
+import { attribut, attributsCarte } from '../joueurs/attributs';
 import { blesser, probaBlessureMatch } from '../joueurs/blessures';
-import { ENERGIE, MATCH, STYLES } from '../reglages';
+import { DISCIPLINE, ENERGIE, MATCH, STYLES } from '../reglages';
 import { borner, rng, type Rng } from '../rng';
-import { moyenne } from '../util';
-import type { Club, EtatJeu, EvenementMatch, Intervention, Joueur, JoueurId, Ligne, Match } from '../types';
+import { actualiteSiHumain, moyenne } from '../util';
+import type { Club, EtatJeu, EvenementMatch, Formation, Intervention, Joueur, JoueurId, Ligne, Match, Style } from '../types';
 
 export function lambdas(fd: Force, fe: Force, neutre: boolean): [number, number] {
   const bd = neutre ? MATCH.baseNeutre : MATCH.baseDomicile;
@@ -47,6 +47,10 @@ interface Equipe {
   entree: Record<JoueurId, number>;
   sortie: Record<JoueurId, number>;
   changements: number;
+  formation: Formation;
+  style: Style;
+  /** joueurs expulsés, non remplacés */
+  exclus: number;
 }
 
 /** Prépare la composition d'un club pour le match (automatique pour l'ordinateur). */
@@ -62,6 +66,7 @@ export function preparerEquipe(etat: EtatJeu, club: Club): Equipe {
   return {
     club, force: forceEquipe(etat, t.titulaires, t.formation, t.style), titulaires: [...t.titulaires], lignes,
     remplacants: [...t.remplacants], entree, sortie: {}, changements: 0,
+    formation: t.formation, style: t.style, exclus: 0,
   };
 }
 
@@ -80,6 +85,13 @@ function remplacer(etat: EtatJeu, e: Equipe, sortant: JoueurId, minute: number, 
   e.lignes[entrant] = l;
   e.changements++;
   evts.push({ minute, type: 'remplacement', club: e.club.id, joueur: entrant, remplace: sortant });
+}
+
+/** Force de l'équipe avec les joueurs donnés ; en infériorité numérique, chaque joueur compte à sa vraie ligne. */
+function forceActuelle(etat: EtatJeu, e: Equipe, ids: JoueurId[]): Force {
+  return e.exclus > 0
+    ? forceEquipe(etat, ids, e.formation, e.style, ids.map((id) => e.lignes[id]), e.exclus)
+    : forceEquipe(etat, ids, e.formation, e.style);
 }
 
 /** Choix pondéré d'un joueur sur le terrain : ligne, puis moitié note globale, moitié attribut clé (TIR pour marquer, PAS pour la passe). */
@@ -164,11 +176,71 @@ export function simulerMatch(etat: EtatJeu, m: Match): void {
     const ordre = voulus.filter((id) => onze.includes(id)).concat(onze.filter((id) => !voulus.includes(id)));
     const lignesF = lignesDesTitulaires(iv.formation);
     ordre.forEach((id, i) => { e.lignes[id] = lignesF[i] ?? etat.joueurs[id].ligne; });
-    e.force = forceEquipe(etat, ordre, iv.formation, iv.style);
+    e.formation = iv.formation; e.style = iv.style;
+    e.force = forceActuelle(etat, e, ordre);
     [ld, le] = lambdas(dom.force, ext.force, m.neutre);
   };
 
   const buts: [number, number] = [0, 0];
+  const jaunesMatch = new Set<JoueurId>();
+
+  /** Joueur fautif : plutôt défenseur ou milieu, plutôt costaud, un peu moins s'il est déjà averti. */
+  const choisirFautif = (rd: Rng, e: Equipe, minute: number): JoueurId | undefined => {
+    const ids = surLeTerrain(e, minute).filter((id) => e.lignes[id] !== 'G');
+    if (!ids.length) return undefined;
+    return rd.choisirPondere(ids, (id) => {
+      const j = etat.joueurs[id];
+      return DISCIPLINE.poidsLigneJaune[e.lignes[id]] * (1 + Math.max(0, attribut(j, 'PHY') - 60) / 60) * (1 + Math.max(0, 70 - attribut(j, 'DEF')) / 100) * (jaunesMatch.has(id) ? 0.3 : 1);
+    });
+  };
+
+  const expulser = (e: Equipe, id: JoueurId, minute: number) => {
+    e.sortie[id] = minute;
+    e.exclus++;
+    e.force = forceActuelle(etat, e, surLeTerrain(e, minute));
+    [ld, le] = lambdas(dom.force, ext.force, m.neutre);
+  };
+
+  /** Carton jaune ; le deuxième du match devient un rouge. */
+  const jaune = (e: Equipe, id: JoueurId, minute: number) => {
+    evts.push({ minute, type: 'jaune', club: e.club.id, joueur: id });
+    if (jaunesMatch.has(id)) {
+      evts.push({ minute, type: 'rouge', club: e.club.id, joueur: id, secondeJaune: true });
+      expulser(e, id, minute);
+    } else jaunesMatch.add(id);
+  };
+  const rouge = (e: Equipe, id: JoueurId, minute: number) => {
+    evts.push({ minute, type: 'rouge', club: e.club.id, joueur: id });
+    expulser(e, id, minute);
+  };
+
+  const discipline = (minute: number) => {
+    const rd = rng(etat.graine, 'match', m.id, 'discipline', minute);
+    equipes.forEach((e, k) => {
+      const adv = equipes[1 - k];
+      const lPropre = k === 0 ? ld : le, lAdv = k === 0 ? le : ld;
+      const pj = (DISCIPLINE.jaunesParMatch / 180) * DISCIPLINE.facteurStyle[e.style] * Math.pow(lAdv / 1.3, 0.3);
+      if (rd.chance(pj)) { const id = choisirFautif(rd, e, minute); if (id) jaune(e, id, minute); }
+      if (rd.chance(DISCIPLINE.rougesDirectsParMatch / 180)) { const id = choisirFautif(rd, e, minute); if (id) rouge(e, id, minute); }
+      // penalty accordé à cette équipe
+      if (rd.chance((DISCIPLINE.penaltiesParMatch / 180) * Math.pow(lPropre / 1.3, 0.5))) {
+        const tireurs = surLeTerrain(e, minute).filter((id) => e.lignes[id] !== 'G');
+        const tireur = tireurs.sort((a, b) => attribut(etat.joueurs[b], 'TIR') - attribut(etat.joueurs[a], 'TIR') || etat.joueurs[b].note - etat.joueurs[a].note)[0];
+        const fautif = choisirFautif(rd, adv, minute);
+        const gardienId = surLeTerrain(adv, minute).find((id) => adv.lignes[id] === 'G');
+        if (tireur && fautif) {
+          const ref = gardienId ? (attributsCarte(etat.joueurs[gardienId]).valeurs.find(([c]) => c === 'REF')?.[1] ?? 70) : 20;
+          const p = borner(DISCIPLINE.conversionPenalty + (attribut(etat.joueurs[tireur], 'TIR') - ref) / 300, 0.55, 0.92);
+          const reussi = rd.chance(p);
+          evts.push({ minute, type: 'penalty', club: e.club.id, joueur: tireur, fautif, reussi });
+          if (reussi) { evts.push({ minute, type: 'but', club: e.club.id, joueur: tireur, penalty: true }); buts[k]++; }
+          if (rd.chance(DISCIPLINE.rougeSurPenalty)) rouge(adv, fautif, minute);
+          else if (rd.chance(DISCIPLINE.jauneSurPenalty)) jaune(adv, fautif, minute);
+        }
+      }
+    });
+  };
+
   const jouer = (de: number, a: number) => {
     for (let minute = de; minute <= a; minute++) {
       for (const iv of interventions) if (iv.minute === minute) appliquerIntervention(iv, minute);
@@ -205,6 +277,7 @@ export function simulerMatch(etat: EtatJeu, m: Match): void {
           if (joueur) evts.push({ minute, type: r.choisir(['occasion', 'arret', 'arret', 'poteau'] as const), club: e.club.id, joueur });
         }
       });
+      discipline(minute);
     }
   };
 
@@ -232,7 +305,46 @@ export function simulerMatch(etat: EtatJeu, m: Match): void {
     appliquerApresMatch(etat, r, m, e, bp, bc, dureeMatch);
   }
   for (const id of blesses) blesser(etat, etat.joueurs[id], rng(etat.graine, 'blessure', m.id, id), 'match');
+  appliquerSuspensions(etat, m, [dom.club, ext.club]);
 }
+
+/** Suspensions : décompte pour les absents, puis sanctions de ce match (rouge direct 1 à 3 matchs, 2e jaune 1 match, cumul de jaunes). */
+function appliquerSuspensions(etat: EtatJeu, m: Match, clubs: Club[]): void {
+  for (const c of clubs) {
+    for (const id of c.effectif) {
+      const j = etat.joueurs[id];
+      if (j?.suspension && j.suspension > 0) j.suspension--;
+    }
+  }
+  const r = rng(etat.graine, 'match', m.id, 'suspensions');
+  const jaunes = new Map<JoueurId, number>();
+  const secondes = new Set<JoueurId>();
+  for (const ev of m.evenements) {
+    if (!ev.joueur || !etat.joueurs[ev.joueur]) continue;
+    const j = etat.joueurs[ev.joueur];
+    if (ev.type === 'jaune') { j.stats.jaunes = (j.stats.jaunes ?? 0) + 1; jaunes.set(ev.joueur, (jaunes.get(ev.joueur) ?? 0) + 1); }
+    if (ev.type === 'rouge') {
+      j.stats.rouges = (j.stats.rouges ?? 0) + 1;
+      if (ev.secondeJaune) { secondes.add(ev.joueur); j.suspension = Math.max(j.suspension ?? 0, 1); }
+      else j.suspension = Math.max(j.suspension ?? 0, r.choisirPondere([1, 2, 3], (n) => (n === 1 ? 70 : n === 2 ? 22 : 8)));
+      const n = j.suspension ?? 1;
+      actualiteSiHumain(etat, 'carton', `${j.nom} est expulsé${ev.secondeJaune ? ' (deuxième jaune)' : ''} et manquera ${n} match${n > 1 ? 's' : ''}.`, [ev.club]);
+    }
+  }
+  for (const [id, n] of jaunes) {
+    const j = etat.joueurs[id];
+    // un deuxième jaune qui devient rouge n'entre pas dans le cumul
+    const comptes = secondes.has(id) ? n - 1 : n;
+    if (comptes <= 0) continue;
+    j.cumulJaunes = (j.cumulJaunes ?? 0) + comptes;
+    if (j.cumulJaunes >= DISCIPLINE.jaunesPourSuspension) {
+      j.cumulJaunes = 0;
+      j.suspension = Math.max(j.suspension ?? 0, 1);
+      actualiteSiHumain(etat, 'carton', `${j.nom} est suspendu un match (cumul de cartons jaunes).`, j.clubId ? [j.clubId] : []);
+    }
+  }
+}
+
 
 function appliquerApresMatch(etat: EtatJeu, r: Rng, m: Match, e: Equipe, bp: number, bc: number, duree: number): void {
   const resultat = bp > bc ? 1 : bp < bc ? -1 : 0;
@@ -250,6 +362,12 @@ function appliquerApresMatch(etat: EtatJeu, r: Rng, m: Match, e: Equipe, bp: num
     const minutes = Math.max(1, (e.sortie[id] ?? duree) - e.entree[id]);
     const l = e.lignes[id];
     let note = 6.3 + 0.4 * resultat + 0.9 * (buts[id] ?? 0) + 0.5 * (passes[id] ?? 0) + (j.note - moyenneEquipe) / 20 + r.normal(0, 0.4);
+    for (const ev of m.evenements) {
+      if (ev.joueur !== id) continue;
+      if (ev.type === 'jaune') note -= 0.2;
+      else if (ev.type === 'rouge') note -= 1.2;
+      else if (ev.type === 'penalty' && !ev.reussi) note -= 0.5;
+    }
     if ((l === 'G' || l === 'D') && bc === 0) note += 0.5;
     if (l === 'G' || l === 'D') note += 0.2 - 0.25 * bc;
     note = borner(Math.round(note * 10) / 10, 3, 10);

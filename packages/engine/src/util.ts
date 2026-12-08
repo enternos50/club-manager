@@ -10,11 +10,11 @@ export function noteArrondie(j: Joueur): number {
 }
 
 export function disponible(j: Joueur, jour: number): boolean {
-  return !j.blessure || j.blessure.jusqua <= jour;
+  return (!j.blessure || j.blessure.jusqua <= jour) && !(j.suspension && j.suspension > 0);
 }
 
 export function nouvellesStats(saison: number, clubId: ClubId | null): StatsSaison {
-  return { saison, clubId, matchs: 0, titularisations: 0, minutes: 0, buts: 0, passes: 0, sommeNotes: 0, blessures: 0 };
+  return { saison, clubId, matchs: 0, titularisations: 0, minutes: 0, buts: 0, passes: 0, sommeNotes: 0, blessures: 0, jaunes: 0, rouges: 0 };
 }
 
 export function actualite(etat: EtatJeu, type: string, texte: string, clubs: ClubId[] = [], prive: ManagerId | null = null): void {
