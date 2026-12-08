@@ -55,6 +55,15 @@ describe('commandes du manager', () => {
     expect(etat2.joueurs[j2.id].contrat!.fin).toBe(etat2.saison + 4);
   });
 
+  it('prolonger ne raccourcit jamais un contrat', () => {
+    const etat = cloner(etatBase);
+    const j = etat.joueurs[etat.clubs[PSG].effectif[5]];
+    j.contrat!.fin = etat.saison + 3;
+    const res = appliquerCommande(etat, 'm1', { type: 'prolonger', joueur: j.id, salaire: j.contrat!.salaire * 4, duree: 1 });
+    expect(res.ok).toBe(false);
+    expect(j.contrat!.fin).toBe(etat.saison + 3);
+  });
+
   it('une offre de prolongation trop basse se discute avant la rupture', () => {
     const etat = cloner(etatBase);
     const j = etat.joueurs[etat.clubs[PSG].effectif[5]];

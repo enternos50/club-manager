@@ -248,3 +248,10 @@ empreinte des bonus d'entraînement. typecheck OK, 173 tests OK, build OK. Reste
 - Corrigé : un changement en direct n’annule plus les actions faites entre-temps (commandes rejouées).
 - « Match qui repart de zéro à 45 min » : non reproduit (rechargement et retour à la mi-temps testés).
 - Reste à essayer : glisser-déposer au doigt sur un vrai téléphone ; animations et sons d’une finale.
+
+## Partie test du 2026-12-08 (rapport d’un joueur débutant)
+- Corrigé : prolongation qui raccourcissait un contrat, date pendant le direct, page Tactique pendant un match, message
+  « Composition modifiée » quand un absent est remplacé, réponse de l’agent aux « conditions », liens Finances / Direction,
+  cotes à l’extérieur, adversaire des derniers résultats, postes de l’académie, sigle du score, « Continuer » après un accord.
+- Restent (confort) : filtre « dans mes moyens » au mercato, écran d’avant-match, affichage téléphone du mercato et des
+  classements, retour après une réponse à la presse ; des joueurs 76-81 libres à vérifier.

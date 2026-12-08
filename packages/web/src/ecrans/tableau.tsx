@@ -108,9 +108,9 @@ export function Tableau() {
           <a class="tuile" href={lien(club.ligue ? `classements/${club.ligue}` : 'classements')}>
             <span class="t-titre">Classement</span>
             <strong class="t-chiffre">{rang ? `${rang}${rang === 1 ? 'er' : 'e'}` : '—'}</strong>
-            <span class="t-sous">{ligne && ligne.j > 0 ? `${ligne.pts} pts · ${ligne.j} matchs` : club.ligue ? nomCompetition(e, club.ligue) : ''}</span>
+            <span class="t-sous">{ligne && ligne.j > 0 ? `${ligne.pts} pts · ${ligne.j} match${ligne.j > 1 ? 's' : ''}` : club.ligue ? nomCompetition(e, club.ligue) : ''}</span>
           </a>
-          <a class="tuile" href={lien('club')}>
+          <a class="tuile" href={lien('monclub')}>
             <span class="t-titre">Finances</span>
             <strong class="t-chiffre">{montant(club.finances.solde)}</strong>
             <span class="t-sous">en caisse</span>
@@ -121,7 +121,7 @@ export function Tableau() {
             <span class="t-sous">{(club.academie?.length ?? 0) > 0 ? `${club.academie!.length} jeune${club.academie!.length > 1 ? 's' : ''} à l'académie` : 'Programme de la semaine'}</span>
           </a>
           {man.objectif && (
-            <a class="tuile t-large" href={lien('club')}>
+            <a class="tuile t-large" href={lien('monclub')}>
               <span class="t-titre">Direction</span>
               <strong class="t-chiffre t-moyen">{man.objectif.libelle}</strong>
               <span class="t-jauge"><i style={{ width: `${Math.round(man.confiance)}%`, background: man.confiance >= 60 ? '#3ddc84' : man.confiance >= 30 ? '#ffb84d' : '#ff6b6b' }} /></span>
@@ -144,6 +144,7 @@ export function Tableau() {
                   <Ecusson club={e.clubs[adv]} taille={30} />
                   <strong>{scoreTexte(m)}</strong>
                   <span>{r === 'V' ? 'Victoire' : r === 'N' ? 'Nul' : 'Défaite'}</span>
+                  <small>{m.dom === club.id ? 'vs' : 'à'} {e.clubs[adv].court}</small>
                 </a>
               );
             })}
@@ -384,12 +385,13 @@ function ProchainMatch({ etat, m, club }: { etat: EtatJeu; m: Match; club: strin
         ))}
       </div>
       <div class="tm-chances" title="Chances avant le match">
+        {/* même sens que l'affiche : l'équipe à domicile à gauche */}
         <div class="barre-cotes">
-          <i class="c-v" style={{ width: `${(dom ? v : d) * 100}%` }} />
+          <i class={dom ? 'c-v' : 'c-d'} style={{ width: `${v * 100}%` }} />
           <i class="c-n" style={{ width: `${n * 100}%` }} />
-          <i class="c-d" style={{ width: `${(dom ? d : v) * 100}%` }} />
+          <i class={dom ? 'c-d' : 'c-v'} style={{ width: `${d * 100}%` }} />
         </div>
-        <p><span class="c-v">Victoire {pourcent(dom ? v : d)}</span><span class="c-n">Nul {pourcent(n)}</span><span class="c-d">Défaite {pourcent(dom ? d : v)}</span></p>
+        <p><span class={dom ? 'c-v' : 'c-d'}>{dom ? 'Victoire' : 'Défaite'} {pourcent(v)}</span><span class="c-n">Nul {pourcent(n)}</span><span class={dom ? 'c-d' : 'c-v'}>{dom ? 'Défaite' : 'Victoire'} {pourcent(d)}</span></p>
       </div>
     </div>
   );

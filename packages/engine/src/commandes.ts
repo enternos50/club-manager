@@ -145,6 +145,7 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       if (!j || !j.contrat || j.pret) return erreur('Impossible de prolonger ce joueur.');
       if (j.refusNegociationJusqua > etat.jour) return erreur(`${j.nom} refuse de discuter pour le moment.`);
       if (cmd.duree < 1 || cmd.duree > 5) return erreur('Durée invalide (1 à 5 saisons).');
+      if (etat.saison + cmd.duree < j.contrat.fin) return erreur(`Son contrat court déjà jusqu'en ${j.contrat.fin + 1} : propose une durée au moins aussi longue.`);
       const rep = reponseProlongation(etat, j, club, cmd.salaire, cmd.duree);
       if (rep.type === 'accepte') {
         j.contrat = { ...j.contrat, salaire: Math.round(cmd.salaire), fin: etat.saison + cmd.duree };

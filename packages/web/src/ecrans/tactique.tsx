@@ -6,7 +6,8 @@ import {
 } from '@club-manager/engine';
 import { afficherMessage, commande, MOI, useJeu } from '../jeu/session';
 import { cote, poste, Vide } from '../ui/commun';
-import { lien, retour } from '../ui/routeur';
+import { aller, lien, retour } from '../ui/routeur';
+import { matchEnDirect } from '../ui/direct-en-cours';
 import './tactique.css';
 
 const FORMATIONS: Formation[] = ['4-4-2', '4-3-3', '3-5-2', '5-3-2', '4-5-1'];
@@ -80,6 +81,15 @@ export function Tactique() {
   const [choisi, setChoisi] = useState<string | null>(null);
   const { glisse, appuyer, ignorerClic } = useGlisser(echanger);
   if (!clubId) return <Vide>Tu n'as pas de club.</Vide>;
+  const live = matchEnDirect();
+  if (live) {
+    return (
+      <div class="pile">
+        <Vide>Un match est en cours : change ta tactique avec le bouton « Tactique » du direct.</Vide>
+        <button onClick={() => aller(`match/${live}?direct=1`)}>Reprendre le match</button>
+      </div>
+    );
+  }
   const club = e.clubs[clubId];
   const t = club.tactique;
   const valide = t.titulaires.length === 11 && t.titulaires.every((id) => e.joueurs[id]?.clubId === clubId);

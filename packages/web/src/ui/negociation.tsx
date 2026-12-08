@@ -406,7 +406,7 @@ export function Negociation({ joueurId, offreId, fermer }: { joueurId: string; o
       {accordVente && (
         <div class="accord">
           <Handshake size={30} />
-          <div><strong>Accord avec {noms.club} !</strong><p>{o!.type === 'pret' ? 'Prêt accepté' : montant(o!.montant)}. {j.nom} donne sa réponse sous peu : clique sur « Continuer ».</p></div>
+          <div><strong>Accord avec {noms.club} !</strong><p>{o!.type === 'pret' ? 'Prêt accepté' : montant(o!.montant)}. {j.nom} donne sa réponse sous peu : avance le temps.</p></div>
           <button class="secondaire" onClick={fermer}>Fermer</button>
         </div>
       )}
@@ -596,7 +596,9 @@ export function Prolongation({ joueurId, fermer }: { joueurId: string; fermer: (
   const [ancien] = useState(() => j.contrat?.salaire ?? 0);
   const demande = salaireDemande(e, j, club);
   const [salaire, setSalaire] = useState(() => Math.max(ancien, demande));
-  const [duree, setDuree] = useState(j.age >= 32 ? 1 : j.age >= 29 ? 2 : 3);
+  // jamais plus court que le contrat actuel
+  const [minimum] = useState(() => Math.max(1, (j.contrat?.fin ?? e.saison) - e.saison));
+  const [duree, setDuree] = useState(() => Math.min(5, Math.max(minimum, j.age >= 32 ? 1 : j.age >= 29 ? 2 : 3)));
   const [repliques, setRepliques] = useState<Replique[]>([{ qui: 'joueur', texte: 'Vous vouliez parler de mon contrat ?' }]);
   const [contre, setContre] = useState<number | null>(null);
   const [fin, setFin] = useState<'signe' | 'refuse' | null>(null);
@@ -644,7 +646,7 @@ export function Prolongation({ joueurId, fermer }: { joueurId: string; fermer: (
             <Patience nom="du joueur" valeur={j.patienceProlongation && j.patienceProlongation.jusqua > e.jour ? j.patienceProlongation.reste : PATIENCE_MAX} />
             <ReglageMontant label="Salaire par an" valeur={salaire} changer={setSalaire}
               max={Math.max(demande * 3, ancien * 2, (contre ?? 0) * 1.3, 2e5)} reference={['Estimation', demande]} />
-            <Segments label="Durée" valeur={duree} changer={setDuree} choix={DUREES} />
+            <Segments label={`Nouveau contrat jusqu'en ${e.saison + duree + 1}`} valeur={duree} changer={setDuree} choix={DUREES.filter(([d]) => d >= minimum)} />
             <BandeauBudget etat={e} clubId={clubId} apres={{ transferts: b.transferts, salaires: b.salaires - (salaire - ancien) }} />
             <div class="neg-actions">
               <button class="gros" onClick={() => proposer(salaire)}><Send size={18} /> Proposer</button>

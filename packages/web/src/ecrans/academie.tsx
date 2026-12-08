@@ -7,7 +7,7 @@ import {
   type AvisJeune, type EtatJeu, type JeuneAcademie,
 } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
-import { Barre, Carte, montant, Note, Vide } from '../ui/commun';
+import { Barre, Carte, montant, Note, Vide, poste } from '../ui/commun';
 import './academie.css';
 
 const AVIS: Record<AvisJeune, [string, string, LucideIcon]> = {
@@ -60,7 +60,7 @@ function Jeune({ etat, y, cout, niveau }: { etat: EtatJeu; y: JeuneAcademie; cou
         <Note n={y.note} />
         <div>
           <strong>{y.nom}</strong>
-          <small class="muet">{y.postes[0] ?? y.ligne} · {y.age} ans · {nationaliteFr(y.nationalite)}{y.enPret ? ' · prêté' : ''}</small>
+          <small class="muet">{poste(y)} · {y.age} ans · {nationaliteFr(y.nationalite)}{y.enPret ? ' · prêté' : ''}</small>
         </div>
         <div class="aca-pot"><small class="muet">Potentiel estimé</small><strong>{est.min === est.max ? est.min : `${est.min} – ${est.max}`}</strong></div>
       </div>

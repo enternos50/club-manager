@@ -133,7 +133,7 @@ function Coque() {
           <i class="blason"><Ecusson club={club} taille={26} /></i>
           <span>
             <strong>{club?.nom ?? 'Sans club'}</strong>
-            <small>{formaterDate(e.jour, true)}{club?.ligue ? ` · ${nomCompetition(e, club.ligue)}` : ''}<em class="cache-mobile"> · {libelleSaison(e.saison)}{mercato ? ' · mercato ouvert' : ''}</em></small>
+            <small>{formaterDate((live && e.matchs[live]?.jour) || e.jour, true)}{club?.ligue ? ` · ${nomCompetition(e, club.ligue)}` : ''}<em class="cache-mobile"> · {libelleSaison(e.saison)}{mercato ? ' · mercato ouvert' : ''}</em></small>
           </span>
         </a>
         <nav class="nav-haut">

@@ -207,7 +207,7 @@ export function Match2D({ etat, m, titre, monClub, modifiable, onMinute, onPasse
     const club = s.equipes[e].club;
     const [c1, c2] = couleurs[e];
     const nomClub = <span class="m2d-nom"><span class="long">{club.nom}</span><span class="bref">{club.court}</span><Division etat={etat} comp={m.comp} club={club.id} /></span>;
-    const blason = <i class="m2d-blason" style={{ background: c1, color: claire(c1) ? '#111' : '#fff', borderColor: c2 }}>{club.court.slice(0, 3).toUpperCase()}</i>;
+    const blason = <i class="m2d-blason" style={{ background: c1, color: claire(c1) ? '#111' : '#fff', borderColor: c2 }}>{(club.court.length <= 4 ? club.court : club.court.slice(0, 3)).toUpperCase()}</i>;
     return (
       <span class={`m2d-eq ${e ? 'ext' : 'dom'}`} style={{ '--c1': c1, '--c2': c2 }} title={club.nom}>
         {e ? <>{blason}{nomClub}</> : <>{nomClub}{blason}</>}

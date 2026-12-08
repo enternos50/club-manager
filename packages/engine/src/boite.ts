@@ -3,8 +3,9 @@
  * Tout est déterministe (tirages via `rng`) et stocké dans `etat.boite`.
  */
 import { dateDe, mercatoOuvert } from './dates';
+import { prixDemande, salaireDemande } from './marche/negociation';
 import { rng } from './rng';
-import { moyenne } from './util';
+import { formaterMontant, moyenne } from './util';
 import type { CategorieBoite, Club, EtatJeu, Joueur, ManagerId, Match, MessageBoite, Offre } from './types';
 
 const MAX_PAR_MANAGER = 150;
@@ -345,6 +346,18 @@ export function toutLire(etat: EtatJeu, manager: ManagerId): void {
   for (const m of boite(etat)) if (m.manager === manager) m.lu = true;
 }
 
+/** L'agent détaille ce qu'il faut pour faire venir son joueur. */
+function envoyerConditions(etat: EtatJeu, manager: ManagerId, j: Joueur | undefined, club: Club | undefined): void {
+  if (!j || !club || j.clubId === club.id) return;
+  const vendeur = j.clubId ? etat.clubs[j.clubId] : null;
+  const indemnite = vendeur ? `environ ${formaterMontant(prixDemande(etat, j, vendeur, club))} à payer à ${vendeur.nom}` : 'aucune indemnité, il est libre';
+  ajouterMessage(etat, {
+    manager, categorie: 'recrutement', expediteur: `Agent de ${j.nom}`, joueur: j.id, lien: `joueur/${j.id}`,
+    sujet: `Les conditions de ${j.nom}`,
+    corps: `Voici ce qu'il faut : un salaire d'environ ${formaterMontant(salaireDemande(etat, j, club))} par an, et ${indemnite}. Fais ton offre depuis sa fiche.`,
+  });
+}
+
 /** Applique la réponse du manager. Renvoie le message de retour, ou une erreur. */
 export function repondre(etat: EtatJeu, manager: ManagerId, id: string, reponse: string): { ok: boolean; message: string } {
   const m = boite(etat).find((x) => x.id === id && x.manager === manager);
@@ -374,7 +387,8 @@ export function repondre(etat: EtatJeu, manager: ManagerId, id: string, reponse:
     case 'concentre': moral(1); break;
     case 'bientot': moral(3); break;
     case 'nonprolong': moral(-10); break;
-    default: break; // « conditions », « pas intéressé » : simple réponse
+    case 'conditions': envoyerConditions(etat, manager, j, clubId ? etat.clubs[clubId] : undefined); break;
+    default: break; // « pas intéressé » : simple réponse
   }
   return { ok: true, message: 'Réponse envoyée.' };
 }

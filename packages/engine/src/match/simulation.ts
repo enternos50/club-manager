@@ -2,6 +2,7 @@
  * Simulation d'un match : buts (loi de Poisson), buteurs, passeurs, remplacements,
  * blessures, prolongation et tirs au but, notes des joueurs, fatigue, forme, moral.
  */
+import { ajouterMessage } from '../boite';
 import { compoAuto, forceEquipe, lignesDesTitulaires, noteEffective, validerCompo, type Force } from '../club/compo';
 import { attribut, attributsCarte } from '../joueurs/attributs';
 import { blesser, probaBlessureMatch } from '../joueurs/blessures';
@@ -56,7 +57,16 @@ interface Equipe {
 /** Prépare la composition d'un club pour le match (automatique pour l'ordinateur). */
 export function preparerEquipe(etat: EtatJeu, club: Club): Equipe {
   if (!club.manager) Object.assign(club.tactique, compoAuto(etat, club));
-  else validerCompo(etat, club);
+  else {
+    const changements = validerCompo(etat, club);
+    if (changements.length) {
+      ajouterMessage(etat, {
+        manager: club.manager, categorie: 'joueur', expediteur: 'Entraîneur adjoint', lien: 'tactique',
+        sujet: 'Composition modifiée',
+        corps: `J'ai dû changer l'équipe : ${changements.join(' ; ')}. Pense à remettre les titulaires dans la page Tactique à leur retour.`,
+      });
+    }
+  }
   const t = club.tactique;
   const lignesF = lignesDesTitulaires(t.formation);
   const lignes: Record<JoueurId, Ligne> = {};

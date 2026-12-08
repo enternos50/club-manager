@@ -54,7 +54,7 @@ const POSTES: Record<string, string> = {
 export const LIGNES: Record<Ligne, string> = { G: 'Gardien', D: 'Défenseur', M: 'Milieu', A: 'Attaquant' };
 export const LIGNES_PLURIEL: Record<Ligne, string> = { G: 'Gardiens', D: 'Défenseurs', M: 'Milieux', A: 'Attaquants' };
 
-export function poste(j: Joueur): string {
+export function poste(j: Pick<Joueur, 'postes' | 'ligne'>): string {
   return POSTES[j.postes[0]] ?? j.ligne;
 }
 /** Côté du terrain d'un joueur selon son poste principal : 0 gauche, 1 axe, 2 droite. */
