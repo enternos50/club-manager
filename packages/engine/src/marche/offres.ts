@@ -22,6 +22,11 @@ export function proprietaire(j: Joueur): ClubId | null {
   return j.pret ? j.pret.clubPreteur : j.clubId;
 }
 
+/** Un club de l'ordinateur ne rachète pas un joueur qu'il a vendu il y a moins de deux ans. */
+export function vientDeLeVendre(etat: EtatJeu, clubId: ClubId, j: Joueur): boolean {
+  return j.ancienClub?.club === clubId && etat.jour - j.ancienClub.jour < 730;
+}
+
 export interface ParamsOffre {
   joueur: string;
   type: TypeOffre;
@@ -46,6 +51,17 @@ export function deposerOffre(etat: EtatJeu, acheteurId: ClubId, p: ParamsOffre):
   if (j.clubId === acheteurId) return 'Ce joueur est déjà dans votre effectif.';
   if (j.pret) return 'Ce joueur est actuellement prêté : impossible de négocier avant la fin du prêt.';
   if (j.refusNegociationJusqua > etat.jour) return 'Le joueur refuse de négocier pour le moment.';
+  if (!estHumain(etat, acheteurId) && vientDeLeVendre(etat, acheteurId, j)) return 'Ce club vient de vendre le joueur.';
+  // Offre pour le joueur d'un manager : 3 clubs au plus en même temps, un nombre limité par mercato, et pas deux fois le même.
+  const demarche = !estHumain(etat, acheteurId) && estHumain(etat, j.clubId);
+  const fenetre = mercatoOuvert(etat.jour);
+  const mercato = `${etat.saison}-${fenetre}`;
+  const dejaVenus = j.courtisans?.mercato === mercato ? j.courtisans.clubs : [];
+  if (demarche) {
+    if (etat.offres.filter((o) => o.joueur === j.id && offreActive(o)).length >= 3) return 'Déjà trois clubs sur ce joueur.';
+    if (dejaVenus.includes(acheteurId)) return 'Ce club a déjà fait une offre pendant ce mercato.';
+    if (dejaVenus.length >= (fenetre === 'hiver' ? 4 : 6)) return 'Assez de clubs sur ce joueur pour ce mercato.';
+  }
   const libre = !j.clubId;
   const type: TypeOffre = libre ? 'libre' : p.type;
   if (!libre && !mercatoOuvert(etat.jour)) return 'Le mercato est fermé (été : juillet-août, hiver : janvier).';
@@ -80,6 +96,7 @@ export function deposerOffre(etat: EtatJeu, acheteurId: ClubId, p: ParamsOffre):
     o.decision = etat.jour + r.entier(1, 2);
     journal(etat, o, type === 'clause' ? `Clause libératoire de ${formaterMontant(montant)} payée : le joueur doit donner son accord.` : `Proposition de contrat envoyée au joueur libre${prime > 0 ? ` (prime à la signature : ${formaterMontant(prime)})` : ''}.`);
   }
+  if (demarche) j.courtisans = { mercato, clubs: [...dejaVenus, acheteurId] };
   etat.offres.push(o);
   return o;
 }
@@ -259,6 +276,7 @@ export function conclure(etat: EtatJeu, o: Offre): void {
       primeBut: 0,
     };
     ajouterALEffectif(etat, j, acheteur.id);
+    if (vendeur) j.ancienClub = { club: vendeur.id, jour: etat.jour };
     j.libreDepuis = null;
     j.moral = Math.min(100, j.moral + 10);
     if (o.type === 'libre') etat.stats.libres++; else etat.stats.transferts++;
@@ -288,6 +306,7 @@ export function finDesPrets(etat: EtatJeu, leverOption: (j: Joueur, accueil: Clu
       enregistrerMouvement(etat, preteur, 'recettes', 'transferts', pret.optionAchat!);
       actualiteSiHumain(etat, 'transfert', `${accueil.nom} ${pret.obligationAchat ? 'achète' : 'lève l\'option d\'achat de'} ${j.nom} (${formaterMontant(pret.optionAchat!)}).`, [accueil.id, preteur.id]);
       j.arrivee = etat.jour;
+      j.ancienClub = { club: preteur.id, jour: etat.jour };
     } else if (preteur) {
       ajouterALEffectif(etat, j, preteur.id);
       const progres = j.note - pret.noteDebut;

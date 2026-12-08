@@ -10,7 +10,7 @@ import { borner, rng } from '../rng';
 import { arrondiMarche, formaterMontant } from '../util';
 import { prixDemande, rangDansEffectif, reponseClubPret, reputationAttendue, salaireDemande, salairePourAccord, utiliteOffre } from './negociation';
 import { boiteDossier } from '../boite';
-import { conclure, offreActive, passerAuJoueur } from './offres';
+import { conclure, offreActive, passerAuJoueur, vientDeLeVendre } from './offres';
 import type { ClubId, EtatJeu, Joueur, Offre } from '../types';
 
 /** Jour de réponse après `jours` d'attente, sans dépasser la fin du mercato (égal à aujourd'hui = pas d'attente). */
@@ -245,7 +245,7 @@ function ajouterConcurrent(etat: EtatJeu, o: Offre): void {
   const surLeDossier = new Set(etat.offres.filter((x) => x.joueur === j.id && offreActive(x)).map((x) => x.acheteur));
   if (surLeDossier.size >= 4) return;
   const vise = reputationAttendue(j);
-  const candidats = Object.values(etat.clubs).filter((c) => !c.manager && c.id !== o.vendeur && c.id !== o.acheteur && !surLeDossier.has(c.id)
+  const candidats = Object.values(etat.clubs).filter((c) => !c.manager && c.id !== o.vendeur && c.id !== o.acheteur && !surLeDossier.has(c.id) && !vientDeLeVendre(etat, c.id, j)
     && c.reputation >= vise - 12 && c.reputation <= vise + 22 && c.effectif.length < 30 && budgetDisponible(etat, c) >= o.montant);
   if (!candidats.length) return;
   const r = rng(etat.graine, 'concurrent', o.id, etat.jour, surLeDossier.size);

@@ -7,11 +7,11 @@ import { masseSalariale } from '../club/finances';
 import { mercatoOuvert } from '../dates';
 import { dureeContrat, creerJoueurInvente, nationaliteJeune } from '../joueurs/generation';
 import { EFFECTIF } from '../reglages';
-import { rng, type Rng } from '../rng';
+import { borner, rng, type Rng } from '../rng';
 import { arrondiMarche, estHumain, joueursDuClub } from '../util';
 import { prixDemande, rangDansEffectif, reputationAttendue, salaireDemande } from './negociation';
-import { budgetDisponible, conclure, deposerOffre, libererJoueur, offreActive, passerAuJoueur, proprietaire } from './offres';
-import { plafondPercu, salaireMarche } from './valeur';
+import { budgetDisponible, conclure, deposerOffre, libererJoueur, offreActive, passerAuJoueur, proprietaire, vientDeLeVendre } from './offres';
+import { noteValeur, plafondPercu, salaireMarche } from './valeur';
 import type { Club, EtatJeu, Joueur, Ligne } from '../types';
 
 const CIBLES: Record<Ligne, number> = { G: 2, D: 7, M: 7, A: 4 };
@@ -60,7 +60,7 @@ function actionAchat(etat: EtatJeu, club: Club, idx: Index, niv: Record<string, 
   const pool = idx[ligne];
   for (let essai = 0; essai < 90 && pool.length; essai++) {
     const j = pool[Math.floor(r.suivant() * pool.length)];
-    if (j.clubId === club.id || j.note < seuil || j.note > niveau + 6) continue;
+    if (j.clubId === club.id || vientDeLeVendre(etat, club.id, j) || j.note < seuil || j.note > niveau + 6) continue;
     if (libresSeulement && j.clubId) continue;
     if (j.age > (j.clubId ? 31 : 33)) continue;
     if (club.reputation < reputationAttendue(j) - 25) continue;
@@ -130,23 +130,43 @@ function reponsesAcheteursIA(etat: EtatJeu): void {
   }
 }
 
+/** Intérêt que suscite un joueur : environ 0,2 (vieux, faible, remplaçant) à 1,6 (star ou future pépite). */
+export function attrait(j: Joueur): number {
+  let a = borner(1 + (noteValeur(j) - 74) * 0.06, 0.35, 1.5);
+  if (j.age <= 21 && plafondPercu(j) >= 80) a = Math.min(1.6, a * 1.2);
+  if (j.age >= 34) a *= 0.4;
+  else if (j.age >= 31) a *= 0.65;
+  if (j.moisBanc >= 3) a *= 0.6;
+  return a;
+}
+
 /** Offres de l'ordinateur pour les joueurs des clubs humains (mis en vente ou convoités). */
 function offresPourHumains(etat: EtatJeu, niv: Record<string, number>, r: Rng): void {
   const clubsIA = Object.values(etat.clubs).filter((c) => !c.manager && c.ligue);
   for (const club of Object.values(etat.clubs).filter((c) => c.manager)) {
     for (const j of joueursDuClub(etat, club.id)) {
       if (j.pret) continue;
-      const p = j.enVente ? 0.15 : j.enPret ? 0.1 : j.note >= 72 ? 0.004 : 0;
+      // Une recrue de moins d'un an n'est pas démarchée, sauf si son club la propose.
+      const propose = j.enVente || j.enPret;
+      const convoite = noteValeur(j) >= 72 && etat.jour - j.arrivee >= 365;
+      if (!propose && !convoite) continue;
+      const a = attrait(j);
+      // Une première offre peut attirer la concurrence : 3 clubs au plus en même temps.
+      const enCours = etat.offres.filter((o) => o.joueur === j.id && offreActive(o)).length;
+      if (enCours >= 3) continue;
+      const p = enCours ? (propose ? 0.06 : 0.025) * a * a : propose ? 0.045 * a : 0.0018 * a * a;
       if (!r.chance(p)) continue;
       const prix = j.enVente ? (j.prixVente ?? j.valeur) : j.valeur * r.reel(1.1, 1.5);
-      const acheteurs = clubsIA.filter((c) => Math.abs(niv[c.id] - j.note) <= (j.enPret ? 4 : 6)
-        && (j.enPret ? c.reputation < club.reputation : budgetDisponible(etat, c) >= prix * 0.8));
+      // Les clubs visés vont de ceux un peu plus faibles à ceux que le potentiel du joueur intéresse.
+      const acheteurs = clubsIA.filter((c) => !vientDeLeVendre(etat, c.id, j)
+        && (j.enPret ? Math.abs(niv[c.id] - j.note) <= 4 && c.reputation < club.reputation
+          : niv[c.id] >= j.note - 8 && niv[c.id] <= noteValeur(j) + 6 && budgetDisponible(etat, c) >= prix * 0.55));
       if (!acheteurs.length) continue;
       const acheteur = r.choisir(acheteurs);
       if (j.enPret && !j.enVente) {
         deposerOffre(etat, acheteur.id, { joueur: j.id, type: 'pret', montant: 0, salaire: j.contrat?.salaire ?? 0, duree: 1, tempsDeJeu: 'titulaire', pret: { partSalaire: r.choisir([0.5, 0.75, 1]), optionAchat: r.chance(0.4) ? arrondiMarche(j.valeur * 1.25) : null, obligationAchat: false } });
       } else {
-        deposerOffre(etat, acheteur.id, { joueur: j.id, type: 'transfert', montant: arrondiMarche(prix * r.reel(0.75, 1.0)), salaire: arrondiMarche(salaireDemande(etat, j, acheteur) * r.reel(1, 1.15)), duree: dureeContrat(r, j.age), tempsDeJeu: 'titulaire' });
+        deposerOffre(etat, acheteur.id, { joueur: j.id, type: 'transfert', montant: arrondiMarche(Math.min(prix * r.reel(0.75, 1.0), budgetDisponible(etat, acheteur))), salaire: arrondiMarche(salaireDemande(etat, j, acheteur) * r.reel(1, 1.15)), duree: dureeContrat(r, j.age), tempsDeJeu: 'titulaire' });
       }
     }
   }

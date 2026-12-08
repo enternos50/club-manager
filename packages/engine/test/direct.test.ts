@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { appliquerCommande, avancerJour, messagesPour, type EtatJeu } from '../src/index';
+import { deposerOffre } from '../src/marche/offres';
 import { cloner, nouvellePartie } from './aide';
 
 const PSG = 'paris-saint-germain';
@@ -57,5 +58,42 @@ describe('négociation en direct', () => {
     const o = offre(etat, 'o999');
     expect(o.montant).toBeGreaterThan(1e6);
     expect(o.montant).toBeLessThanOrEqual(14e6);
+  });
+});
+
+describe('après un transfert', () => {
+  it('le club vendeur ne cherche pas à racheter le joueur', () => {
+    const etat = cloner(base);
+    const id = offrir(etat, 1000);
+    appliquerCommande(etat, M, { type: 'discuter', offre: id, action: 'proposer' });
+    attendre(etat, id);
+    appliquerCommande(etat, M, { type: 'discuter', offre: id, action: 'accepter' });
+    appliquerCommande(etat, M, { type: 'discuter', offre: id, action: 'proposer', salaire: 3e7, duree: 3 });
+    const joueur = offre(etat, id).joueur;
+    expect(etat.joueurs[joueur].ancienClub?.club).toBe(OM);
+    etat.joueurs[joueur].enVente = true;
+    etat.joueurs[joueur].prixVente = 1000;
+    for (let i = 0; i < 40; i++) {
+      avancerJour(etat);
+      expect(etat.offres.some((o) => o.joueur === joueur && o.acheteur === OM && o.vendeur === PSG)).toBe(false);
+    }
+  });
+});
+
+describe('clubs intéressés par un de mes joueurs', () => {
+  it('3 à la fois, 6 par mercato, jamais deux fois le même', () => {
+    const etat = cloner(base);
+    const joueur = etat.clubs[PSG].effectif[0];
+    const clubs = Object.keys(etat.clubs).filter((c) => c !== PSG).slice(0, 8);
+    for (const c of clubs) etat.clubs[c].finances.solde = 1e9;
+    const proposer = (c: string) => deposerOffre(etat, c, { joueur, type: 'transfert', montant: 1e6, salaire: 1e6, duree: 3 });
+    const refuser = () => { for (const o of etat.offres) if (o.joueur === joueur) o.statut = 'refusee'; };
+    for (const c of clubs.slice(0, 3)) expect(typeof proposer(c)).toBe('object');
+    expect(typeof proposer(clubs[3])).toBe('string');
+    refuser();
+    expect(typeof proposer(clubs[0])).toBe('string');
+    for (const c of clubs.slice(3, 6)) expect(typeof proposer(c)).toBe('object');
+    refuser();
+    expect(typeof proposer(clubs[6])).toBe('string');
   });
 });

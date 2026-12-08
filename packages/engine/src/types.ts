@@ -115,6 +115,10 @@ export interface Joueur {
   genere: boolean; // joueur inventé
   refusNegociationJusqua: number;
   arrivee: number; // jour d'arrivée au club
+  /** Dernier club vendeur : il ne cherche pas à racheter le joueur avant un moment. */
+  ancienClub?: { club: ClubId; jour: number };
+  /** Clubs de l'ordinateur ayant déjà fait une offre à un manager pour ce joueur pendant le mercato en cours. */
+  courtisans?: { mercato: string; clubs: ClubId[] };
   /** matchs de suspension restants (absent = 0) */
   suspension?: number;
   /** cartons jaunes cumulés cette saison avant suspension (absent = 0) */
