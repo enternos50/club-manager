@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ArrowLeftRight, Building2, CalendarDays, ClipboardList, Download, House, ChevronLeft, LogOut, Mail, Menu, Newspaper, Play, Save, Trophy, Users } from 'lucide-preact';
+import { ArrowLeftRight, Building2, CalendarDays, ClipboardList, Download, House, ChevronLeft, CircleHelp, LogOut, Mail, Menu, Newspaper, Play, Save, Trophy, Users } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
 import { actionsEnAttente, formaterDate, messagesPour, nbNonLus, libelleSaison, mercatoOuvert, nbActionsEnAttente } from '@club-manager/engine';
 import { afficherMessage, fermer, MOI, sauvegarderMaintenant, useJeu } from './jeu/session';
@@ -8,6 +8,7 @@ import { Ecusson, montant } from './ui/commun';
 import { aller, lien, retour, useRoute } from './ui/routeur';
 import { dejaConnus, lancerContinuer, nouveautesVues } from './ui/continuer';
 import { AvancerBarre } from './ui/avancer';
+import { Tutoriel, tutorielVu } from './ui/tutoriel';
 import { Accueil } from './ecrans/accueil';
 import { NouvellePartie } from './ecrans/nouvelle-partie';
 import { ouvrirEtLire, presenter, Tableau } from './ecrans/tableau';
@@ -56,6 +57,7 @@ function Coque() {
   const { etat, occupe } = useJeu();
   const route = useRoute();
   const [menu, setMenu] = useState(false);
+  const [tuto, setTuto] = useState(() => !tutorielVu());
   const e = etat!;
   const man = e.managers[MOI];
   const club = man.club ? e.clubs[man.club] : null;
@@ -129,6 +131,7 @@ function Coque() {
           {NAV.map(lienNav)}
         </nav>
         <span class="outils-haut">
+          <button class="icone" title="Revoir le tutoriel" onClick={() => setTuto(true)}><CircleHelp size={18} /></button>
           <button class="icone" title="Sauvegarder" onClick={() => { void sauvegarderMaintenant().then(() => afficherMessage('Partie sauvegardée.', 'ok')); }}><Save size={18} /></button>
           <button class="icone" title="Exporter la partie" onClick={() => void exporter(e, `club-manager-${libelleSaison(e.saison)}.cmsave`)}><Download size={18} /></button>
           <button class="icone" title="Quitter (menu principal)" onClick={quitter}><LogOut size={18} /></button>
@@ -154,7 +157,8 @@ function Coque() {
         {contenu}
       </main>
 
-      {!enDirect && !occupe && <Nouveautes />}
+      {!enDirect && !occupe && !tuto && <Nouveautes />}
+      {tuto && <Tutoriel onFin={() => setTuto(false)} />}
 
       <nav class="nav-bas">
         {NAV.filter(([id]) => NAV_MOBILE.includes(id)).map(lienNav)}
@@ -164,6 +168,7 @@ function Coque() {
         <div class="voile" onClick={() => setMenu(false)}>
           <div class="menu-plus" onClick={(ev) => ev.stopPropagation()}>
             {NAV.filter(([id]) => !NAV_MOBILE.includes(id)).map(lienNav)}
+            <button class="lien" onClick={() => { setMenu(false); setTuto(true); }}><CircleHelp size={16} class="ic" /> Revoir le tutoriel</button>
             <button class="lien" onClick={() => { setMenu(false); void sauvegarderMaintenant().then(() => afficherMessage('Partie sauvegardée.', 'ok')); }}><Save size={16} class="ic" /> Sauvegarder</button>
             <button class="lien" onClick={() => { setMenu(false); void exporter(e, `club-manager-${libelleSaison(e.saison)}.cmsave`); }}><Download size={16} class="ic" /> Exporter la partie</button>
             <button class="lien" onClick={quitter}><LogOut size={16} class="ic" /> Quitter (menu principal)</button>

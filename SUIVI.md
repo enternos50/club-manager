@@ -148,7 +148,14 @@ empreinte des bonus d'entraînement. typecheck OK, 173 tests OK, build OK. Reste
 ## REPRISE (état au 2026-12-08)
 - Tout est commité sur `main` (lots match, club, négociations en direct) ; anciens worktrees supprimés.
   Commiter seulement quand l'utilisateur le demande.
-- Prochaine étape : attendre ses retours groupés, puis lot interface (animations, tutoriel premiers pas,
-  pages stats et historique, sons d'interface avec `ui/sons.ts`), à confier à des sous-agents Sonnet.
+- Mercato, offres reçues (commit 6c20c8c, à essayer en jeu) : rythme selon l'attrait du joueur (`attrait` dans
+  `marche/ia.ts`), 3 clubs à la fois, 6 par mercato d'été et 4 en hiver, un club refusé ne revient pas ;
+  pas de rachat d'un joueur vendu depuis moins de 2 ans. 178 tests OK.
+- Tutoriel de premiers pas fait et commité (`web/src/ui/tutoriel.tsx` + `.css`, branché dans `app.tsx`) :
+  5 bulles (bureau, effectif, tactique, mercato, avancer), « Passer » ou Échap, montré une fois par navigateur
+  (clé `cm-tutoriel-vu`, y compris à l'ouverture d'une ancienne sauvegarde), relance par le « ? » en haut
+  (PC) ou « Plus › Revoir le tutoriel » (téléphone). Vérifié au navigateur PC + téléphone.
+- Ensuite : reste du lot interface (animations, pages stats et historique, sons d'interface avec
+  `ui/sons.ts`), à confier à des sous-agents Sonnet.
 - Façon de travailler : réponses courtes en français, économiser les tokens, peu de captures, poser la question
   en cas de doute. Le jeu doit rester simple à prendre en main.

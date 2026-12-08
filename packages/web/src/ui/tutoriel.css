@@ -1,0 +1,21 @@
+/* ───────── Tutoriel premiers pas ───────── */
+.tuto { position: fixed; inset: 0; z-index: 55; }
+.tuto.sans-cible { background: rgba(2, 12, 16, .55); }
+.tuto-halo {
+  position: fixed; border-radius: 14px; pointer-events: none;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 18px var(--accent), 0 0 0 200vmax rgba(2, 12, 16, .55);
+}
+.tuto-bulle {
+  position: fixed; width: min(370px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto;
+  padding: .9rem 1rem; border-radius: 16px; background: var(--carte);
+  border: 2px solid var(--accent); box-shadow: 0 14px 44px rgba(0, 0, 0, .65);
+}
+.tuto-bulle header { display: flex; align-items: center; gap: .6rem; }
+.tuto-icone { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; background: var(--accent); color: var(--sur-accent); }
+.tuto-bulle p { margin: .6rem 0; }
+.tuto-points { display: flex; gap: 6px; margin-bottom: .6rem; }
+.tuto-points i { width: 8px; height: 8px; border-radius: 999px; background: var(--carte-2); transition: width .2s; }
+.tuto-points i.actif { width: 22px; background: var(--accent); }
+.tuto-bulle footer { display: flex; align-items: center; gap: .5rem; }
+button.tuto-passer { margin-right: auto; background: none; box-shadow: none; color: var(--muet); padding: .3rem 0; }
