@@ -6,20 +6,21 @@ import { CarteJoueur } from '../ui/carte-joueur';
 import { aller, lien } from '../ui/routeur';
 import { TableJoueurs } from '../ui/table-joueurs';
 
-type Filtre = 'tous' | Ligne | 'pretes';
+type Filtre = 'tous' | Ligne | 'pretes' | 'fin';
 
-export function Effectif() {
+export function Effectif({ onglet }: { onglet?: string }) {
   const { etat } = useJeu();
   const e = etat!;
   const clubId = e.managers[MOI].club;
-  const [filtre, setFiltre] = useState<Filtre>('tous');
+  const [filtre, setFiltre] = useState<Filtre>(onglet === 'fin' ? 'fin' : 'tous');
   const [vue, setVue] = useState<'cartes' | 'liste'>(() => (localStorage.getItem('cm-vue-effectif') as 'cartes' | 'liste') ?? 'cartes');
   const changerVue = (v: 'cartes' | 'liste') => { setVue(v); try { localStorage.setItem('cm-vue-effectif', v); } catch { /* */ } };
   if (!clubId) return <Vide>Tu n'as pas de club.</Vide>;
   const club = e.clubs[clubId];
   const tous = joueursDuClub(e, clubId);
   const pretes = Object.values(e.joueurs).filter((j) => j.pret?.clubPreteur === clubId);
-  const liste = filtre === 'pretes' ? pretes : filtre === 'tous' ? tous : tous.filter((j) => j.ligne === filtre);
+  const finissants = tous.filter((j) => !j.pret && j.contrat?.fin === e.saison);
+  const liste = filtre === 'pretes' ? pretes : filtre === 'fin' ? finissants : filtre === 'tous' ? tous : tous.filter((j) => j.ligne === filtre);
   const fin = resumeFinances(e, club);
   const blesses = tous.filter((j) => j.blessure && j.blessure.jusqua > e.jour).length;
   const moyenne = tous.length ? tous.map((j) => j.note).sort((a, b) => b - a).slice(0, 11).reduce((s, n) => s + n, 0) / Math.min(11, tous.length) : 0;
@@ -37,7 +38,7 @@ export function Effectif() {
         <a class="bouton secondaire" href={lien('formation')}>Académie ({club.academie?.length ?? 0}) ›</a>
       </div>
       <Carte>
-        <Onglets valeur={filtre} changer={setFiltre} choix={[['tous', 'Tous'], ['G', 'Gardiens'], ['D', 'Défenseurs'], ['M', 'Milieux'], ['A', 'Attaquants'], ['pretes', `Prêtés (${pretes.length})`]]} />
+        <Onglets valeur={filtre} changer={setFiltre} choix={[['tous', 'Tous'], ['G', 'Gardiens'], ['D', 'Défenseurs'], ['M', 'Milieux'], ['A', 'Attaquants'], ['pretes', `Prêtés (${pretes.length})`], ['fin', `Fin de contrat (${finissants.length})`]]} />
         <div class="bascule-vue"><Onglets valeur={vue} changer={changerVue} choix={[['cartes', 'Cartes'], ['liste', 'Liste']]} /></div>
         {liste.length === 0 ? <Vide>Aucun joueur.</Vide> : vue === 'cartes' ? (
           <div class="pile">

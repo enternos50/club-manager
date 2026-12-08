@@ -196,14 +196,14 @@ function convaincreJoueur(etat: EtatJeu, o: Offre, p: Proposition): string | nul
   if (enReflexion) o.decision = etat.jour + 3;
   if (o.type === 'pret' || u < -1) {
     o.statut = 'refusee_joueur';
-    j.refusNegociationJusqua = etat.jour + 14;
+    j.refusNegociationJusqua = etat.jour + 14; delete j.refusRaison;
     dire(etat, o, 'joueur', "Désolé, ce projet ne m'intéresse pas.");
     return null;
   }
   o.patience! -= u < -0.45 ? 2 : 1;
   if (o.patience! <= 0) {
     o.statut = 'refusee_joueur';
-    j.refusNegociationJusqua = etat.jour + 14;
+    j.refusNegociationJusqua = etat.jour + 14; delete j.refusRaison;
     dire(etat, o, 'joueur', 'On ne trouvera pas d\'accord. Je préfère en rester là.');
     return null;
   }

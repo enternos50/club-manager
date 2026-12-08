@@ -55,6 +55,22 @@ describe('commandes du manager', () => {
     expect(etat2.joueurs[j2.id].contrat!.fin).toBe(etat2.saison + 4);
   });
 
+  it('une offre de prolongation trop basse se discute avant la rupture', () => {
+    const etat = cloner(etatBase);
+    const j = etat.joueurs[etat.clubs[PSG].effectif[5]];
+    j.moral = 80; j.tempsJeu = 0.8;
+    const proposer = (salaire: number) => appliquerCommande(etat, 'm1', { type: 'prolonger', joueur: j.id, salaire, duree: 3 });
+    const d = proposer(10_000).donnees as { type: string; salaire: number };
+    expect(d.type).toBe('contre');
+    // sa demande reste acceptable après un premier refus
+    expect(proposer(d.salaire).ok).toBe(true);
+    const etat2 = cloner(etatBase);
+    const j2 = etat2.joueurs[j.id];
+    j2.moral = 80; j2.tempsJeu = 0.8;
+    for (let i = 0; i < 2; i++) appliquerCommande(etat2, 'm1', { type: 'prolonger', joueur: j2.id, salaire: 10_000, duree: 3 });
+    expect(j2.refusNegociationJusqua).toBeGreaterThan(etat2.jour);
+  });
+
   it('mise en vente et au prêt', () => {
     const etat = cloner(etatBase);
     const id = etat.clubs[PSG].effectif[20];

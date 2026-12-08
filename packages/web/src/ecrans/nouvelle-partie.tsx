@@ -49,14 +49,14 @@ export function NouvellePartie() {
   // Abréviation automatique (initiales du nom) si le joueur n'en saisit pas.
   const courtAuto = nomClub.trim().split(/[\s-]+/).filter((m) => m.length > 2 || /^[A-Z]/.test(m)).map((m) => m[0]).join('').toUpperCase().slice(0, 4) || nomClub.trim().slice(0, 3).toUpperCase();
   const courtFinal = court.trim().length >= 2 ? court.trim() : courtAuto;
-  const manque = !choisi ? (mode === 'cree' ? 'choisis le club à remplacer' : 'choisis un club') : mode === 'cree' && nomClub.trim().length < 2 ? 'donne un nom à ton club' : !nom.trim() ? 'indique ton nom' : null;
-  const pret = !manque && courtFinal.length >= 2;
+  const manque = !choisi ? (mode === 'cree' ? 'choisis le club à remplacer' : 'choisis un club') : mode === 'cree' && nomClub.trim().length < 2 ? 'donne un nom à ton club' : null;
+  const pret = !manque && (mode !== 'cree' || courtFinal.length >= 2);
 
   async function commencer() {
     if (!pret || !choisi) return;
     setLancement(true);
     try {
-      const managers = [{ id: MOI, nom: nom.trim(), club: mode === 'existant' ? choisi.id : undefined }];
+      const managers = [{ id: MOI, nom: nom.trim() || 'Entraîneur', club: mode === 'existant' ? choisi.id : undefined }];
       const clubsCrees: ClubCreeConfig[] = mode === 'cree' ? [{
         manager: MOI, remplace: choisi.id, nom: nomClub.trim(), court: courtFinal.toUpperCase().slice(0, 4), ville: ville.trim() || nomClub.trim(),
         couleurs: [c1, c2], logo: { forme: 'ecu', couleurs: [c1, c2], symbole: courtFinal[0] ?? 'C' },
@@ -147,7 +147,7 @@ export function NouvellePartie() {
 
       <section class="carte formulaire">
         <header><h3>Options</h3></header>
-        <label class="champ"><span>Ton nom d'entraîneur</span><input value={nom} maxLength={30} onInput={(e) => setNom((e.target as HTMLInputElement).value)} placeholder="ex. Gabriel" /></label>
+        <label class="champ"><span>Ton nom d'entraîneur (facultatif)</span><input value={nom} maxLength={30} onInput={(e) => setNom((e.target as HTMLInputElement).value)} placeholder="ex. Gabriel" /></label>
         <div class="champ"><span>Blessures</span>
           <Onglets valeur={blessures} changer={setBlessures} choix={[['rares', 'Rares'], ['realistes', 'Réalistes'], ['regulieres', 'Fréquentes']]} />
         </div>

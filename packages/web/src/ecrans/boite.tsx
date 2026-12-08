@@ -44,7 +44,7 @@ function Detail({ etat, m }: { etat: EtatJeu; m: MessageBoite }) {
       </header>
       <p class="boite-corps">{m.corps}</p>
       {m.lien && (
-        <a class="bouton secondaire boite-lien" href={lien(m.lien)}><ExternalLink size={16} /> {m.lien === 'mercato/recruteurs' ? 'Ouvrir les recruteurs' : m.lien === 'formation' ? "Ouvrir l'académie" : m.lien.startsWith('mercato') ? 'Voir les offres' : m.lien.startsWith('joueur') ? 'Voir la fiche du joueur' : 'Ouvrir'}</a>
+        <a class="bouton secondaire boite-lien" href={lien(m.lien)}><ExternalLink size={16} /> {m.lien === 'mercato/recruteurs' ? 'Ouvrir les recruteurs' : m.lien === 'formation' ? "Ouvrir l'académie" : m.lien.startsWith('mercato') ? 'Voir les offres' : m.lien.startsWith('joueur') ? 'Voir la fiche du joueur' : m.lien === 'effectif/fin' ? 'Voir ces joueurs' : 'Ouvrir'}</a>
       )}
       {m.reponses && !m.reponseChoisie && (
         <div class="boite-reponses">

@@ -73,6 +73,9 @@ export function FicheJoueur({ id }: { id: string }) {
               {j.contrat.clause && <p>Clause libératoire : <strong>{montant(j.contrat.clause)}</strong></p>}
             </>
           ) : <p>Libre de tout contrat{j.libreDepuis !== null ? (e.jour - j.libreDepuis < 1 ? " depuis aujourd'hui" : ` depuis ${e.jour - j.libreDepuis} jour${e.jour - j.libreDepuis > 1 ? 's' : ''}`) : ''}.</p>}
+          {mien && j.refusNegociationJusqua > e.jour && (
+            <p class="rouge"><strong>Il refuse de prolonger.</strong> {j.refusRaison} Tu pourras en reparler dans {j.refusNegociationJusqua - e.jour} jour(s).</p>
+          )}
           {j.pret && <p class="muet">Prêt jusqu'au 30 juin{j.pret.optionAchat ? ` · option d'achat ${montant(j.pret.optionAchat)}${j.pret.obligationAchat ? ' (obligatoire)' : ''}` : ''}</p>}
         </Carte>
 
@@ -89,7 +92,7 @@ export function FicheJoueur({ id }: { id: string }) {
       {mien && monClub && (
         <Carte titre="Actions">
           <div class="boutons-actions">
-            {!j.pret && j.contrat && <button onClick={() => setModale('prolonger')}><PenLine size={16} class="ic" /> Prolonger</button>}
+            {!j.pret && j.contrat && <button disabled={j.refusNegociationJusqua > e.jour} onClick={() => setModale('prolonger')}><PenLine size={16} class="ic" /> Prolonger</button>}
             {!j.pret && <button class="secondaire" onClick={() => j.enVente ? commande({ type: 'mettreEnVente', joueur: j.id, enVente: false }) : setModale('vente')}>{j.enVente ? <><X size={16} class="ic" /> Retirer de la vente</> : <><Coins size={16} class="ic" /> Mettre en vente</>}</button>}
             {!j.pret && <button class="secondaire" onClick={() => commande({ type: 'mettreEnPret', joueur: j.id, enPret: !j.enPret })}>{j.enPret ? <><X size={16} class="ic" /> Ne plus proposer au prêt</> : <><Send size={16} class="ic" /> Proposer au prêt</>}</button>}
             {j.pret && j.clubId === monClub.id && j.pret.optionAchat !== null && !j.pret.obligationAchat && (
@@ -99,7 +102,6 @@ export function FicheJoueur({ id }: { id: string }) {
               <button class="danger" onClick={() => { if (confirm(`Libérer ${j.nom} ? Indemnité : ${montant(indemnite)}. Il partira immédiatement.`)) commande({ type: 'liberer', joueur: j.id }); }}>Libérer</button>
             )}
           </div>
-          {j.refusNegociationJusqua > e.jour && <p class="muet">{j.nom} ne veut plus discuter avant {j.refusNegociationJusqua - e.jour} jour(s).</p>}
         </Carte>
       )}
 

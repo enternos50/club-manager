@@ -114,6 +114,10 @@ export interface Joueur {
   jeune: boolean; // issu d'un centre de formation inventé
   genere: boolean; // joueur inventé
   refusNegociationJusqua: number;
+  /** pourquoi il a refusé de prolonger (valable tant qu'il refuse de discuter) */
+  refusRaison?: string;
+  /** discussion de prolongation en cours : patience restante, oubliée après `jusqua` */
+  patienceProlongation?: { jusqua: number; reste: number };
   arrivee: number; // jour d'arrivée au club
   /** Dernier club vendeur : il ne cherche pas à racheter le joueur avant un moment. */
   ancienClub?: { club: ClubId; jour: number };

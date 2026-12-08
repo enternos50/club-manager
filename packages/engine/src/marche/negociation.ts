@@ -153,6 +153,8 @@ export function reponseProlongation(etat: EtatJeu, j: Joueur, club: Club, salair
   if (j.age <= 23 && duree >= 4 && j.tempsJeu < 0.4) u -= 0.15;
   u += r.normal(0, 0.1);
   if (u >= 0) return { type: 'accepte' };
-  if (u >= -0.5) return { type: 'contre', salaire: arrondiMarche(salaire * Math.exp((0.05 - u) / 1.2)) };
-  return { type: 'refuse', raison: j.tempsJeu < 0.35 ? 'Il veut plus de temps de jeu ailleurs.' : "Il ne croit pas au projet du club." };
+  // envie de rester, salaire mis à part : s'il faudrait plus du double, il est décidé à partir
+  const envie = u - 1.2 * Math.log(Math.max(0.05, salaire / demande));
+  if (envie < -0.9) return { type: 'refuse', raison: j.tempsJeu < 0.35 ? 'Il veut plus de temps de jeu ailleurs.' : "Il ne croit pas au projet du club." };
+  return { type: 'contre', salaire: arrondiMarche(demande * Math.exp((0.05 - envie) / 1.2)) };
 }

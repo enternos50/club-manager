@@ -135,14 +135,16 @@ describe('boîte mail', () => {
     const finissants = etat.clubs[PSG].effectif.map((id) => etat.joueurs[id]).filter((j) => j.contrat?.fin === etat.saison && !j.pret);
     expect(finissants.length).toBeGreaterThan(0);
     avancerJusqua(etat, jourDe(2026, 1, 1) + 1);
-    const contrats = messagesPour(etat, M).filter((m) => m.categorie === 'contrat');
+    // un seul récapitulatif en début de saison, puis un message par joueur
+    expect(messagesPour(etat, M).filter((m) => m.cle === `fins:${etat.saison}`).length).toBe(1);
+    const contrats = messagesPour(etat, M).filter((m) => m.categorie === 'contrat' && m.joueur);
     expect(contrats.length).toBeGreaterThan(0);
     expect(contrats.every((m) => m.lien === `joueur/${m.joueur}` && m.reponses?.length === 2)).toBe(true);
     const concernes = new Set(contrats.map((m) => m.joueur));
     expect(concernes.size).toBe(contrats.length); // pas de doublon en janvier
     for (const id of concernes) expect(etat.joueurs[id!].contrat?.fin === etat.saison || etat.joueurs[id!].clubId !== PSG).toBe(true);
     avancerJusqua(etat, jourDe(2026, 4, 1) + 1);
-    expect(messagesPour(etat, M).filter((m) => m.categorie === 'contrat').length).toBeGreaterThan(contrats.length);
+    expect(messagesPour(etat, M).filter((m) => m.categorie === 'contrat' && m.joueur).length).toBeGreaterThan(contrats.length);
   });
 
   it("des joueurs proposent de rejoindre le club pendant le mercato", () => {

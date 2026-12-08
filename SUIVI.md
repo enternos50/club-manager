@@ -145,17 +145,65 @@ empreinte des bonus d'entraînement. typecheck OK, 173 tests OK, build OK. Reste
   club voulant se séparer du joueur qui répond sans attendre et accepte dès 90 % de son prix.
   176 tests OK, build OK ; test long OK avant ce dernier réglage (qui ne touche que les négociations du manager).
 
-## REPRISE (état au 2026-12-08)
-- Tout est commité sur `main` (lots match, club, négociations en direct) ; anciens worktrees supprimés.
-  Commiter seulement quand l'utilisateur le demande.
-- Mercato, offres reçues (commit 6c20c8c, à essayer en jeu) : rythme selon l'attrait du joueur (`attrait` dans
-  `marche/ia.ts`), 3 clubs à la fois, 6 par mercato d'été et 4 en hiver, un club refusé ne revient pas ;
-  pas de rachat d'un joueur vendu depuis moins de 2 ans. 178 tests OK.
-- Tutoriel de premiers pas fait et commité (`web/src/ui/tutoriel.tsx` + `.css`, branché dans `app.tsx`) :
-  5 bulles (bureau, effectif, tactique, mercato, avancer), « Passer » ou Échap, montré une fois par navigateur
-  (clé `cm-tutoriel-vu`, y compris à l'ouverture d'une ancienne sauvegarde), relance par le « ? » en haut
-  (PC) ou « Plus › Revoir le tutoriel » (téléphone). Vérifié au navigateur PC + téléphone.
-- Ensuite : reste du lot interface (animations, pages stats et historique, sons d'interface avec
-  `ui/sons.ts`), à confier à des sous-agents Sonnet.
-- Façon de travailler : réponses courtes en français, économiser les tokens, peu de captures, poser la question
-  en cas de doute. Le jeu doit rester simple à prendre en main.
+## Match 2D : retours du 2026-12-08 (après avoir regardé un match) — non commité
+- [x] Passes en retrait seulement sous pression, sur remise en jeu ou en bout de terrain (25 → 12 par match).
+- [x] Tir dès qu'on est seul devant le but, tireur du moteur compris (5,6 → 0,5 situation « seul sans tirer » par match).
+- [x] Défense : le plus proche (et les voisins) vont droit sur le porteur et taclent (tacles 5 → 12 par match).
+- [x] Arrêts de jeu : fautes (~9), touches (~8), corners (~9), sorties de but (~10), soins ; bandeau en bas du terrain.
+  Chaque carton ou penalty du moteur est précédé d'une faute sifflée ; score et buteurs identiques au moteur
+  (mesuré sur 80 matchs). Moteur inchangé.
+- [x] Remplacements (et tactique avec remplacement) au prochain arrêt de jeu ; après 3 s d'attente le porteur met en
+  touche ; après 9 s ils sont faits quand même (rare, ~3 %).
+- [x] Second passage (« que ce soit parfait ») : plus de ballon ni de joueur qui saute (le ballon roule jusqu'au point
+  de remise), hors-jeu sifflés (~1/match), remplacements à l'arrêt (99 %), joueurs bien placés au penalty.
+- Reste, voulu : le moteur décide le score, donc les tirs hors de ses actions ne marquent jamais.
+- Vérifié au navigateur (parties de test sur les ports 5174/5175) : corners, fautes, carton, penalty, remplacement.
+
+- [x] Score sorti au-dessus du terrain ; « Commencer » ne demande plus le nom d'entraîneur (« Entraîneur » par défaut).
+
+- [x] Refus d'un joueur visible : pastille rouge « refus N j » sur sa carte et dans la liste, raison sur sa fiche
+  (`Joueur.refusRaison`), bouton « Prolonger » grisé tant qu'il refuse.
+
+- [x] Prolongation en vraie discussion : patience (4 crans, comme le mercato), contre-demande, rupture après 2 à 4
+  offres trop basses ; refus immédiat seulement s'il est décidé à partir. `test:long` non relancé (ne touche que
+  les prolongations du manager).
+
+- [x] Retours après visionnage : poteaux retirés des puces (même icône qu'un but), gardien tenu dans sa surface,
+  ligne de défense jamais sur son but + un défenseur de couverture, plus de passes offertes à l'adversaire, tir devant
+  le but, hors-jeu ~1/match, touches/corners/sorties réduits de moitié. L'utilisateur trouve certaines actions très
+  bien et le jeu plutôt bon en x2/x4. Reste : ~3 face-à-face par match hors actions du moteur (arrêt du gardien).
+
+- [x] « Le match repart de zéro à 45 min » : non reproduit. Corrigé par précaution : l'avancement du match regardé est
+  gardé (sessionStorage `cm-match-*`), un rechargement reprend à la même minute et la mi-temps attend « Reprendre » ;
+  valider la tactique à la mi-temps ne relance plus le match. À reconfirmer par l'utilisateur.
+
+- [x] Match plus rapide : x1/x2/x4 jouent à 1,8 / 3 / 5 (mi-temps ≈ 2 min 15 en x1). « Joueurs entassés » : l'utilisateur
+  dit que ça va sur navigateur, placement non modifié.
+
+- [x] Plus de ballon pris au gardien : sa relance n'est plus coupée au départ, les adversaires s'écartent à 10 m.
+
+## REPRISE (état au 2026-12-08, fin de la conversation « match 2D »)
+### À faire maintenant (demandes de l'utilisateur)
+1. **Corners** : le tireur part balle au pied, sans passe (vu par l'utilisateur). Piste : dans `decider` (`match2d/scenario.ts`),
+   pendant une action du moteur (`sc.e === e`) `decisionScript` passe AVANT le bloc « corner : centre ». Vérifier aussi
+   touches et coups francs (même cause probable).
+2. **Accentuer l'écart de niveau des joueurs à l'écran, en gardant le jeu équilibré** (accepté). Mesuré sur 240 matchs :
+   passes réussies <68 : 85 %, 68-75 : 87 %, 76-81 : 89 %, 82+ : 89 % ; duels gagnés 46/47/47/60 % ; en match
+   déséquilibré l'équipe forte a 54 % de possession et 76 % des tirs. Attendu : bons joueurs plus vifs, meilleurs en
+   dribble et en passe, faibles qui perdent plus de ballons SOUS PRESSION (jamais de passe offerte sans raison),
+   équipe forte qui garde plus le ballon. Score et buteurs restent ceux du moteur.
+### Exigences de l'utilisateur sur le match 2D (ne pas régresser)
+- Certaines actions sont « très bien » : corrections ciblées, pas de refonte.
+- Pas de passe en retrait ou à l'adversaire sans raison ; tir quand on est seul devant le but ; défense qui va au ballon
+  sans descendre sur sa ligne ; gardien dans sa surface et ballon en main intouchable ; peu de hors-jeu (~1) et de sorties.
+- Changements à l'arrêt de jeu ; une faute visible avant chaque carton ou penalty ; mi-temps qui attend « Reprendre ».
+- Le placement sur navigateur PC lui convient (pas de changement d'espacement).
+### État du dépôt
+- Voir `git log` / `git status` pour savoir si le travail de cette conversation est commité. 179 tests OK.
+  `test:long` non relancé depuis (moteur touché seulement pour les prolongations du manager et le message des fins de contrat).
+- Vus, pas corrigés : onglets du haut coupés à gauche sur écran PC étroit ; « 1 jour / 1 semaine » actifs pendant le
+  match en direct. « Match qui repart de zéro à 45 min » à reconfirmer.
+- Le jeu de l'utilisateur est sur http://localhost:5173 (ses sauvegardes) : tester sur un autre port.
+- Ensuite : reste du lot interface (animations, pages stats et historique, sons d'interface avec `ui/sons.ts`).
+- Façon de travailler : réponses courtes en français, économiser les tokens, peu de captures, poser la question en cas
+  de doute, commiter seulement sur demande. Le jeu doit rester simple à prendre en main.

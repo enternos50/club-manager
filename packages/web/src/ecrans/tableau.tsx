@@ -168,6 +168,7 @@ export function presenter(m: MessageBoite): Presentation | null {
   if (m.categorie === 'joueur' && m.sujet.startsWith('Suspension')) return { Icone: Ban, ton: 'orange', chemin: fiche };
   if (m.categorie === 'direction') return { Icone: Target, ton: m.cle === 'confiance' ? 'rouge' : 'violet', chemin: 'monclub' };
   if (m.categorie === 'contrat' && m.sujet.endsWith('a prolongé !')) return { Icone: CircleCheck, ton: 'vert', chemin: fiche };
+  if (m.cle?.startsWith('fins:')) return { Icone: FileSignature, ton: 'orange', chemin: 'effectif/fin' };
   if (m.categorie !== 'transfert') return null;
   if (m.sujet.endsWith('a signé !')) return { Icone: CircleCheck, ton: 'vert', chemin: m.lien ?? fiche };
   if (m.sujet.endsWith('a quitté le club')) return { Icone: Coins, ton: 'vert', chemin: m.lien ?? fiche };
@@ -240,10 +241,10 @@ function alertes(e: EtatJeu): Alerte[] {
     }
   }
 
-  // contrats qui finissent en juin (à partir de janvier)
-  const fins = dateDe(e.jour).mois <= 6 ? joueurs.filter((j) => !j.pret && j.contrat && j.contrat.fin === e.saison) : [];
+  // contrats qui finissent en juin : rappelés toute la saison, en orange quand le temps presse (janvier à juin)
+  const fins = joueurs.filter((j) => !j.pret && j.contrat && j.contrat.fin === e.saison).sort((a, b) => b.note - a.note);
   if (fins.length) {
-    res.push({ cle: 'contrats', Icone: FileSignature, ton: 'bleu', chemin: fins.length === 1 ? `joueur/${fins[0].id}` : 'effectif',
+    res.push({ cle: 'contrats', Icone: FileSignature, ton: dateDe(e.jour).mois <= 6 ? 'orange' : 'bleu', chemin: fins.length === 1 ? `joueur/${fins[0].id}` : 'effectif/fin',
       titre: `${pluriel(fins.length, 'contrat')} à prolonger`,
       ligne: `Fin en juin : ${fins.slice(0, 3).map((j) => j.nom).join(', ')}${fins.length > 3 ? '…' : ''}`,
       messages: nonLus.filter((m) => m.categorie === 'contrat' && !m.reponses) });

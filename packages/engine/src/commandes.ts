@@ -11,7 +11,7 @@ import { accepterEmploi } from './club/board';
 import { besoinsFormation, lignesDesTitulaires } from './club/compo';
 import { ameliorerInstallation, coutAmelioration } from './club/finances';
 import { mercatoOuvert } from './dates';
-import { discuter, type Proposition } from './marche/direct';
+import { discuter, type Proposition, PATIENCE_MAX } from './marche/direct';
 import { superviser } from './joueurs/recrutement';
 import { reponseProlongation } from './marche/negociation';
 import { deposerOffre, libererJoueur, repondreOffre, retirerOffre, type ParamsOffre } from './marche/offres';
@@ -148,6 +148,7 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       if (rep.type === 'accepte') {
         j.contrat = { ...j.contrat, salaire: Math.round(cmd.salaire), fin: etat.saison + cmd.duree };
         j.moral = Math.min(100, j.moral + 5);
+        delete j.patienceProlongation;
         actualite(etat, 'contrat', `${j.nom} prolonge jusqu'en ${j.contrat.fin + 1} (${formaterMontant(cmd.salaire)}/an).`, [club.id]);
         ajouterMessage(etat, {
           manager: managerId, categorie: 'contrat', expediteur: j.nom, joueur: j.id, lien: `joueur/${j.id}`,
@@ -156,10 +157,18 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
         });
         return ok(`${j.nom} accepte la prolongation.`, rep);
       }
-      if (rep.type === 'refuse') j.refusNegociationJusqua = etat.jour + 14;
-      return rep.type === 'contre'
-        ? { ok: false, message: `${j.nom} demande ${formaterMontant(rep.salaire)}/an.`, donnees: rep }
-        : { ok: false, message: `${j.nom} refuse : ${rep.raison}`, donnees: rep };
+      const rompre = (raison: string): ResultatCommande => {
+        j.refusNegociationJusqua = etat.jour + 14; j.refusRaison = raison;
+        delete j.patienceProlongation;
+        return { ok: false, message: `${j.nom} refuse : ${raison}`, donnees: { type: 'refuse', raison } };
+      };
+      if (rep.type === 'refuse') return rompre(rep.raison);
+      // offre trop basse : il fait sa demande, mais sa patience baisse (deux fois plus si l'offre est dérisoire)
+      const avant = j.patienceProlongation && j.patienceProlongation.jusqua > etat.jour ? j.patienceProlongation.reste : PATIENCE_MAX;
+      const reste = avant - (cmd.salaire < rep.salaire * 0.7 ? 2 : 1);
+      if (reste <= 0) return rompre("Vos offres sont trop loin de ses attentes, il en reste là.");
+      j.patienceProlongation = { jusqua: etat.jour + 14, reste };
+      return { ok: false, message: `${j.nom} demande ${formaterMontant(rep.salaire)}/an.`, donnees: { ...rep, patience: reste } };
     }
     case 'mettreEnVente': {
       const j = monJoueur(cmd.joueur);

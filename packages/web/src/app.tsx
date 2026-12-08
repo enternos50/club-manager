@@ -87,7 +87,7 @@ function Coque() {
   const ecran = route.ecran || 'tableau';
   let contenu;
   switch (ecran) {
-    case 'effectif': contenu = <Effectif />; break;
+    case 'effectif': contenu = <Effectif key={route.params[0] ?? ''} onglet={route.params[0]} />; break;
     case 'joueur': contenu = <FicheJoueur id={route.params[0]} />; break;
     case 'tactique': contenu = <Tactique />; break;
     case 'calendrier': contenu = <Calendrier />; break;

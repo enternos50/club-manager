@@ -165,6 +165,19 @@ export function boiteJour(etat: EtatJeu): void {
     }
     const joueurs = club.effectif.map((id) => etat.joueurs[id]).filter(Boolean);
 
+    // Début de saison : un récapitulatif des contrats qui finissent, pour ne pas être surpris en juin
+    const cleFins = `fins:${etat.saison}`;
+    if (d.mois === 7 && !dejaRecu(etat, manager, cleFins, etat.jour - 40)) {
+      const fins = joueurs.filter((j) => !j.pret && j.contrat?.fin === etat.saison).sort((a, b) => b.note - a.note);
+      if (fins.length) {
+        ajouterMessage(etat, {
+          manager, categorie: 'contrat', expediteur: 'Direction sportive', cle: cleFins, lien: 'effectif/fin',
+          sujet: `${fins.length} contrat${fins.length > 1 ? 's se terminent' : ' se termine'} en juin`,
+          corps: `En fin de contrat à la fin de cette saison : ${fins.map((j) => `${j.nom} (${j.age} ans, ${Math.round(j.note)})`).join(', ')}. Sans prolongation, ils partiront libres.`,
+        });
+      }
+    }
+
     // Contrats qui se terminent en juin
     if (d.jour === 1 && (d.mois === 1 || d.mois === 4)) {
       for (const j of joueurs) {

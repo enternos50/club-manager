@@ -606,12 +606,12 @@ export function Prolongation({ joueurId, fermer }: { joueurId: string; fermer: (
   function proposer(montantPropose: number) {
     setSalaire(montantPropose);
     const r = commande({ type: 'prolonger', joueur: j.id, salaire: montantPropose, duree }, true);
-    const d = r.donnees as { type: 'accepte' | 'contre' | 'refuse'; salaire?: number; raison?: string } | undefined;
+    const d = r.donnees as { type: 'accepte' | 'contre' | 'refuse'; salaire?: number; raison?: string; patience?: number } | undefined;
     if (!d) { setErreur(r.message); return; }
     setErreur(null);
     setRepliques((l) => [...l,
       { qui: 'moi', texte: `Nous te proposons ${montant(montantPropose)} par an sur ${duree} saison(s).` },
-      { qui: 'joueur', texte: d.type === 'accepte' ? 'Ça me va, je signe !' : d.type === 'contre' ? `Il me faudrait ${montant(d.salaire!)} par an.` : `Non. ${d.raison ?? ''}` },
+      { qui: 'joueur', texte: d.type === 'accepte' ? 'Ça me va, je signe !' : d.type === 'contre' ? `${montantPropose < d.salaire! * 0.7 ? "On est loin du compte. " : ''}Il me faudrait ${montant(d.salaire!)} par an.${d.patience === 1 ? ' Ce sera ma dernière proposition.' : ''}` : `Non. ${d.raison ?? ''}` },
     ]);
     setContre(d.type === 'contre' ? d.salaire! : null);
     if (d.type !== 'contre') setFin(d.type === 'accepte' ? 'signe' : 'refuse');
@@ -641,6 +641,7 @@ export function Prolongation({ joueurId, fermer }: { joueurId: string; fermer: (
         {erreur && <p class="neg-erreur">{erreur}</p>}
         {fin === 'refuse' ? <Echec titre="Pas d'accord" texte={`${j.nom} ne veut plus discuter pour le moment.`} fermer={fermer} /> : (
           <div class="neg-commandes">
+            <Patience nom="du joueur" valeur={j.patienceProlongation && j.patienceProlongation.jusqua > e.jour ? j.patienceProlongation.reste : PATIENCE_MAX} />
             <ReglageMontant label="Salaire par an" valeur={salaire} changer={setSalaire}
               max={Math.max(demande * 3, ancien * 2, (contre ?? 0) * 1.3, 2e5)} reference={['Estimation', demande]} />
             <Segments label="Durée" valeur={duree} changer={setDuree} choix={DUREES} />

@@ -14,6 +14,8 @@ import {
 import { basculerSons, son, sonsActifs } from '../ui/sons';
 
 const VITESSES = [1, 2, 4] as const;
+/** Allure réelle de chaque bouton : x1 dure environ 2 minutes 15 par mi-temps. */
+const ALLURE: Record<(typeof VITESSES)[number], number> = { 1: 1.8, 2: 3, 4: 5 };
 const FORMATIONS: Formation[] = ['4-4-2', '4-3-3', '4-5-1', '3-5-2', '5-3-2'];
 const STYLES: [Style, ComponentChildren, string][] = [['defensif', <Shield size={16} />, 'Défendre'], ['equilibre', <Scale size={16} />, 'Équilibré'], ['offensif', <Swords size={16} />, 'Attaquer']];
 
@@ -85,6 +87,16 @@ function domination(s: Scenario): number[] {
   return res;
 }
 
+/** Où en est le match regardé : survit à un rechargement de la page, qui sinon le rejouait depuis le début. */
+interface Reprise { t: number; miTempsFaite: boolean; enMiTemps: boolean }
+function lireReprise(cle: string): Reprise {
+  try { const r = JSON.parse(sessionStorage.getItem(cle) ?? 'null'); if (r) return r; } catch { /* */ }
+  return { t: 0, miTempsFaite: false, enMiTemps: false };
+}
+function garderReprise(cle: string, r: Reprise): void {
+  try { sessionStorage.setItem(cle, JSON.stringify(r)); } catch { /* */ }
+}
+
 export interface ChangementDirect { minute: number; formation: Formation; style: Style; titulaires: string[] }
 
 export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIntervenir }: {
@@ -97,13 +109,15 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
   const canvas = useRef<HTMLCanvasElement>(null);
   const [vitesse, setVitesse] = useState<(typeof VITESSES)[number]>(1);
   const [pause, setPause] = useState(false);
-  const [miTemps, setMiTemps] = useState(false);
+  const cleReprise = `cm-match-${etat.graine}-${m.id}`;
+  const [depart] = useState(() => lireReprise(cleReprise));
+  const [miTemps, setMiTemps] = useState(depart.enMiTemps);
   const [panneau, setPanneau] = useState(false);
   const [minute, setMinute] = useState(0);
   const [texte, setTexte] = useState("Coup d'envoi");
   const [panneauStats, setPanneauStats] = useState(false);
   const [, setTick] = useState(0);
-  const anim = useRef({ t: 0, dernier: 0, minute: -1, texte: '', miTempsFaite: false, tick: -1, sonT: -1, sonAmb: -1 });
+  const anim = useRef({ t: depart.t, dernier: 0, minute: -1, texte: '', miTempsFaite: depart.miTempsFaite, tick: -1, sonT: -1, sonAmb: -1 });
   const reglages = useRef({ vitesse, arret: false, stats: false });
   reglages.current = { vitesse, arret: pause || miTemps || panneau, stats: panneauStats };
   const couleurs = useMemo(() => maillots(s), [s]);
@@ -118,13 +132,15 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
       const dt = Math.min(0.1, (now - a.dernier) / 1000);
       a.dernier = now;
       const { vitesse: v, arret, stats } = reglages.current;
-      const dts = arret ? 0 : dt * v;
+      const dts = arret ? 0 : dt * ALLURE[v];
       if (a.t < s.duree) {
         a.t = Math.min(s.duree, a.t + dts);
-        if (!a.miTempsFaite && a.t >= MI_TEMPS) { a.t = MI_TEMPS; a.miTempsFaite = true; setMiTemps(true); }
+        if (!a.miTempsFaite && a.t >= MI_TEMPS) { a.t = MI_TEMPS; a.miTempsFaite = true; setMiTemps(true); garderReprise(cleReprise, { t: a.t, miTempsFaite: true, enMiTemps: true }); }
       }
       const mn = Math.floor(a.t / SEC_PAR_MINUTE);
-      if (mn !== a.minute) { a.minute = mn; setMinute(mn); onMinute(a.t >= s.duree ? 999 : mn); }
+      if (mn !== a.minute) {
+        garderReprise(cleReprise, { t: a.t, miTempsFaite: a.miTempsFaite, enMiTemps: a.t === MI_TEMPS && a.miTempsFaite });
+        a.minute = mn; setMinute(mn); onMinute(a.t >= s.duree ? 999 : mn); }
       // sons : événements passés depuis la dernière image, puis rumeur du public (réglée 4 fois par seconde)
       if (dts > 0) jouerSons(evsSons, a.sonT, a.t);
       a.sonT = a.t;
@@ -150,7 +166,9 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
   const vus = [0, 0];
   const faits = m.evenements.filter((ev) => {
     if (ev.type === 'but') { const e = ev.club === m.dom ? 0 : 1; if (vus[e] >= score[e]) return false; vus[e]++; return true; }
-    return ev.minute <= minute && (ev.type === 'blessure' || ev.type === 'remplacement' || ev.type === 'poteau' || ev.type === 'jaune' || ev.type === 'rouge' || (ev.type === 'penalty' && !ev.reussi));
+    // le changement n'est annoncé qu'une fois fait, à l'arrêt de jeu
+    if (ev.type === 'remplacement') return s.changements.some((c) => c.entre === ev.joueur && c.t <= t);
+    return ev.minute <= minute && (ev.type === 'blessure' || ev.type === 'jaune' || ev.type === 'rouge' || (ev.type === 'penalty' && !ev.reussi));
   }).slice(-4).reverse();
   const nom = (id?: string) => (id ? etat.joueurs[id]?.nom ?? '?' : '');
   const ICONE: Record<string, ComponentChildren> = {
@@ -160,14 +178,14 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
 
   return (
     <div class="match2d">
+      <div class="m2d-score">
+        <span class="m2d-eq" style={{ background: couleurs[0][0], color: claire(couleurs[0][0]) ? '#111' : '#fff' }}>{s.equipes[0].club.court}</span>
+        <span class="m2d-buts">{score[0]} - {score[1]}</span>
+        <span class="m2d-eq" style={{ background: couleurs[1][0], color: claire(couleurs[1][0]) ? '#111' : '#fff' }}>{s.equipes[1].club.court}</span>
+        <span class="m2d-chrono">{Math.min(minute, fin)}'</span>
+      </div>
       <div class="m2d-terrain">
         <canvas ref={canvas} width={1050} height={680} />
-        <div class="m2d-score">
-          <span class="m2d-eq" style={{ background: couleurs[0][0], color: claire(couleurs[0][0]) ? '#111' : '#fff' }}>{s.equipes[0].club.court}</span>
-          <span class="m2d-buts">{score[0]} - {score[1]}</span>
-          <span class="m2d-eq" style={{ background: couleurs[1][0], color: claire(couleurs[1][0]) ? '#111' : '#fff' }}>{s.equipes[1].club.court}</span>
-          <span class="m2d-chrono">{Math.min(minute, fin)}'</span>
-        </div>
         {miTemps && !panneau && (
           <div class="m2d-voile">
             <div class="m2d-mitemps">
@@ -175,7 +193,7 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
               <p class="score-gros">{score[0]} - {score[1]}</p>
               <div class="boutons">
                 {peutChanger && <button class="secondaire" onClick={() => setPanneau(true)}><ClipboardList size={18} /> Tactique</button>}
-                <button class="jaune" onClick={() => { son.sifflet('long'); setMiTemps(false); }}><Play size={18} /> Reprendre</button>
+                <button class="jaune" onClick={() => { son.sifflet('long'); setMiTemps(false); garderReprise(cleReprise, { t: MI_TEMPS, miTempsFaite: true, enMiTemps: false }); }}><Play size={18} /> Reprendre</button>
               </div>
             </div>
           </div>
@@ -184,7 +202,7 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
           <PanneauTactique etat={etat} m={m} s={s} cote={monCote} t={t}
             fermer={() => setPanneau(false)}
             valider={(f, st, ids) => {
-              setPanneau(false); setMiTemps(false);
+              setPanneau(false);
               onIntervenir({ minute: Math.min(fin, minute + 2), formation: f, style: st, titulaires: ordonnerOnze(etat, ids, f) });
             }} />
         )}
@@ -220,7 +238,7 @@ export function Match2D({ etat, m, monClub, modifiable, onMinute, onPasser, onIn
         <button class="rond secondaire" onClick={() => setSonOn(basculerSons())} aria-label={sonOn ? 'Couper le son' : 'Activer le son'} title={sonOn ? 'Couper le son' : 'Activer le son'}>{sonOn ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
         {peutChanger && <button class="secondaire" onClick={() => setPanneau(true)}><ClipboardList size={18} /> Tactique</button>}
         <button class={panneauStats ? 'jaune' : 'secondaire'} onClick={() => setPanneauStats(!panneauStats)}><ChartColumn size={18} /> Joueurs</button>
-        <button class="secondaire" onClick={onPasser}>Résultat <FastForward size={18} /></button>
+        <button class="secondaire" onClick={() => { garderReprise(cleReprise, { t: s.duree, miTempsFaite: true, enMiTemps: false }); onPasser(); }}>Résultat <FastForward size={18} /></button>
       </div>
     </div>
   );
@@ -234,9 +252,13 @@ function PanneauTactique({ etat, m, s, cote, t, fermer, valider }: {
   fermer: () => void; valider: (f: Formation, st: Style, ids: string[]) => void;
 }) {
   const club = s.equipes[cote].club;
-  const { ids: presents, d } = onzeA(s, cote, t);
+  const { ids: surPelouse, d } = onzeA(s, cote, t);
   const minuteAct = Math.floor(t / SEC_PAR_MINUTE);
   const dernier = (m.interventions ?? []).filter((iv) => iv.club === club.id && iv.minute <= minuteAct + 2).pop();
+  // un changement déjà décidé mais pas encore fait (on attend l'arrêt de jeu) compte comme fait
+  const presents = m.evenements
+    .filter((ev) => ev.type === 'remplacement' && ev.club === club.id && ev.minute <= minuteAct)
+    .reduce((l, ev) => l.map((id) => (id === ev.remplace ? ev.joueur! : id)), surPelouse);
   const [formation, setFormation] = useState<Formation>(dernier?.formation ?? club.tactique.formation);
   const [style, setStyle] = useState<Style>(dernier?.style ?? club.tactique.style);
   const [terrain, setTerrain] = useState<string[]>(presents);
@@ -446,8 +468,24 @@ export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, 
   ctx.beginPath(); ctx.arc(b.p[0] * ex, b.p[1] * ey - b.hauteur * 12 * z, rb, 0, Math.PI * 2);
   ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2 * z; ctx.strokeStyle = '#111'; ctx.stroke();
 
+  // bandeau d'arrêt de jeu (faute, carton, touche, corner, changement), en bas du terrain
+  const actifs = s.annonces.filter((x) => x.petit && t >= x.t && t < x.t + 2);
+  actifs.slice(-2).forEach((x, k, l) => {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (x.t + 2 - t) * 3);
+    ctx.font = `700 ${Math.round(22 * z)}px "Barlow Condensed", system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(x.texte).width + 28 * z, h = 32 * z;
+    const y = H - (l.length - k) * (h + 4 * z) - 4 * z;
+    ctx.fillStyle = x.couleur === 'jaune' ? '#ffd23f' : x.couleur === 'rouge' ? '#e5322d' : 'rgba(11,16,32,.88)';
+    ctx.fillRect(W / 2 - w / 2, y, w, h);
+    ctx.fillStyle = x.couleur === 'jaune' ? '#111' : '#fff';
+    ctx.fillText(x.texte, W / 2, y + h / 2 + 1);
+    ctx.restore();
+  });
+
   // annonce (« PENALTY ! ») au moment de la faute
-  const ann = s.annonces.find((x) => t >= x.t && t < x.t + 2.2);
+  const ann = s.annonces.find((x) => !x.petit && t >= x.t && t < x.t + 2.2);
   if (ann) {
     const u = (t - ann.t) / 2.2;
     ctx.save();
