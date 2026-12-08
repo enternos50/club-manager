@@ -90,6 +90,13 @@ export function nomCompetition(etat: EtatJeu, id: string): string {
   return cn?.nom ?? id;
 }
 
+/** En coupe nationale, le championnat du club (« Ligue 2 »), à afficher près de son nom. */
+export function Division({ etat, comp, club }: { etat: EtatJeu; comp: string; club: string }) {
+  const ligue = etat.clubs[club]?.ligue;
+  if (etat.competitions[comp]?.type !== 'coupe' || !ligue) return null;
+  return <small class="division">{nomCompetition(etat, ligue)}</small>;
+}
+
 export function Modale({ titre, fermer, children, large = false }: { titre: string; fermer: () => void; children: ComponentChildren; large?: boolean }) {
   return (
     <div class="voile" onClick={(e) => { if (e.target === e.currentTarget) fermer(); }}>

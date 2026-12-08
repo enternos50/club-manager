@@ -359,6 +359,7 @@ a.nom-club:hover span { text-decoration: underline; }
 .vainqueur { font-size: 1.1rem; }
 
 /* ───────── Fenêtres et messages ───────── */
+.division { display: block; font-size: .72rem; font-weight: 600; line-height: 1.2; color: var(--muet); text-transform: none; letter-spacing: 0; }
 .voile { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .55); display: flex; align-items: center; justify-content: center; padding: 1rem; }
 .modale { background: var(--carte); border: 1px solid var(--bord); border-radius: 16px; width: 100%; max-width: 480px; max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0, 0, 0, .6); }
 .modale.large { max-width: 760px; }

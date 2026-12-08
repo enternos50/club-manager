@@ -8,7 +8,7 @@ import { lancerContinuer } from '../ui/continuer';
 import { matchEnDirect } from '../ui/direct-en-cours';
 import { AvancerBureau } from '../ui/avancer';
 import { delaiReponse } from '../ui/negociation';
-import { Carte, Ecusson, montant, NomClub, nomCompetition, Vide } from '../ui/commun';
+import { Carte, Ecusson, montant, NomClub, nomCompetition, Vide, Division } from '../ui/commun';
 import { matchsDe, pourcent, resultat, scoreTexte } from '../ui/aides';
 import { aller, lien, useRoute } from '../ui/routeur';
 import { MiniClassement } from './classements';
@@ -57,7 +57,7 @@ export function Tableau() {
             <p class="tm-titre">Match en cours · {nomCompetition(e, m.comp)}</p>
             <div class="affiche">
               {[m.dom, m.ext].map((id) => (
-                <span class="equipe" key={id}><span class="tm-rond"><Ecusson club={e.clubs[id]} taille={52} /></span><strong>{e.clubs[id].nom}</strong></span>
+                <span class="equipe" key={id}><span class="tm-rond"><Ecusson club={e.clubs[id]} taille={52} /></span><strong>{e.clubs[id].nom}</strong><Division etat={e} comp={m.comp} club={id} /></span>
               ))}
             </div>
           </div>
@@ -377,6 +377,7 @@ function ProchainMatch({ etat, m, club }: { etat: EtatJeu; m: Match; club: strin
             <a class="equipe" href={lien(`club/${id}`)} key={id}>
               <span class="tm-rond"><Ecusson club={etat.clubs[id]} taille={finale ? 66 : 52} /></span>
               <strong>{etat.clubs[id].nom}</strong>
+              <Division etat={etat} comp={m.comp} club={id} />
               <span class="forme-serie">{forme(id).map((r, k) => <span key={k} class={`pastille-res r-${r}`}>{r}</span>)}</span>
             </a>
           </>

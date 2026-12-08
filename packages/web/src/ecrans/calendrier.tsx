@@ -1,6 +1,6 @@
 import { dateDe, formaterDate, libelleSaison } from '@club-manager/engine';
 import { MOI, useJeu } from '../jeu/session';
-import { Carte, Ecusson, Vide } from '../ui/commun';
+import { Carte, Ecusson, Vide, Division } from '../ui/commun';
 import { matchsDe, resultat, scoreTexte } from '../ui/aides';
 import { lien } from '../ui/routeur';
 
@@ -41,7 +41,7 @@ export function Calendrier() {
                   <a href={lien(`match/${m.id}`)} class="ligne-match">
                     <small class="muet date">{formaterDate(m.jour, true)}</small>
                     <small class="comp" title={m.tour}>{m.comp}</small>
-                    <span class="adv">{m.dom === clubId ? 'vs ' : '@ '}<Ecusson club={e.clubs[adv]} taille={16} /> {e.clubs[adv]?.nom}</span>
+                    <span class="adv">{m.dom === clubId ? 'vs ' : '@ '}<Ecusson club={e.clubs[adv]} taille={16} /> {e.clubs[adv]?.nom} <Division etat={e} comp={m.comp} club={adv} /></span>
                     <span class="score">{m.joue ? scoreTexte(m) : <small class="muet">{m.tour}</small>}</span>
                     {r && <span class={`pastille-res r-${r}`}>{r}</span>}
                   </a>

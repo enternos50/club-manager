@@ -3,7 +3,7 @@ import { Ambulance, CircleCheck, CircleDot, CircleX, Clapperboard, Goal, Refresh
 import type { LucideIcon } from 'lucide-preact';
 import { coteAvantMatch, formaterDate, type EtatJeu, type EvenementMatch, type Match } from '@club-manager/engine';
 import { intervenir, matchModifiable, MOI, useJeu } from '../jeu/session';
-import { Carte, Ecusson, NoteMatch, nomCompetition, Vide } from '../ui/commun';
+import { Carte, Ecusson, NoteMatch, nomCompetition, Vide, Division } from '../ui/commun';
 import { pourcent } from '../ui/aides';
 import { aller, lien } from '../ui/routeur';
 import { Match2D } from '../match2d/Match2D';
@@ -44,14 +44,14 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
       <section class="carte tableau-score">
         <p class="muet">{nomCompetition(e, m.comp)} · {m.tour} · {formaterDate(m.jour, true)}</p>
         <div class="affiche">
-          <a class="equipe" href={lien(`club/${dom.id}`)}><Ecusson club={dom} taille={56} /><strong>{dom.nom}</strong></a>
+          <a class="equipe" href={lien(`club/${dom.id}`)}><Ecusson club={dom} taille={56} /><strong>{dom.nom}</strong><Division etat={e} comp={m.comp} club={dom.id} /></a>
           <div class="score-central">
             {score ? <span class="score-gros">{score[0]} - {score[1]}</span> : <span class="score-gros muet">vs</span>}
             {enCours && <span class="minute">{Math.min(minute, finale > 90 ? 120 : 90)}'</span>}
             {!enCours && m.prolongation && !m.tab && <small>après prolongation</small>}
             {!enCours && m.tab && <small>{m.tab[0]} - {m.tab[1]} aux tirs au but</small>}
           </div>
-          <a class="equipe" href={lien(`club/${ext.id}`)}><Ecusson club={ext} taille={56} /><strong>{ext.nom}</strong></a>
+          <a class="equipe" href={lien(`club/${ext.id}`)}><Ecusson club={ext} taille={56} /><strong>{ext.nom}</strong><Division etat={e} comp={m.comp} club={ext.id} /></a>
         </div>
         <p class="muet">{m.neutre ? 'Terrain neutre' : dom.stade.nom}</p>
         {!m.joue && <Pronostic etat={e} m={m} />}

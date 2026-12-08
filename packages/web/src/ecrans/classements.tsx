@@ -5,7 +5,7 @@ import {
   type Competition, type EtatJeu, type LigneClassement, type Zone,
 } from '@club-manager/engine';
 import { MOI, useJeu } from '../jeu/session';
-import { Carte, Ecusson, NomClub, Onglets, Vide } from '../ui/commun';
+import { Carte, Ecusson, NomClub, Onglets, Vide, Division } from '../ui/commun';
 import { pourcent, scoreTexte } from '../ui/aides';
 import { aller, lien } from '../ui/routeur';
 
@@ -200,11 +200,11 @@ function Tours({ etat, comp }: { etat: EtatJeu; comp: Competition }) {
               const ms = c.matchs.map((id) => etat.matchs[id]).filter(Boolean);
               return (
                 <li key={i}>
-                  <span class={`dom ${c.vainqueur === c.a ? 'gagnant' : ''}`}>{etat.clubs[c.a]?.nom} <Ecusson club={etat.clubs[c.a]} taille={16} /></span>
+                  <span class={`dom ${c.vainqueur === c.a ? 'gagnant' : ''}`}>{etat.clubs[c.a]?.nom} <Division etat={etat} comp={comp.id} club={c.a} /> <Ecusson club={etat.clubs[c.a]} taille={16} /></span>
                   <span class="score">
                     {ms.map((m) => <a key={m.id} href={lien(`match/${m.id}`)}>{m.joue ? scoreTexte(m) : '–'}</a>)}
                   </span>
-                  <span class={`ext ${c.vainqueur === c.b ? 'gagnant' : ''}`}><Ecusson club={etat.clubs[c.b]} taille={16} /> {etat.clubs[c.b]?.nom}</span>
+                  <span class={`ext ${c.vainqueur === c.b ? 'gagnant' : ''}`}><Ecusson club={etat.clubs[c.b]} taille={16} /> {etat.clubs[c.b]?.nom} <Division etat={etat} comp={comp.id} club={c.b} /></span>
                 </li>
               );
             })}
