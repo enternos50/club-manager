@@ -169,7 +169,8 @@ function Coque() {
         {contenu}
       </main>
 
-      {!enDirect && !live && !occupe && !tuto && <Nouveautes />}
+      {/* aussi sur le résultat du match, sinon les nouveautés de plusieurs matchs s’empilent */}
+      {!live && !occupe && !tuto && <Nouveautes />}
       {tuto && <Tutoriel onFin={() => setTuto(false)} />}
       {finaleHorsDirect && <ResultatFinaleEnAttente key={finaleHorsDirect.id} etat={e} m={finaleHorsDirect} />}
 
