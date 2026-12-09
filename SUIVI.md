@@ -182,6 +182,26 @@ empreinte des bonus d'entraînement. typecheck OK, 173 tests OK, build OK. Reste
 
 - [x] Plus de ballon pris au gardien : sa relance n'est plus coupée au départ, les adversaires s'écartent à 10 m.
 
+## Plan en 9 lots du 2026-12-09 (non commité, validé lot par lot par l'utilisateur)
+Ordre : 1 cartons/suspensions · 2 match 2D · 3 effectif (plaintes, bouton « Ajouter à la composition », pas de glisser
+au doigt) · 4 fin de saison · 5 compos enregistrées · 6 mercato IA et agents · 7 coach adjoint · 8 barrages réels ·
+9 prêt des jeunes. Méthode : une question à la fois, accord avant chaque lot, bilan corrigé/ajouté/tests/reste.
+- [x] Lot 1 : 2,8 jaunes/match (`DISCIPLINE`), cumul de jaunes remis à 0 au 1er janvier (`jeu.ts`). Une absence pour
+  suspension tous les 5-15 matchs (avant 2-5). 188 tests + 20 saisons OK.
+- [x] Lot 2 (`scenario.ts`, `Match2D.tsx`) : carton sans faute visible 17 % → 2 % (`rattraper`), bandeau
+  « COUP FRANC », pause plus longue, cercle autour du ballon arrêté ; buts de plus de 25 m 37 % → 11 % (max 30 m) ;
+  face-à-face tiré 49 % → 89 % ; mise en touche « pour le changement » 2,3 → 0,4 par match. Mesures : script
+  `zz-mesure-2d.test.ts` (gardé hors dépôt, dans le scratchpad de la session).
+- [x] Lot 3 : plaintes selon l'attente (`attenteTempsDeJeu` : rang 1-11 / 12-16 / 17+, moins pour ≤20 ans et ≥33 ans),
+  le plus frustré seulement, ton qui monte à la 2e plainte, 14 j entre deux plaintes et 40 j pour un même joueur
+  (0-2 par saison mesurées, avant jusqu'à 9). Réponse « Ajouter à la composition » (`titulariser` dans `compo.ts`,
+  compo passe en manuel, vaut promesse). Tactique : plus de glisser au doigt (`pointerType`), `touch-action: manipulation`.
+- [x] Lot 4 : `continuer` s'arrête le lendemain du dernier jour de championnat (`res.finSaison`) et ouvre `#/fin-saison`
+  (`ecrans/fin-saison.tsx`, données `bilanFinSaison` dans `engine/src/bilan.ts`) : animation, classement final,
+  résumé, trophées, académie (devenir prévu sans décision), bouton « Passer à la saison suivante ». Carte « Saison
+  terminée » sur le bureau pendant l'intersaison. Choix B validé : décision des jeunes toujours fin août, mais un seul
+  message récapitulatif (`academie-bilan:<saison>`) au lieu d'un par jeune.
+
 ## REPRISE (état au 2026-12-08, fin de la conversation « match 2D »)
 ### Fait le 2026-12-08 (non commité, `match2d/scenario.ts` seul)
 - Corners, touches, coups francs, sorties de but : toujours joués par une passe, y compris pendant une action du moteur
@@ -259,3 +279,21 @@ empreinte des bonus d'entraînement. typecheck OK, 173 tests OK, build OK. Reste
 ## Blessures et changements (2026-12-08, retours de l’utilisateur)
 - Blessure en match : nature annoncée (« sans contact » si musculaire), joueur au sol avant son remplacement.
 - Tactique : case « Changements auto » (décochée = plus de changements de fatigue ; les blessés restent remplacés).
+- [x] Lot 5 : compositions enregistrées (`tactique.compos?`, 10 max, `gererCompos` dans `club/compo.ts`, commandes
+  `compoEnregistrer` / `compoRenommer` / `compoSupprimer` / `compoCharger`). Gardent formation, style, onze et banc.
+  Au chargement, `validerCompo` remplace les blessés, suspendus et partants. Bouton « Compos » dans la Tactique
+  (panneau : charger en un clic, mettre à jour, renommer, supprimer avec confirmation). Anciennes sauvegardes : champ absent = aucune.
+- [x] Lot 6 : IA mercato (`marche/ia.ts`) : une recrue doit concurrencer le moins bon titulaire de sa ligne
+  (seuil et bonus `pireTitulaire`) : 57 % des recrues IA dans le onze (53 % avant). Agents (`recrutement` dans
+  `boite.ts`) : 14 j entre deux propositions (28 j après deux « Pas intéressé »), seulement pour le poste le plus faible,
+  joueur qui y serait titulaire, textes variés : 3-4 par saison (≈ 8 avant).
+- [x] Lot 7 : coach adjoint (`club/adjoint.ts`, catégorie de boîte `adjoint`) : message le 1er juillet et le 1er janvier
+  (résultats, forces, faiblesses, postes à renforcer + budget, pistes de recrutement, jeunes à faire progresser).
+- [x] Lot 8 : barrages au format réel (`PLAYOFFS` dans `saison.ts`, compétitions `PO-<D2>`) : France 4e-5e puis 3e puis
+  barrage contre le 16e ; Angleterre 3e-6e demies A/R + finale neutre ; Espagne demies + finale A/R ; Italie
+  préliminaire 5-8 / 6-7, demies + finale A/R, pas de play-offs si 15 pts entre 3e et 4e ; Allemagne inchangée.
+  Tout se joue du 25 mai au 2 juin. Différence connue : en Italie, à égalité c'est le mieux classé qui passe ; ici, tirs au but.
+- [x] Lot 9 : choix A validé (clarifier, pas de vrai prêt) : « Prêter » devient « En réserve » à l'académie
+  (même effet : +20 % de progression, pas de promotion avant rappel ou 1er juillet), textes et aide réécrits.
+  Idée laissée pour plus tard : vrai prêt des jeunes dans un club identifié.
+- Tous les lots du plan du 2026-12-09 sont faits : 197 tests + test long 20 saisons OK. Rien de commité ; retour du joueur attendu.

@@ -2,15 +2,18 @@
  * Boîte mail du manager : joueurs, contrats, recrutement, offres reçues, blessures, direction.
  * Tout est déterministe (tirages via `rng`) et stocké dans `etat.boite`.
  */
+import { titulariser } from './club/compo';
+import { analyseAdjoint, texteAnalyse } from './club/adjoint';
+import { budgetDisponible } from './marche/offres';
 import { dateDe, mercatoOuvert } from './dates';
 import { prixDemande, salaireDemande } from './marche/negociation';
 import { rng } from './rng';
 import { formaterMontant, moyenne } from './util';
-import type { CategorieBoite, Club, EtatJeu, Joueur, ManagerId, Match, MessageBoite, Offre } from './types';
+import type { CategorieBoite, Club, EtatJeu, Joueur, Ligne, ManagerId, Match, MessageBoite, Offre } from './types';
 
 const MAX_PAR_MANAGER = 150;
-const DELAI_MEME_JOUEUR = 30;
-const DELAI_PLAINTES = 10;
+const DELAI_MEME_JOUEUR = 40;
+const DELAI_PLAINTES = 14;
 const DELAI_MERCI = 21;
 const MATCHS_PROMESSE = 3;
 
@@ -109,23 +112,31 @@ export function boiteApresMatch(etat: EtatJeu, m: Match): void {
     const ont = new Set(m.compos[cote]);
     traiterPromesses(etat, manager, club, ont);
 
-    // a) un bon joueur resté sur le banc réclame du temps de jeu
+    // a) un joueur qui joue nettement moins que ce que son statut lui laisse espérer réclame du temps de jeu
     const r = rng(etat.graine, 'boite-temps', m.id, manager);
-    const top = club.effectif.map((id) => etat.joueurs[id]).filter(Boolean).sort((a, b) => b.note - a.note).slice(0, 15);
-    const candidats = top.filter((j) => !ont.has(j.id) && !blesse(etat, j) && (j.moisBanc >= 1 || j.tempsJeu < 0.45) && j.moral < 75
-      && !dejaRecu(etat, manager, `temps:${j.id}`, etat.jour - DELAI_MEME_JOUEUR));
-    // pas plus d'une plainte tous les 10 jours, même venant de joueurs différents
+    const parRang = club.effectif.map((id) => etat.joueurs[id]).filter((j) => j && !j.pret).sort((a, b) => b.note - a.note);
+    const candidats = parRang.map((j, rang) => ({ j, manque: attenteTempsDeJeu(j, rang) - j.tempsJeu }))
+      .filter(({ j, manque }) => manque >= 0.25 && !ont.has(j.id) && !blesse(etat, j) && !(j.suspension && j.suspension > 0) && j.moral < 65
+        && !dejaRecu(etat, manager, `temps:${j.id}`, etat.jour - DELAI_MEME_JOUEUR));
+    // pas plus d'une plainte toutes les deux semaines, même venant de joueurs différents
     const plainteRecente = boite(etat).some((x) => x.manager === manager && x.cle?.startsWith('temps:') && x.jour > etat.jour - DELAI_PLAINTES);
-    if (candidats.length && !plainteRecente && r.chance(0.6)) {
-      const j = r.choisir(candidats);
+    // le plus frustré parle, et d'autant plus volontiers que l'écart est grand
+    const c = candidats.sort((a, b) => b.manque - a.manque)[0];
+    if (c && !plainteRecente && r.chance(Math.min(0.6, (c.manque - 0.15) * 1.5))) {
+      const j = c.j;
+      // deuxième plainte en peu de temps : le ton monte
+      const recidive = dejaRecu(etat, manager, `temps:${j.id}`, etat.jour - 120);
       ajouterMessage(etat, {
         manager, categorie: 'joueur', expediteur: j.nom, joueur: j.id, cle: `temps:${j.id}`, lien: `joueur/${j.id}`,
-        sujet: 'Je voudrais jouer davantage',
-        corps: r.choisir([
-          `Coach, je me sens prêt et je commence à trouver le temps long sur le banc. J'aimerais savoir quelle place tu me réserves dans ton équipe.`,
-          `Je m'entraîne dur chaque jour, mais je ne joue pas assez. J'ai besoin de temps de jeu, sinon je vais devoir réfléchir à mon avenir.`,
-        ]),
+        sujet: recidive ? 'Je ne peux plus continuer comme ça' : 'Je voudrais jouer davantage',
+        corps: recidive
+          ? `Je t'en ai déjà parlé, coach, et rien n'a changé. J'ai besoin de jouer, sinon je vais devoir réfléchir à mon avenir.`
+          : r.choisir([
+            `Coach, je me sens prêt et je commence à trouver le temps long sur le banc. J'aimerais savoir quelle place tu me réserves dans ton équipe.`,
+            `Je m'entraîne dur chaque jour et j'aimerais avoir un peu plus de temps de jeu. Qu'est-ce que je dois faire pour gagner ma place ?`,
+          ]),
         reponses: [
+          { id: 'titulariser', texte: 'Ajouter à la composition' },
           { id: 'chance', texte: 'Tu auras ta chance très bientôt' },
           { id: 'entrainement', texte: "Gagne ta place à l'entraînement" },
           { id: 'vente', texte: "Si tu n'es pas content, je te mets sur la liste des transferts" },
@@ -156,6 +167,15 @@ export function boiteApresMatch(etat: EtatJeu, m: Match): void {
   }
 }
 
+/**
+ * Part des matchs qu'un joueur espère jouer, selon son rang dans l'effectif (titulaire, rotation, remplaçant) et son âge :
+ * un jeune ou un vétéran accepte mieux d'attendre son tour.
+ */
+export function attenteTempsDeJeu(j: Joueur, rang: number): number {
+  const base = rang < 11 ? 0.65 : rang < 16 ? 0.35 : 0.15;
+  return base * (j.age <= 20 ? 0.6 : j.age >= 33 ? 0.7 : 1);
+}
+
 /** Un joueur d'un club humain est suspendu pour le prochain match (carton rouge ou cumul de jaunes). */
 function boiteSuspensions(etat: EtatJeu, m: Match): void {
   if (!m.compos) return;
@@ -172,7 +192,7 @@ function boiteSuspensions(etat: EtatJeu, m: Match): void {
         sujet: `Suspension : ${j.nom}`,
         corps: rouge
           ? `${j.nom} a été expulsé contre ${etat.clubs[m.dom === club.id ? m.ext : m.dom].court}. Il est suspendu pour ${n} match${n > 1 ? 's' : ''} et ne pourra pas être aligné.`
-          : `${j.nom} a reçu son cinquième carton jaune de la saison. Il est suspendu pour le prochain match et ne pourra pas être aligné.`,
+          : `${j.nom} a reçu son cinquième carton jaune depuis le début de la saison ou depuis le 1er janvier. Il est suspendu pour le prochain match et ne pourra pas être aligné.`,
       });
     }
   }
@@ -242,6 +262,16 @@ export function boiteJour(etat: EtatJeu): void {
       }
     }
 
+    // Coach adjoint : analyse de l'effectif à l'ouverture de chaque mercato
+    if (d.jour === 1 && (d.mois === 7 || d.mois === 1) && !dejaRecu(etat, manager, 'adjoint', etat.jour - 20)) {
+      const budget = budgetDisponible(etat, club);
+      ajouterMessage(etat, {
+        manager, categorie: 'adjoint', expediteur: 'Coach adjoint', cle: 'adjoint', lien: 'mercato',
+        sujet: d.mois === 7 ? "Mercato d'été : mon analyse de l'effectif" : "Mercato d'hiver : le point à mi-saison",
+        corps: texteAnalyse(analyseAdjoint(etat, club, d.mois === 7), budget),
+      });
+    }
+
     // Intérêt d'un joueur pendant le mercato (une fois par semaine)
     if (d.jourSemaine === 1 && mercatoOuvert(etat.jour)) recrutement(etat, manager, club, joueurs);
 
@@ -257,21 +287,42 @@ export function boiteJour(etat: EtatJeu): void {
   }
 }
 
+/** Écart minimal entre deux propositions d'agents (doublé après deux refus de suite). */
+const DELAI_AGENTS = 14;
+const LIGNE_PLURIEL: Record<Ligne, string> = { G: 'gardiens', D: 'défenseurs', M: 'milieux', A: 'attaquants' };
+const TITULAIRES_LIGNE: Record<Ligne, number> = { G: 1, D: 4, M: 4, A: 2 };
+
 function recrutement(etat: EtatJeu, manager: ManagerId, club: Club, joueurs: Joueur[]): void {
   const r = rng(etat.graine, 'boite-recrut', manager, etat.jour);
-  if (!r.chance(0.6)) return;
+  const precedents = boite(etat).filter((m) => m.manager === manager && m.categorie === 'recrutement').sort((x, y) => y.jour - x.jour);
+  // deux refus de suite : les agents se font plus discrets
+  const refus = precedents.length >= 2 && precedents.slice(0, 2).every((m) => m.reponseChoisie === 'pas-interesse');
+  if (precedents[0] && etat.jour - precedents[0].jour < (refus ? DELAI_AGENTS * 2 : DELAI_AGENTS)) return;
+  if (!r.chance(0.5)) return;
+  // le poste où l'équipe est la plus faible : l'agent ne propose qu'un joueur qui y serait titulaire
+  const pire = (l: Ligne) => joueurs.filter((j) => j.ligne === l && !j.pret).map((j) => j.note).sort((x, y) => y - x)[TITULAIRES_LIGNE[l] - 1] ?? 0;
   const moy = moyenne(joueurs.map((j) => j.note));
-  const candidats = Object.values(etat.joueurs).filter((j) => j.clubId !== club.id && !j.pret && j.note >= moy - 3 && j.note <= moy + 4
+  const ligne = (['G', 'D', 'M', 'A'] as Ligne[]).sort((x, y) => pire(x) - pire(y))[0];
+  const seuil = pire(ligne);
+  const candidats = Object.values(etat.joueurs).filter((j) => j.ligne === ligne && j.clubId !== club.id && !j.pret
+    && j.note > seuil + 1 && j.note <= moy + 5
     && !(j.clubId && etat.clubs[j.clubId]?.manager)
     && (j.clubId === null || j.enVente || j.contrat?.fin === etat.saison)
-    && !dejaRecu(etat, manager, `recrut:${j.id}`, etat.jour - 60));
+    && !dejaRecu(etat, manager, `recrut:${j.id}`, etat.jour - 120));
   if (!candidats.length) return;
-  const j = r.choisir(candidats);
+  // un des meilleurs (un peu de hasard pour ne pas toujours proposer le même)
+  const j = r.choisir(candidats.sort((x, y) => y.note - x.note).slice(0, 4));
   const situation = j.clubId === null ? 'libre de tout contrat' : j.enVente ? 'sur la liste des transferts' : 'en fin de contrat';
+  const note = Math.round(j.note), besoin = LIGNE_PLURIEL[ligne];
+  const textes = [
+    `Bonjour coach, mon client ${j.nom} (${j.age} ans, ${note} de note), ${situation}, serait très intéressé par ${club.nom}. Ton équipe manque un peu de niveau chez les ${besoin} : il y serait titulaire.`,
+    `Coach, je représente ${j.nom} (${note}, ${j.age} ans). Il est ${situation} et ton projet lui plaît. Chez les ${besoin}, il peut t'aider tout de suite.`,
+    `Je me permets de t'écrire pour ${j.nom}, ${j.age} ans, ${note} de note, ${situation}. Il cherche un club où jouer, et chez les ${besoin} il ferait mieux que ce que tu as.`,
+  ];
   ajouterMessage(etat, {
     manager, categorie: 'recrutement', expediteur: `Agent de ${j.nom}`, joueur: j.id, cle: `recrut:${j.id}`, lien: `joueur/${j.id}`,
-    sujet: `${j.nom} aimerait rejoindre ${club.court}`,
-    corps: `Bonjour coach, mon client ${j.nom} (${j.age} ans, ${Math.round(j.note)} de note), ${situation}, serait très intéressé par ${club.nom}. Si tu veux en savoir plus, je suis à ta disposition.`,
+    sujet: r.choisir([`${j.nom} aimerait rejoindre ${club.court}`, `Proposition : ${j.nom} (${note})`, `${j.nom} est disponible`]),
+    corps: r.choisir(textes),
     reponses: [{ id: 'conditions', texte: 'Envoie-moi ses conditions' }, { id: 'pas-interesse', texte: 'Pas intéressé' }],
   });
 }
@@ -373,7 +424,17 @@ export function repondre(etat: EtatJeu, manager: ManagerId, id: string, reponse:
   const monJoueur = !!j && !!clubId && j.clubId === clubId;
   const moral = (delta: number) => { if (monJoueur) j!.moral = Math.max(5, Math.min(100, j!.moral + delta)); };
 
+  let retour = 'Réponse envoyée.';
   switch (choix.id) {
+    case 'titulariser': {
+      if (!monJoueur) return { ok: false, message: "Ce joueur n'est plus dans ton effectif." };
+      const res = titulariser(etat, etat.clubs[clubId!], j!.id);
+      if (!res.ok) { m.reponseChoisie = undefined; return res; }
+      retour = res.message;
+      moral(10);
+      m.suite = { type: 'promesse-temps', jusqua: etat.jour + 90, donnees: { joueur: j!.id, restants: MATCHS_PROMESSE } };
+      break;
+    }
     case 'chance':
       moral(8);
       if (monJoueur) m.suite = { type: 'promesse-temps', jusqua: etat.jour + 90, donnees: { joueur: j!.id, restants: MATCHS_PROMESSE } };
@@ -390,7 +451,7 @@ export function repondre(etat: EtatJeu, manager: ManagerId, id: string, reponse:
     case 'conditions': envoyerConditions(etat, manager, j, clubId ? etat.clubs[clubId] : undefined); break;
     default: break; // « pas intéressé » : simple réponse
   }
-  return { ok: true, message: 'Réponse envoyée.' };
+  return { ok: true, message: retour };
 }
 
-export const CATEGORIES_BOITE: CategorieBoite[] = ['joueur', 'contrat', 'recrutement', 'transfert', 'direction', 'medical', 'presse', 'scouting', 'formation'];
+export const CATEGORIES_BOITE: CategorieBoite[] = ['joueur', 'contrat', 'recrutement', 'transfert', 'direction', 'medical', 'presse', 'scouting', 'formation', 'adjoint'];

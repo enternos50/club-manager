@@ -25,7 +25,7 @@ export const MATCH = {
 /** Discipline : probabilités moyennes par match (les deux équipes), calibrées sur le football réel. */
 export const DISCIPLINE = {
   /** jaunes par match, penalties exclus */
-  jaunesParMatch: 3.5,
+  jaunesParMatch: 2.8,
   /** rouges directs par match */
   rougesDirectsParMatch: 0.06,
   penaltiesParMatch: 0.25,
@@ -34,7 +34,7 @@ export const DISCIPLINE = {
   /** après un penalty : le fautif prend jaune / rouge direct */
   jauneSurPenalty: 0.25,
   rougeSurPenalty: 0.05,
-  /** matchs de suspension */
+  /** jaunes cumulés pour un match de suspension (compteur remis à zéro au 1er janvier et en début de saison) */
   jaunesPourSuspension: 5,
   poidsLigneJaune: { G: 0.1, D: 1.25, M: 1.2, A: 0.7 } as Record<Ligne, number>,
   facteurStyle: { offensif: 1.12, equilibre: 1, defensif: 0.95 } as Record<Style, number>,

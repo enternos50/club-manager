@@ -36,8 +36,8 @@ function Aide({ niveau }: { niveau: number }) {
         <dd>Plus elle est haute, plus l'estimation est précise. Elle monte avec le temps et la supervision.</dd>
         <dt>Promouvoir</dt>
         <dd>Il rejoint l'équipe première avec un contrat de 3 saisons.</dd>
-        <dt>Prêter</dt>
-        <dd>Il progresse plus vite jusqu'à la fin de la saison. Tu peux le rappeler quand tu veux.</dd>
+        <dt>En réserve</dt>
+        <dd>Il ne quitte pas le club : il joue des matchs avec la réserve et progresse 20 % plus vite. Il ne peut pas être promu tant qu'il y est. Il revient au centre le 1er juillet, ou quand tu le rappelles.</dd>
         <dt>Superviser</dt>
         <dd>Payant : on le connaît mieux tout de suite.</dd>
         <dt>Libérer</dt>
@@ -60,7 +60,7 @@ function Jeune({ etat, y, cout, niveau }: { etat: EtatJeu; y: JeuneAcademie; cou
         <Note n={y.note} />
         <div>
           <strong>{y.nom}</strong>
-          <small class="muet">{poste(y)} · {y.age} ans · {nationaliteFr(y.nationalite)}{y.enPret ? ' · prêté' : ''}</small>
+          <small class="muet">{poste(y)} · {y.age} ans · {nationaliteFr(y.nationalite)}{y.enPret ? ' · en réserve' : ''}</small>
         </div>
         <div class="aca-pot"><small class="muet">Potentiel estimé</small><strong>{est.min === est.max ? est.min : `${est.min} – ${est.max}`}</strong></div>
       </div>
@@ -68,8 +68,8 @@ function Jeune({ etat, y, cout, niveau }: { etat: EtatJeu; y: JeuneAcademie; cou
       <div class="jauge"><span>Connaissance</span><Barre valeur={est.connaissance} classe="b-bleu" /><strong>{Math.round(est.connaissance)} %</strong></div>
       {reste !== null && <p class="aca-alerte"><Clock size={14} class="ic" /> Décision avant le {formaterDate(y.echeance!)} : sinon le club tranchera.</p>}
       <div class="aca-actions">
-        <button class="petit" disabled={!!y.enPret} onClick={() => commande({ type: 'jeuneAcademie', jeune: y.id, action: 'promouvoir' })}><UserPlus size={15} class="ic" /> Promouvoir</button>
-        <button class="petit secondaire" onClick={() => commande({ type: 'jeuneAcademie', jeune: y.id, action: y.enPret ? 'rappeler' : 'preter' })}><ArrowUpRight size={15} class="ic" /> {y.enPret ? 'Rappeler' : 'Prêter'}</button>
+        <button class="petit" disabled={!!y.enPret} title={y.enPret ? 'Rappelle-le de la réserve pour pouvoir le promouvoir' : undefined} onClick={() => commande({ type: 'jeuneAcademie', jeune: y.id, action: 'promouvoir' })}><UserPlus size={15} class="ic" /> Promouvoir</button>
+        <button class="petit secondaire" onClick={() => commande({ type: 'jeuneAcademie', jeune: y.id, action: y.enPret ? 'rappeler' : 'preter' })}><ArrowUpRight size={15} class="ic" /> {y.enPret ? 'Rappeler' : 'En réserve'}</button>
         <button class="petit secondaire" disabled={Math.round(y.connaissance) >= 100} onClick={() => commande({ type: 'jeuneAcademie', jeune: y.id, action: 'superviser' })} title="Resserre la fourchette de potentiel"><Search size={15} class="ic" /> {Math.round(y.connaissance) >= 100 ? 'Tout est connu' : `Superviser (${montant(cout)})`}</button>
         <button class="petit danger" onClick={() => { if (confirm(`Libérer ${y.nom} ?`)) commande({ type: 'jeuneAcademie', jeune: y.id, action: 'liberer' }); }}><UserMinus size={15} class="ic" /> Libérer</button>
       </div>

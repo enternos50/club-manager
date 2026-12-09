@@ -158,6 +158,17 @@ export interface Tactique {
   programme?: ProgrammeEntrainement;
   /** bonus de force d'équipe gagné par le travail tactique (0 – 0,5) */
   bonusTactique?: number;
+  /** compositions enregistrées par le manager (absent dans les anciennes sauvegardes) */
+  compos?: CompoEnregistree[];
+}
+
+export interface CompoEnregistree {
+  id: string;
+  nom: string;
+  formation: Formation;
+  style: Style;
+  titulaires: JoueurId[];
+  remplacants: JoueurId[];
 }
 
 export interface Finances {
@@ -392,7 +403,7 @@ export interface Actualite {
 
 // ───────────────────────── Boîte mail ─────────────────────────
 
-export type CategorieBoite = 'joueur' | 'contrat' | 'recrutement' | 'transfert' | 'direction' | 'medical' | 'presse' | 'scouting' | 'formation';
+export type CategorieBoite = 'joueur' | 'contrat' | 'recrutement' | 'transfert' | 'direction' | 'medical' | 'presse' | 'scouting' | 'formation' | 'adjoint';
 
 export interface MessageBoite {
   id: string;

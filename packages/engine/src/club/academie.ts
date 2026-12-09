@@ -197,19 +197,32 @@ export function academieNouvelleSaison(etat: EtatJeu): void {
 export function academieJour(etat: EtatJeu): void {
   for (const club of Object.values(etat.clubs)) {
     if (!club.academie?.length) continue;
+    const signes: string[] = [], partis: string[] = [];
     for (const y of [...club.academie]) {
       if (y.echeance === undefined || y.echeance > etat.jour) continue;
       const d = decisionAuto(etat, club, y);
-      const manager = managerDe(club);
       if (d === 'promouvoir') {
         const j = promouvoirJeune(etat, club, y.id, true);
-        if (typeof j !== 'string' && manager) {
-          ajouterMessage(etat, { manager, categorie: 'formation', expediteur: 'Directeur du centre de formation', joueur: j.id, lien: `joueur/${j.id}`, sujet: `${y.nom} intègre l'équipe première`, corps: `Faute de décision, le club a promu ${y.nom} (${Math.round(j.note)}) à 19 ans.` });
-        } else if (typeof j === 'string') retirer(club, y.id);
+        if (typeof j !== 'string') signes.push(`${y.nom} (${Math.round(j.note)}) signe son premier contrat professionnel.`);
+        else { retirer(club, y.id); partis.push(`${y.nom} quitte le club : ${j.toLowerCase().replace(/\.$/, '')}.`); }
       } else {
         retirer(club, y.id);
-        if (manager) ajouterMessage(etat, { manager, categorie: 'formation', expediteur: 'Directeur du centre de formation', lien: 'formation', sujet: `${y.nom} quitte le centre`, corps: `Sans décision de ta part, ${y.nom} n'a pas été retenu et quitte le centre de formation.` });
+        partis.push(`${y.nom} n'est pas retenu et quitte le club.`);
       }
+    }
+    // un seul message récapitulatif : qui signe pro, qui part, qui reste
+    const manager = managerDe(club);
+    if (manager && signes.length + partis.length) {
+      const restent = club.academie.length;
+      ajouterMessage(etat, {
+        manager, categorie: 'formation', expediteur: 'Directeur du centre de formation', lien: 'formation', cle: `academie-bilan:${etat.saison}`,
+        sujet: 'Fin de formation : le devenir de nos jeunes',
+        corps: [
+          'Faute de décision de ta part avant la fin août, le club a tranché :',
+          ...signes, ...partis,
+          restent ? `${restent} jeune${restent > 1 ? 's restent' : ' reste'} au centre de formation.` : 'Plus aucun jeune au centre pour le moment.',
+        ].join('\n'),
+      });
     }
   }
 }
@@ -224,7 +237,7 @@ function retirer(club: Club, id: string): void {
 export function promouvoirJeune(etat: EtatJeu, club: Club, id: string, force = false): Joueur | string {
   const y = academieDe(club).find((x) => x.id === id);
   if (!y) return 'Jeune introuvable.';
-  if (!force && y.enPret) return 'Ce jeune est prêté jusqu\'à la fin de la saison.';
+  if (!force && y.enPret) return 'Ce jeune joue avec la réserve : rappelle-le avant de le promouvoir.';
   if (club.effectif.length >= EFFECTIF.max) return `Effectif complet (${EFFECTIF.max} joueurs) : libère un joueur avant.`;
   const r = rng(etat.graine, 'academie-promotion', y.id);
   const j = joueurVierge(nouvelIdJoueur(etat), {
@@ -250,7 +263,7 @@ export function libererJeune(club: Club, id: string): string | null {
   return null;
 }
 
-/** Prêt jusqu'à la fin de la saison : le jeune joue davantage (progression +20 %) mais ne peut pas être promu. */
+/** « En réserve » jusqu'au 1er juillet : le jeune joue davantage (progression +20 %) mais ne peut pas être promu. */
 export function preterJeune(club: Club, id: string, pret: boolean): string | null {
   const y = academieDe(club).find((x) => x.id === id);
   if (!y) return 'Jeune introuvable.';

@@ -1,6 +1,6 @@
 import { ArrowUpDown, Briefcase, Building2, Crown, Flame, Hexagon, ArrowLeftRight, Ban, FileSignature, MessageSquare, BatteryLow, Coins, Hourglass, Luggage, Mail, Plane, Play, Scale, Shield, Swords, Target, Trophy, TriangleAlert, Ambulance, CircleCheck, CircleX, ChevronRight, Handshake } from 'lucide-preact';
 import {
-  actionsEnAttente, actualitesPour, messagesADecider, messagesPour, coteAvantMatch, offreActive, PROGRAMMES, programmeDe, dateDe, finMercato, formaterDate, libelleSaison, mercatoOuvert, prochainMatch,
+  enIntersaison, actionsEnAttente, actualitesPour, messagesADecider, messagesPour, coteAvantMatch, offreActive, PROGRAMMES, programmeDe, dateDe, finMercato, formaterDate, libelleSaison, mercatoOuvert, prochainMatch,
   type EtatJeu, type Match, type MessageBoite,
 } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
@@ -71,6 +71,17 @@ export function Tableau() {
     <div class="hub">
       {!club && (
         <div class="bandeau info-b"><span class="b-icone"><Luggage size={24} /></span><div><strong>Sans club</strong><p>Réputation d'entraîneur : {Math.round(man.reputation)}/100. Avance le temps : des clubs te feront des propositions.</p></div></div>
+      )}
+
+      {club && enIntersaison(e) && (
+        <section class="bandeau info-b">
+          <span class="b-icone"><Trophy size={24} /></span>
+          <div>
+            <strong>Saison terminée</strong>
+            <p>Le championnat est fini : découvre le bilan de ta saison avant de passer à la suivante.</p>
+            <button class="jaune" onClick={() => aller('fin-saison')}>Voir le bilan de la saison</button>
+          </div>
+        </section>
       )}
 
       <div class="hub-haut">

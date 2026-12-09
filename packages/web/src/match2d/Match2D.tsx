@@ -529,6 +529,15 @@ export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, 
       ctx.fillStyle = '#fff'; ctx.fillText(nom, x, y + 1);
     }
   }
+  // jeu arrêté : un cercle blanc pulse autour du ballon posé (coup franc, penalty, touche, corner…)
+  if (b.etat === BALLE.ARRET) {
+    const u = (t * 1.6) % 1;
+    ctx.save();
+    ctx.globalAlpha = 0.75 * (1 - u);
+    ctx.beginPath(); ctx.arc(b.p[0] * ex, b.p[1] * ey, (10 + u * 18) * z, 0, Math.PI * 2);
+    ctx.lineWidth = 3 * z; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    ctx.restore();
+  }
   // ballon (ombre + hauteur)
   ctx.beginPath(); ctx.ellipse(b.p[0] * ex + 3 * z, b.p[1] * ey + 4 * z, 6 * z, 3.5 * z, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();
   const rb = (6.5 + b.hauteur * 4) * z;
@@ -536,10 +545,10 @@ export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, 
   ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2 * z; ctx.strokeStyle = '#111'; ctx.stroke();
 
   // bandeau d'arrêt de jeu (faute, carton, touche, corner, changement), en bas du terrain
-  const actifs = s.annonces.filter((x) => x.petit && t >= x.t && t < x.t + 2);
+  const actifs = s.annonces.filter((x) => x.petit && t >= x.t && t < x.t + 2.6);
   actifs.slice(-2).forEach((x, k, l) => {
     ctx.save();
-    ctx.globalAlpha = Math.min(1, (x.t + 2 - t) * 3);
+    ctx.globalAlpha = Math.min(1, (x.t + 2.6 - t) * 3);
     ctx.font = `700 ${Math.round(22 * z)}px "Barlow Condensed", system-ui, sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const w = ctx.measureText(x.texte).width + 28 * z, h = 32 * z;

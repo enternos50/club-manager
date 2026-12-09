@@ -34,6 +34,8 @@ export function avancerJour(etat: EtatJeu): RapportJour {
   const d = dateDe(etat.jour);
   if (d.mois === 7 && d.jour === 1 && etat.jour > 0) { nouvelleSaison(etat); academieNouvelleSaison(etat); arriveeJeunes(etat, true); }
   if (d.mois === 1 && d.jour === 1) arriveeJeunes(etat, false);
+  // Mi-saison : les jaunes cumulés sont effacés, comme dans la plupart des championnats.
+  if (d.mois === 1 && d.jour === 1) for (const j of Object.values(etat.joueurs)) j.cumulJaunes = 0;
   if (d.mois === 1 && d.jour === 1) prolongationsIA(etat);
   if (d.mois === 3 && d.jour === 15) promotionJeunes(etat);
 

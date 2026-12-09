@@ -147,8 +147,7 @@ export function zonesChampionnat(id: CompId, n: number): Zone[] {
     if (barrage) z.push({ de: n - 2, a: n - 2, type: 'barrage' });
     return z;
   }
-  const barrage = id === 'L2' || id === 'BL2';
-  return barrage
-    ? [{ de: 1, a: 2, type: 'montee' }, { de: 3, a: 3, type: 'barrage' }]
-    : [{ de: 1, a: 3, type: 'montee' }];
+  // 2 montées directes partout ; places de barrages / play-offs selon le pays
+  const dernierBarrage: Record<string, number> = { L2: 5, BL2: 3, CH: 6, LIGA2: 6, SB: 8 };
+  return [{ de: 1, a: 2, type: 'montee' }, { de: 3, a: dernierBarrage[id] ?? 3, type: 'barrage' }];
 }

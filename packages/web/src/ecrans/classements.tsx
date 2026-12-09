@@ -30,7 +30,7 @@ export function Classements({ comp: compParam }: { comp?: string }) {
     ['Coupes', Object.values(COUPES_NATIONALES).map((c) => c.id)],
     ['Europe', ['LDC', 'LE', 'LC']],
   ];
-  const barrages = Object.keys(e.competitions).filter((c) => c.startsWith('BAR-'));
+  const barrages = Object.keys(e.competitions).filter((c) => c.startsWith('BAR-') || c.startsWith('PO-'));
   if (barrages.length) groupes.push(['Barrages', barrages]);
 
   return (

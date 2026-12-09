@@ -30,7 +30,7 @@ function serie(etat: EtatJeu, n: number, debut = 0, appel?: (m: Match, i: number
 const compter = (ms: Match[], t: EvenementMatch['type']) => ms.reduce((s, m) => s + m.evenements.filter((e) => e.type === t).length, 0);
 
 describe('cartons et penalties : fréquences', () => {
-  it('~3,7 jaunes, ~0,15-0,2 rouge, ~0,27 penalty par match, ~76 % de réussite', () => {
+  it('~2,9 jaunes, ~0,15-0,2 rouge, ~0,27 penalty par match, ~76 % de réussite', () => {
     const etat = cloner(etatBase);
     // sans suspensions qui perturbent les compos : on remet les compteurs à zéro
     const ms = serie(etat, 300, 0, () => { for (const j of Object.values(etat.joueurs)) j.suspension = 0; });
@@ -38,7 +38,7 @@ describe('cartons et penalties : fréquences', () => {
     const jaunes = compter(ms, 'jaune') / n, rouges = compter(ms, 'rouge') / n, penalties = compter(ms, 'penalty') / n;
     const reussis = ms.reduce((s, m) => s + m.evenements.filter((e) => e.type === 'penalty' && e.reussi).length, 0);
     const conversion = reussis / compter(ms, 'penalty');
-    expect(jaunes).toBeGreaterThan(3.0); expect(jaunes).toBeLessThan(4.6);
+    expect(jaunes).toBeGreaterThan(2.4); expect(jaunes).toBeLessThan(3.4);
     expect(rouges).toBeGreaterThan(0.08); expect(rouges).toBeLessThan(0.3);
     expect(penalties).toBeGreaterThan(0.2); expect(penalties).toBeLessThan(0.38);
     expect(conversion).toBeGreaterThan(0.66); expect(conversion).toBeLessThan(0.86);

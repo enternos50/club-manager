@@ -15,6 +15,8 @@ import { noteValeur, plafondPercu, salaireMarche } from './valeur';
 import type { Club, EtatJeu, Joueur, Ligne } from '../types';
 
 const CIBLES: Record<Ligne, number> = { G: 2, D: 7, M: 7, A: 4 };
+/** titulaires habituels par ligne (formation type) */
+const TITULAIRES: Record<Ligne, number> = { G: 1, D: 4, M: 4, A: 2 };
 
 type Index = Record<Ligne, Joueur[]>;
 
@@ -46,13 +48,14 @@ function actionAchat(etat: EtatJeu, club: Club, idx: Index, niv: Record<string, 
   const compte = (l: Ligne) => joueurs.filter((j) => j.ligne === l && j.note >= niveau - 7).length;
   const lignes: Ligne[] = ['G', 'D', 'M', 'A'];
   let ligne = lignes.sort((a, b) => (CIBLES[b] - compte(b)) - (CIBLES[a] - compte(a)))[0];
-  let seuil = niveau - 5;
+  // le moins bon titulaire de la ligne : une recrue doit pouvoir le concurrencer (sinon elle ne change rien à l'équipe)
+  const pireTitulaire = (l: Ligne) => joueurs.filter((j) => j.ligne === l).map((j) => j.note).sort((a, b) => b - a)[TITULAIRES[l] - 1] ?? niveau - 8;
+  let seuil = Math.max(niveau - 5, pireTitulaire(ligne) - 3);
   if (CIBLES[ligne] - compte(ligne) <= 0) {
     if (!r.chance(0.35)) return;
     // amélioration : la ligne dont le pire titulaire est le plus faible
     ligne = r.choisir(['D', 'M', 'A'] as Ligne[]);
-    const titulaires = joueurs.filter((j) => j.ligne === ligne).map((j) => j.note).sort((a, b) => b - a).slice(0, ligne === 'A' ? 2 : 4);
-    seuil = Math.max(seuil, (titulaires[titulaires.length - 1] ?? niveau) + 2);
+    seuil = Math.max(niveau - 5, pireTitulaire(ligne) + 2);
   }
   const budget = libresSeulement ? 0 : budgetDisponible(etat, club);
   const marge = margeSalaire(etat, club);
@@ -70,7 +73,8 @@ function actionAchat(etat: EtatJeu, club: Club, idx: Index, niv: Record<string, 
     const salaire = salaireDemande(etat, j, club);
     if (salaire > marge) continue;
     if (etat.offres.some((o) => o.joueur === j.id && o.acheteur === club.id && offreActive(o))) continue;
-    const score = j.note + (j.age <= 23 ? 0.35 * (plafondPercu(j) - j.note) : 0) - 4 * (budget > 0 ? prix / budget : 0) + (j.enVente ? 2 : 0) + (!j.clubId ? 1.5 : 0) - (j.age >= 30 ? 2 : 0);
+    const score = j.note + (j.age <= 23 ? 0.35 * (plafondPercu(j) - j.note) : 0) - 4 * (budget > 0 ? prix / budget : 0) + (j.enVente ? 2 : 0) + (!j.clubId ? 1.5 : 0) - (j.age >= 30 ? 2 : 0)
+      + (j.note > pireTitulaire(ligne) ? 3 : 0);
     candidats.push({ j, score, prix });
   }
   if (!candidats.length) return;

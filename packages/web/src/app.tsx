@@ -25,6 +25,7 @@ import { EcranBoite } from './ecrans/boite';
 import { EcranEntrainement } from './ecrans/entrainement';
 import { EcranAcademie } from './ecrans/academie';
 import { EcranStatistiques } from './ecrans/statistiques';
+import { EcranFinSaison } from './ecrans/fin-saison';
 import { finaleAMontrer, ResultatFinaleEnAttente } from './ui/finale';
 import { matchEnDirect } from './ui/direct-en-cours';
 import './bureau.css';
@@ -105,7 +106,8 @@ function Coque() {
     case 'boite': contenu = <EcranBoite id={route.params[0]} />; break;
     case 'entrainement': contenu = <EcranEntrainement />; break;
     case 'formation': contenu = <EcranAcademie />; break;
-    case 'stats': contenu = <EcranStatistiques key={route.params[0] ?? ''} vue={route.params[0]} />; break;
+    case 'fin-saison': contenu = <EcranFinSaison />; break;
+    case 'stats':contenu = <EcranStatistiques key={route.params[0] ?? ''} vue={route.params[0]} />; break;
     default: contenu = <Tableau />;
   }
 

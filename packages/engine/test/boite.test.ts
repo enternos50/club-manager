@@ -104,7 +104,7 @@ describe('boîte mail', () => {
     expect(messagesPour(etat, M).some((x) => x.sujet.startsWith("Tu m'avais promis"))).toBe(false);
   });
 
-  it('un joueur laissé sur le banc réclame du temps de jeu, sans doublon sous 30 jours', () => {
+  it('un joueur laissé sur le banc réclame du temps de jeu, sans doublon sous 40 jours', () => {
     const etat = cloner(base);
     const j = parNote(etat)[12];
     composerSans(etat, j.id);
@@ -114,8 +114,8 @@ describe('boîte mail', () => {
     }
     const demandes = messagesPour(etat, M).filter((m) => m.cle === `temps:${j.id}`).reverse();
     expect(demandes.length).toBeGreaterThan(0);
-    expect(demandes[0].reponses?.map((r) => r.id)).toEqual(['chance', 'entrainement', 'vente']);
-    for (let i = 1; i < demandes.length; i++) expect(demandes[i].jour - demandes[i - 1].jour).toBeGreaterThanOrEqual(30);
+    expect(demandes[0].reponses?.map((r) => r.id)).toEqual(['titulariser', 'chance', 'entrainement', 'vente']);
+    for (let i = 1; i < demandes.length; i++) expect(demandes[i].jour - demandes[i - 1].jour).toBeGreaterThanOrEqual(40);
   });
 
   it("l'état est déterministe et les identifiants sont uniques", () => {

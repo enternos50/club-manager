@@ -26,6 +26,8 @@ export async function lancerContinuer(ecranActuel: string, dureeMax?: number): P
   // match en direct : on change de page d'abord, la fenêtre attendra qu'on en sorte
   if (res.match) { signalerDirect(res.match, true); aller(`match/${res.match}?direct=1`); }
   repere = { partie: idPartie(), avant };
+  // fin du championnat : le bilan de la saison s'ouvre (après le match en direct s'il y en avait un)
+  if (res.finSaison && !res.match) { aller('fin-saison'); rafraichir(); return; }
   if (!res.match) {
     if (res.arret) afficherMessage(res.arret, 'info');
     if (ecranActuel !== 'tableau') aller('tableau');

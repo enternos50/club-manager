@@ -33,7 +33,7 @@ button.tac-retour { display: none; }
 button.tac-j {
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px; width: 100%; min-width: 0; min-height: 0; padding: 0;
   background: none; border: 0; border-radius: 10px; box-shadow: none; color: #fff; font-family: var(--titre); text-transform: none; letter-spacing: 0; line-height: 1.15;
-  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; cursor: grab;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; cursor: grab;
 }
 .tac-disque {
   position: relative; display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%;
@@ -61,7 +61,7 @@ button.tac-j {
 .tac-j.source { opacity: .4; }
 .tac-j.absent .tac-disque { background: #e8c4c1; border-color: #e5322d; }
 
-/* Banc : défile horizontalement ; un geste vers le haut y attrape le joueur */
+/* Banc : défile horizontalement (au doigt, on touche un joueur puis un autre pour les échanger) */
 .tac-banc { background: #07181f; border-radius: 12px; padding: .35rem .5rem .4rem; min-width: 0; }
 .tac-consigne { margin: 0 0 .2rem; font-size: .78rem; color: var(--muet); }
 .tac-defile { display: flex; align-items: center; gap: .5rem; overflow-x: auto; padding: 6px 4px 2px; scrollbar-width: thin; }
@@ -127,4 +127,25 @@ button.tac-j {
   .tac-consigne { display: none; }
   .tac-defile { padding-top: 4px; }
   .tac-case { width: 74px; }
+}
+
+/* Compositions enregistrées */
+button.tac-compos { gap: .3rem; padding-right: .7rem; color: var(--accent); background: var(--carte-2); box-shadow: none; text-transform: none; font-weight: 700; }
+button.tac-compos.actif { border-color: var(--accent); }
+button.tac-compos b { min-width: 20px; padding: 0 .3rem; border-radius: 99px; background: var(--accent); color: #04211f; font-size: .78rem; }
+.tac-panneau { display: flex; flex-direction: column; gap: .5rem; padding: .7rem .8rem; border-radius: 12px; background: var(--fond-2); border: 1px solid var(--bord); }
+.tac-panneau-titre { display: flex; align-items: center; justify-content: space-between; }
+.tac-panneau-titre h3 { margin: 0; font-size: 1rem; }
+.tac-liste-compos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
+.tac-liste-compos li { display: flex; align-items: center; gap: .3rem; }
+button.tac-charger { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; align-items: flex-start; gap: 0; padding: .3rem .7rem; text-align: left; text-transform: none; letter-spacing: 0; background: var(--carte-2); color: var(--texte); border: 1px solid var(--bord); box-shadow: none; }
+button.tac-charger strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.tac-charger span { font-size: .78rem; color: var(--muet); }
+button.tac-icone { flex: none; display: inline-grid; place-items: center; width: 40px; min-width: 40px; min-height: 40px; padding: 0; background: transparent; color: var(--muet); border: 1px solid var(--bord); box-shadow: none; }
+button.tac-icone.rouge { color: #ff8a80; }
+.tac-compo-form { flex: 1; display: flex; gap: .4rem; min-width: 0; }
+.tac-compo-form input { flex: 1; min-width: 0; min-height: 40px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  button.tac-compos > span { display: none; }
+  .tac-panneau { position: fixed; z-index: 50; top: .5rem; right: .5rem; width: min(380px, 90vw); max-height: calc(100dvh - 1rem); overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
 }

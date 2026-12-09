@@ -8,7 +8,7 @@ import { definirFocus, definirProgramme } from './club/entrainement';
 import { repondrePresse } from './presse';
 import { annulerMission, embaucherRecruteur, lancerMission, licencierRecruteur, suivreJoueur, type ParamsMission } from './scouting';
 import { accepterEmploi } from './club/board';
-import { besoinsFormation, lignesDesTitulaires } from './club/compo';
+import { besoinsFormation, gererCompos, lignesDesTitulaires } from './club/compo';
 import { ameliorerInstallation, coutAmelioration } from './club/finances';
 import { mercatoOuvert } from './dates';
 import { discuter, type Proposition, PATIENCE_MAX } from './marche/direct';
@@ -24,6 +24,11 @@ export type Commande =
   | { type: 'tactique'; formation?: Formation; style?: Style; entrainement?: Entrainement; auto?: boolean; changementsAuto?: boolean }
   | { type: 'compo'; titulaires: JoueurId[]; remplacants: JoueurId[] }
   | { type: 'echanger'; a: JoueurId; b: JoueurId }
+  /** compositions enregistrées : sans id, en crée une ; avec id, la remplace par la composition actuelle */
+  | { type: 'compoEnregistrer'; nom: string; id?: string }
+  | { type: 'compoRenommer'; id: string; nom: string }
+  | { type: 'compoSupprimer'; id: string }
+  | { type: 'compoCharger'; id: string }
   | { type: 'offre'; offre: ParamsOffre }
   | { type: 'repondreOffre'; offre: string; reponse: 'accepter' | 'refuser' | 'contre'; montant?: number; salaire?: number }
   | { type: 'retirerOffre'; offre: string }
@@ -123,6 +128,10 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       t.auto = false;
       return ok('Échange effectué.');
     }
+    case 'compoEnregistrer': case 'compoRenommer': case 'compoSupprimer': case 'compoCharger': {
+      const r = gererCompos(etat, club, cmd);
+      return r.ok ? ok(r.message) : erreur(r.message);
+    }
     case 'offre': {
       const res = deposerOffre(etat, club.id, cmd.offre);
       return typeof res === 'string' ? erreur(res) : ok('Offre envoyée.', { offre: res.id });
@@ -220,7 +229,7 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
         return typeof res === 'string' ? erreur(res) : ok(`${res.nom} rejoint l'équipe première.`, { joueur: res.id });
       }
       if (cmd.action === 'liberer') { const e = libererJeune(club, y.id); return e ? erreur(e) : ok(`${y.nom} quitte le centre de formation.`); }
-      if (cmd.action === 'preter' || cmd.action === 'rappeler') { const e = preterJeune(club, y.id, cmd.action === 'preter'); return e ? erreur(e) : ok(cmd.action === 'preter' ? `${y.nom} est prêté jusqu'à la fin de la saison.` : `${y.nom} est rappelé.`); }
+      if (cmd.action === 'preter' || cmd.action === 'rappeler') { const e = preterJeune(club, y.id, cmd.action === 'preter'); return e ? erreur(e) : ok(cmd.action === 'preter' ? `${y.nom} joue avec la réserve jusqu'au 1er juillet : il progresse plus vite, mais ne peut pas être promu avant d'être rappelé.` : `${y.nom} revient au centre de formation.`); }
       if (Math.round(y.connaissance) >= 100) return erreur(`Tu sais déjà tout sur ${y.nom}.`);
       const cout = 20_000 + 10_000 * club.installations.recrutement;
       if (club.finances.solde < cout) return erreur('Fonds insuffisants.');

@@ -1,6 +1,6 @@
 /** Boîte mail du manager : liste à gauche, message ouvert à droite (liste puis message sur téléphone). */
 import { useEffect, useState } from 'preact/hooks';
-import { ArrowLeftRight, Building2, Ambulance, ChevronDown, ChevronLeft, ChevronUp, CheckCheck, ExternalLink, FileText, Inbox, Mail, Mic, Reply, Search, Sprout, User, UserPlus } from 'lucide-preact';
+import { ArrowLeftRight, ClipboardList, Building2, Ambulance, ChevronDown, ChevronLeft, ChevronUp, CheckCheck, ExternalLink, FileText, Inbox, Mail, Mic, Reply, Search, Sprout, User, UserPlus } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
 import { formaterDate, messagesADecider, messagesPour, type CategorieBoite, type EtatJeu, type MessageBoite } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
@@ -19,6 +19,7 @@ const CATEGORIES: Record<CategorieBoite, { libelle: string; icone: LucideIcon }>
   presse: { libelle: 'Presse', icone: Mic },
   scouting: { libelle: 'Recruteurs', icone: Search },
   formation: { libelle: 'Formation', icone: Sprout },
+  adjoint: { libelle: 'Adjoint', icone: ClipboardList },
 };
 
 type Filtre = CategorieBoite | 'nonlus' | 'tous';

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Ambulance, Ban, ChevronLeft, TriangleAlert } from 'lucide-preact';
+import { Ambulance, Ban, Check, ChevronLeft, FolderOpen, Pencil, RefreshCw, Save, Trash2, TriangleAlert, X } from 'lucide-preact';
 import {
   compoAuto, disponible, forceEquipe, joueursDuClub, lignesDesTitulaires, meilleureFormation, noteEffective,
-  type Entrainement, type EtatJeu, type Formation, type Joueur, type Ligne, type Style,
+  type CompoEnregistree, type Entrainement, type EtatJeu, type Formation, type Joueur, type Ligne, type Style,
 } from '@club-manager/engine';
 import { afficherMessage, commande, MOI, useJeu } from '../jeu/session';
 import { cote, poste, Vide } from '../ui/commun';
@@ -23,8 +23,8 @@ function initiales(nom: string): string {
 interface Glissement { id: string; x: number; y: number; cible: string | null }
 
 /**
- * Glisser un joueur sur un autre (souris ou doigt). En dessous de quelques pixels, c'est un simple toucher :
- * il reste géré par le clic (sélection puis cible).
+ * Glisser un joueur sur un autre, à la souris seulement. En dessous de quelques pixels, ou au doigt, c'est un simple
+ * toucher : il reste géré par le clic (sélection puis cible).
  */
 function useGlisser(echanger: (a: string, b: string) => void) {
   const [glisse, setGlisse] = useState<Glissement | null>(null);
@@ -35,7 +35,8 @@ function useGlisser(echanger: (a: string, b: string) => void) {
   useEffect(() => () => arreter.current(), []);
 
   function appuyer(ev: PointerEvent, id: string) {
-    if (ev.button !== 0 || !ev.isPrimary) return;
+    // au doigt (téléphone, tablette) : pas de glisser-déposer, seulement « touche puis touche » (géré par le clic)
+    if (ev.button !== 0 || !ev.isPrimary || ev.pointerType === 'touch' || ev.pointerType === 'pen') return;
     arreter.current();
     const { clientX: x0, clientY: y0, pointerId } = ev;
     let actif = false;
@@ -79,7 +80,9 @@ export function Tactique() {
   const e = etat!;
   const clubId = e.managers[MOI].club;
   const [choisi, setChoisi] = useState<string | null>(null);
+  const [compos, setCompos] = useState(false);
   const { glisse, appuyer, ignorerClic } = useGlisser(echanger);
+  const tactile = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
   if (!clubId) return <Vide>Tu n'as pas de club.</Vide>;
   const live = matchEnDirect();
   if (live) {
@@ -167,6 +170,9 @@ export function Tactique() {
             <input type="checkbox" checked={t.changementsAuto !== false} onChange={(ev) => commande({ type: 'tactique', changementsAuto: (ev.target as HTMLInputElement).checked }, true)} />
             <span>Changements auto</span>
           </label>
+          <button class={`tac-pilule tac-compos ${compos ? 'actif' : ''}`} onClick={() => setCompos(!compos)} aria-expanded={compos}>
+            <FolderOpen size={16} /><span>Compos</span>{t.compos?.length ? <b>{t.compos.length}</b> : null}
+          </button>
           <p class="tac-chiffres">
             <span>Attaque <b>{force.att.toFixed(1)}</b></span>
             <span>Défense <b>{force.def.toFixed(1)}</b></span>
@@ -174,6 +180,8 @@ export function Tactique() {
             <span>Forme <b>{condition} %</b></span>
           </p>
         </div>
+
+        {compos && <PanneauCompos compos={t.compos ?? []} fermer={() => setCompos(false)} />}
 
         <div class="tac-terrain">
           <div class="tac-lignes" aria-hidden="true"><i class="tac-mediane" /><i class="tac-rond" /><i class="tac-surface notre" /><i class="tac-surface leur" /></div>
@@ -183,7 +191,7 @@ export function Tactique() {
         </div>
 
         <div class="tac-banc">
-          <p class="tac-consigne">{choisi ? `Touche un autre joueur pour l'échanger avec ${e.joueurs[choisi]?.nom}.` : 'Glisse un joueur sur un autre (ou touche-les l\'un après l\'autre).'}</p>
+          <p class="tac-consigne">{choisi ? `Touche un autre joueur pour l'échanger avec ${e.joueurs[choisi]?.nom}.` : tactile ? 'Touche un joueur, puis celui avec qui l\'échanger.' : 'Glisse un joueur sur un autre (ou clique-les l\'un après l\'autre).'}</p>
           <div class="tac-defile">
             <h4>Remplaçants</h4>
             {feuille.remplacants.map((id) => <div key={id} class="tac-case">{pion(id)}</div>)}
@@ -239,5 +247,55 @@ function Pion({ etat, j, ligne, choisi, cible, source, toucher, appuyer }: {
           : <span class="tac-jauge"><i class={energie > 80 ? '' : 'basse'} style={{ width: `${energie}%` }} /></span>}
       </span>
     </button>
+  );
+}
+
+/** Compositions enregistrées : charger en un clic, enregistrer la composition actuelle, renommer, mettre à jour, supprimer. */
+function PanneauCompos({ compos, fermer }: { compos: CompoEnregistree[]; fermer: () => void }) {
+  const [nom, setNom] = useState('');
+  const [edition, setEdition] = useState<{ id: string; nom: string } | null>(null);
+  const enregistrer = (ev: Event) => {
+    ev.preventDefault();
+    if (commande({ type: 'compoEnregistrer', nom }).ok) setNom('');
+  };
+  const renommer = (ev: Event) => {
+    ev.preventDefault();
+    if (edition && commande({ type: 'compoRenommer', id: edition.id, nom: edition.nom }).ok) setEdition(null);
+  };
+  return (
+    <section class="tac-panneau" aria-label="Compositions enregistrées">
+      <div class="tac-panneau-titre">
+        <h3>Mes compositions</h3>
+        <button class="tac-icone" onClick={fermer} aria-label="Fermer"><X size={18} /></button>
+      </div>
+      {!compos.length && <p class="tac-consigne">Aucune composition enregistrée. Prépare ton onze, puis enregistre-le ici pour le retrouver en un clic.</p>}
+      <ul class="tac-liste-compos">
+        {compos.map((c) => (
+          <li key={c.id}>
+            {edition?.id === c.id ? (
+              <form class="tac-compo-form" onSubmit={renommer}>
+                <input value={edition.nom} maxLength={30} autoFocus aria-label="Nouveau nom" onInput={(ev) => setEdition({ id: c.id, nom: (ev.target as HTMLInputElement).value })} />
+                <button class="tac-icone" type="submit" aria-label="Valider le nom"><Check size={18} /></button>
+                <button class="tac-icone" type="button" onClick={() => setEdition(null)} aria-label="Annuler"><X size={18} /></button>
+              </form>
+            ) : (
+              <>
+                <button class="tac-charger" onClick={() => commande({ type: 'compoCharger', id: c.id })} title="Charger cette composition">
+                  <strong>{c.nom}</strong><span>{c.formation} · {c.style === 'offensif' ? 'Offensif' : c.style === 'defensif' ? 'Défensif' : 'Équilibré'}</span>
+                </button>
+                <button class="tac-icone" onClick={() => commande({ type: 'compoEnregistrer', id: c.id, nom: c.nom })} title="Remplacer par la composition actuelle" aria-label={`Mettre à jour ${c.nom}`}><RefreshCw size={17} /></button>
+                <button class="tac-icone" onClick={() => setEdition({ id: c.id, nom: c.nom })} title="Renommer" aria-label={`Renommer ${c.nom}`}><Pencil size={17} /></button>
+                <button class="tac-icone rouge" onClick={() => { if (confirm(`Supprimer la composition « ${c.nom} » ?`)) commande({ type: 'compoSupprimer', id: c.id }); }} title="Supprimer" aria-label={`Supprimer ${c.nom}`}><Trash2 size={17} /></button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      <form class="tac-compo-form" onSubmit={enregistrer}>
+        <input value={nom} maxLength={30} placeholder="Nom (ex. Équipe type, Coupe…)" aria-label="Nom de la composition" onInput={(ev) => setNom((ev.target as HTMLInputElement).value)} />
+        <button type="submit" class="jaune" disabled={!nom.trim()}><Save size={16} class="ic" /> Enregistrer</button>
+      </form>
+      <p class="tac-consigne">Un joueur blessé, suspendu ou parti est remplacé au chargement par le meilleur disponible au même poste.</p>
+    </section>
   );
 }

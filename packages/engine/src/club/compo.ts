@@ -5,7 +5,7 @@ import { ENERGIE, FORMATIONS, MATCH, STYLES } from '../reglages';
 import { bonusProfil } from '../joueurs/attributs';
 import { bonusTactiqueDesTitulaires } from './entrainement';
 import { disponible, joueursDuClub, moyenne } from '../util';
-import type { Club, EtatJeu, Formation, Joueur, JoueurId, Ligne, Style } from '../types';
+import type { Club, CompoEnregistree, EtatJeu, Formation, Joueur, JoueurId, Ligne, Style } from '../types';
 
 export const ORDRE_LIGNES: Ligne[] = ['G', 'D', 'M', 'A'];
 
@@ -143,6 +143,38 @@ export function ordonnerOnze(etat: EtatJeu, ids: JoueurId[], formation: Formatio
 }
 
 /**
+ * Place un joueur dans le onze titulaire, à sa ligne, à la place du titulaire le moins bon de cette ligne
+ * (ou là où il perd le moins s'il n'y en a pas). Le remplacé passe sur le banc. La compo devient manuelle.
+ */
+export function titulariser(etat: EtatJeu, club: Club, id: JoueurId): { ok: boolean; message: string } {
+  const j = etat.joueurs[id];
+  if (!j || j.clubId !== club.id) return { ok: false, message: "Ce joueur ne fait pas partie de l'effectif." };
+  if (!disponible(j, etat.jour)) return { ok: false, message: `${j.nom} n'est pas disponible (blessé ou suspendu).` };
+  const t = club.tactique;
+  if (t.auto || t.titulaires.length !== 11) Object.assign(t, compoAuto(etat, club));
+  t.auto = false;
+  if (t.titulaires.includes(id)) return { ok: true, message: `${j.nom} est déjà dans le onze de départ.` };
+  const lignes = lignesDesTitulaires(t.formation);
+  let k = -1, meilleur = -Infinity;
+  t.titulaires.forEach((occ, i) => {
+    const o = etat.joueurs[occ];
+    const l = lignes[i];
+    if (j.ligne === 'G' ? l !== 'G' : l === 'G') return;
+    // à sa ligne d'abord ; ailleurs seulement s'il n'y a pas de place à sa ligne
+    const gain = (l === j.ligne ? 100 : 0) + noteEffective(j, l) - (o && o.clubId === club.id && disponible(o, etat.jour) ? noteEffective(o, l) : -50);
+    if (gain > meilleur) { meilleur = gain; k = i; }
+  });
+  if (k < 0) return { ok: false, message: `Aucune place pour ${j.nom} dans cette formation.` };
+  const sortant = t.titulaires[k];
+  t.titulaires[k] = id;
+  const b = t.remplacants.indexOf(id);
+  if (b >= 0) t.remplacants[b] = sortant;
+  else if (t.remplacants.length < 9) t.remplacants.push(sortant);
+  else t.remplacants[t.remplacants.length - 1] = sortant;
+  return { ok: true, message: `${j.nom} est titulaire au prochain match, à la place de ${etat.joueurs[sortant]?.nom ?? 'un coéquipier'}. La composition passe en mode manuel.` };
+}
+
+/**
  * Valide la composition d'un club humain : remplace les absents (blessés, partis)
  * par le meilleur disponible de la même ligne. Renvoie la liste des remplacements faits.
  */
@@ -228,4 +260,71 @@ export function meilleureFormation(etat: EtatJeu, club: Club): Formation {
     if (s > score) { score = s; meilleure = f; }
   }
   return meilleure;
+}
+
+// ───────────────────────── Compositions enregistrées ─────────────────────────
+
+export const MAX_COMPOS = 10;
+
+type CommandeCompo =
+  | { type: 'compoEnregistrer'; nom: string; id?: string }
+  | { type: 'compoRenommer'; id: string; nom: string }
+  | { type: 'compoSupprimer'; id: string }
+  | { type: 'compoCharger'; id: string };
+
+/** Enregistrer, renommer, supprimer ou charger une composition (formation, style, onze et banc). */
+export function gererCompos(etat: EtatJeu, club: Club, cmd: CommandeCompo): { ok: boolean; message: string } {
+  const t = club.tactique;
+  const compos = (t.compos ??= []);
+  const nomPropre = (n: string) => n.trim().replace(/\s+/g, ' ').slice(0, 30);
+  const trouver = (id: string) => compos.find((c) => c.id === id);
+  switch (cmd.type) {
+    case 'compoEnregistrer': {
+      const nom = nomPropre(cmd.nom);
+      if (!nom) return { ok: false, message: 'Donne un nom à la composition.' };
+      // en mode automatique, on enregistre le onze que l'ordinateur alignerait
+      if (t.auto || t.titulaires.length !== 11) Object.assign(t, compoAuto(etat, club));
+      const contenu = { nom, formation: t.formation, style: t.style, titulaires: [...t.titulaires], remplacants: [...t.remplacants] };
+      if (cmd.id) {
+        const c = trouver(cmd.id);
+        if (!c) return { ok: false, message: 'Composition introuvable.' };
+        Object.assign(c, contenu);
+        return { ok: true, message: `« ${nom} » mise à jour.` };
+      }
+      if (compos.some((c) => c.nom.toLowerCase() === nom.toLowerCase())) return { ok: false, message: `Une composition s'appelle déjà « ${nom} ».` };
+      if (compos.length >= MAX_COMPOS) return { ok: false, message: `${MAX_COMPOS} compositions au maximum : supprimes-en une avant.` };
+      let n = compos.length + 1;
+      while (compos.some((c) => c.id === `compo-${n}`)) n++;
+      const c: CompoEnregistree = { id: `compo-${n}`, ...contenu };
+      compos.push(c);
+      return { ok: true, message: `Composition « ${nom} » enregistrée.` };
+    }
+    case 'compoRenommer': {
+      const c = trouver(cmd.id);
+      const nom = nomPropre(cmd.nom);
+      if (!c) return { ok: false, message: 'Composition introuvable.' };
+      if (!nom) return { ok: false, message: 'Donne un nom à la composition.' };
+      if (compos.some((x) => x !== c && x.nom.toLowerCase() === nom.toLowerCase())) return { ok: false, message: `Une composition s'appelle déjà « ${nom} ».` };
+      c.nom = nom;
+      return { ok: true, message: 'Composition renommée.' };
+    }
+    case 'compoSupprimer': {
+      const c = trouver(cmd.id);
+      if (!c) return { ok: false, message: 'Composition introuvable.' };
+      t.compos = compos.filter((x) => x !== c);
+      return { ok: true, message: `« ${c.nom} » supprimée.` };
+    }
+    case 'compoCharger': {
+      const c = trouver(cmd.id);
+      if (!c) return { ok: false, message: 'Composition introuvable.' };
+      t.formation = c.formation;
+      t.style = c.style;
+      t.titulaires = [...c.titulaires];
+      t.remplacants = [...c.remplacants];
+      t.auto = false;
+      // joueurs partis, blessés ou suspendus : remplacés par le meilleur disponible au même poste
+      const changes = validerCompo(etat, club);
+      return { ok: true, message: changes.length ? `« ${c.nom} » chargée. ${changes.join(' ; ')}.` : `« ${c.nom} » chargée.` };
+    }
+  }
 }

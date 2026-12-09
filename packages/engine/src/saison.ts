@@ -7,14 +7,14 @@ import { droitsTV, primeParticipationEurope, primeTourEurope, primeVainqueurEuro
 import { datesBarrage } from './competitions/calendrier';
 import { avancerCoupe, creerConfrontation, majClassement, nouveauTour, nouvelleCompetition, rangDans, trierClassement } from './competitions/competition';
 import { CHAMPIONNATS, COUPES_NATIONALES, creerCompetitionsSaison, finPhaseEurope, hoteCoupe, tirageEurope } from './competitions/creation';
-import { libelleSaison } from './dates';
+import { jourDe, libelleSaison } from './dates';
 import { retraites } from './joueurs/cycle';
 import { decisionOptionAchat, garantirEffectifs, prolongationsIA } from './marche/ia';
 import { finDesContrats, finDesPrets } from './marche/offres';
 import { facteurEconomique, mettreAJourValeurs } from './marche/valeur';
 import { borner, rng } from './rng';
 import { actualite, enregistrerMouvement, nouvellesStats } from './util';
-import type { ClubId, Competition, EtatJeu, Match } from './types';
+import type { ClubId, Competition, EtatJeu, Match, TourCoupe } from './types';
 
 const D1 = ['L1', 'PL', 'LIGA', 'SA', 'BL'];
 
@@ -39,7 +39,8 @@ export function apresMatch(etat: EtatJeu, m: Match): void {
 function progressionCoupe(etat: EtatJeu, comp: Competition): void {
   const tourAvant = comp.tours[comp.tourActuel];
   const hote = comp.type === 'coupe' ? hoteCoupe(etat, rng(etat.graine, 'hote', comp.id, comp.saison, comp.tourActuel)) : undefined;
-  const special = comp.type === 'europe' ? tirageEurope(etat, comp) : undefined;
+  const special = comp.type === 'europe' ? tirageEurope(etat, comp)
+    : comp.id.startsWith('PO-') ? (tour: TourCoupe) => apparierPlayoff(etat, comp, tour) : undefined;
   const vainqueurs = avancerCoupe(etat, comp, hote, special);
   if (!vainqueurs.length) return;
   if (comp.type === 'europe') {
@@ -60,18 +61,104 @@ function progressionCoupe(etat: EtatJeu, comp: Competition): void {
   }
 }
 
-/** Crée les barrages D1/D2 (Ligue 1 et Bundesliga) quand les deux championnats sont terminés. */
+/**
+ * Barrages de fin de saison, au format réel de chaque pays (les deuxièmes divisions finissent le 23 mai) :
+ * - France : 4e – 5e de Ligue 2 (match sec chez le 4e), le vainqueur chez le 3e, puis barrage aller-retour contre le 16e de Ligue 1 ;
+ * - Allemagne : 16e de Bundesliga contre 3e de 2. Bundesliga, aller-retour ;
+ * - Angleterre : 3e à 6e de Championship, demi-finales aller-retour, finale sur terrain neutre ;
+ * - Espagne : 3e à 6e de LaLiga 2, demi-finales et finale aller-retour ;
+ * - Italie : 5e – 8e et 6e – 7e de Serie B (match sec), puis 3e et 4e entrent en demi-finales, demies et finale aller-retour ;
+ *   pas de barrages si le 3e a 15 points d'avance sur le 4e (il monte directement).
+ * Le meilleur classé reçoit (au retour, en aller-retour). Les équipes réserves ne peuvent pas monter.
+ */
+interface TourPO { nom: string; jours: [number, number, number][]; entrent: number[]; neutre?: boolean }
+const PLAYOFFS: Record<string, { d1: string; tours: TourPO[]; versBarrage?: boolean; ecart15?: boolean }> = {
+  L2: { d1: 'L1', versBarrage: true, tours: [
+    { nom: 'Barrages L2 (1er tour)', jours: [[5, 25, 0]], entrent: [4, 5] },
+    { nom: 'Barrages L2 (2e tour)', jours: [[5, 27, 0]], entrent: [3] },
+  ] },
+  CH: { d1: 'PL', tours: [
+    { nom: 'Play-offs (demi-finales)', jours: [[5, 25, 0], [5, 28, 0]], entrent: [3, 4, 5, 6] },
+    { nom: 'Play-offs (finale)', jours: [[6, 1, 0]], entrent: [], neutre: true },
+  ] },
+  LIGA2: { d1: 'LIGA', tours: [
+    { nom: 'Play-offs (demi-finales)', jours: [[5, 25, 0], [5, 28, 0]], entrent: [3, 4, 5, 6] },
+    { nom: 'Play-offs (finale)', jours: [[5, 31, 0], [6, 2, 0]], entrent: [] },
+  ] },
+  SB: { d1: 'SA', ecart15: true, tours: [
+    { nom: 'Play-offs (tour préliminaire)', jours: [[5, 25, 0]], entrent: [5, 6, 7, 8] },
+    { nom: 'Play-offs (demi-finales)', jours: [[5, 27, 0], [5, 29, 0]], entrent: [3, 4] },
+    { nom: 'Play-offs (finale)', jours: [[5, 31, 0], [6, 2, 0]], entrent: [] },
+  ] },
+};
+
+/** Clubs d'un championnat terminé, réserves exclues (rang 1 = premier). */
+function classementSansReserves(etat: EtatJeu, id: string): ClubId[] {
+  return classementFinal(etat, id).filter((c) => !etat.clubs[c].reserve);
+}
+
+/** Les qualifiés du tour (vainqueurs + entrants), le meilleur classé contre le moins bon. */
+function apparierPlayoff(etat: EtatJeu, comp: Competition, tour: TourCoupe): boolean {
+  const def = PLAYOFFS[comp.id.slice(3)];
+  if (!def) return false;
+  const rang = classementSansReserves(etat, comp.id.slice(3));
+  const clubs = [...tour.qualifies, ...tour.exemptes].sort((a, b) => rang.indexOf(a) - rang.indexOf(b));
+  const neutre = def.tours[comp.tours.indexOf(tour)]?.neutre ?? false;
+  for (let i = 0; i < clubs.length / 2; i++) creerConfrontation(etat, comp, tour, clubs[i], clubs[clubs.length - 1 - i], neutre);
+  return true;
+}
+
+function playoffsPrets(etat: EtatJeu, ...ids: string[]): boolean {
+  return ids.every((id) => {
+    const c = etat.competitions[id];
+    return !!c && c.matchs.every((m) => etat.matchs[m].joue);
+  });
+}
+
+/** Crée les barrages quand les championnats concernés sont terminés (appelé après chaque journée de matchs). */
 export function verifierBarrages(etat: EtatJeu): void {
+  // Play-offs de deuxième division
+  for (const [d2, def] of Object.entries(PLAYOFFS)) {
+    const id = `PO-${d2}`;
+    if (etat.competitions[id] || !playoffsPrets(etat, d2)) continue;
+    const rang = classementSansReserves(etat, d2);
+    const c2 = etat.competitions[d2];
+    if (def.ecart15) {
+      const pts = (k: number) => c2.classement.find((l) => l.club === rang[k - 1])?.pts ?? 0;
+      if (pts(3) - pts(4) >= 15) {
+        actualite(etat, 'barrage', `${c2.nom} : ${etat.clubs[rang[2]].nom} a 15 points d'avance sur le 4e, il monte directement. Pas de play-offs cette saison.`, [rang[2]]);
+        continue;
+      }
+    }
+    const participants = def.tours.flatMap((t) => t.entrent).map((k) => rang[k - 1]).filter(Boolean);
+    const comp = nouvelleCompetition(id, 'barrage', `Play-offs ${c2.nom}`, etat.saison, participants, { classement: [] });
+    comp.tours = def.tours.map((t, i) => nouveauTour(t.nom, t.jours.map(([m, j]) => jourDe(etat.saison + 1, m, j)), i === def.tours.length - 1));
+    def.tours.forEach((t, i) => comp.tours[i].exemptes.push(...t.entrent.map((k) => rang[k - 1]).filter(Boolean)));
+    etat.competitions[id] = comp;
+    apparierPlayoff(etat, comp, comp.tours[0]);
+    actualite(etat, 'barrage', `${comp.nom} : ${participants.map((c) => etat.clubs[c].nom).join(', ')} se disputent ${def.versBarrage ? 'une place en barrage' : 'la dernière montée'}.`, participants);
+  }
+  // Barrages D1 / D2 : France (contre le vainqueur des play-offs de Ligue 2) et Allemagne (contre le 3e)
   for (const [d1, d2] of [['L1', 'L2'], ['BL', 'BL2']]) {
     const id = `BAR-${d1}`;
-    if (etat.competitions[id]) continue;
+    if (etat.competitions[id] || !playoffsPrets(etat, d1, d2)) continue;
     const c1 = etat.competitions[d1], c2 = etat.competitions[d2];
-    if (!c1 || !c2) continue;
-    if (!c1.matchs.every((m) => etat.matchs[m].joue) || !c2.matchs.every((m) => etat.matchs[m].joue)) continue;
+    let barragiste2: ClubId | undefined;
+    let dates: number[];
+    if (PLAYOFFS[d2]?.versBarrage) {
+      const po = etat.competitions[`PO-${d2}`];
+      if (!po) continue; // ancienne sauvegarde ou play-offs pas encore créés
+      if (!po.termine) continue;
+      barragiste2 = po.vainqueur ?? undefined;
+      dates = [jourDe(etat.saison + 1, 5, 30), jourDe(etat.saison + 1, 6, 2)];
+    } else {
+      barragiste2 = classementSansReserves(etat, d2)[2];
+      dates = datesBarrage(etat.saison);
+    }
+    if (!barragiste2) continue;
     const barragiste1 = c1.classement[c1.classement.length - 3].club;
-    const barragiste2 = c2.classement.map((l) => l.club).filter((c) => !etat.clubs[c].reserve)[2];
     const comp = nouvelleCompetition(id, 'barrage', `Barrage ${c1.nom} / ${c2.nom}`, etat.saison, [barragiste1, barragiste2], { classement: [] });
-    comp.tours = [nouveauTour('Barrage', datesBarrage(etat.saison), true)];
+    comp.tours = [nouveauTour('Barrage', dates, true)];
     etat.competitions[id] = comp;
     creerConfrontation(etat, comp, comp.tours[0], barragiste1, barragiste2);
     actualite(etat, 'barrage', `Barrage : ${etat.clubs[barragiste1].nom} (${c1.nom}) contre ${etat.clubs[barragiste2].nom} (${c2.nom}).`, [barragiste1, barragiste2]);
@@ -113,16 +200,19 @@ function montees(etat: EtatJeu): { montent: ClubId[]; descendent: ClubId[] } {
   for (const d1 of D1) {
     const d2 = CHAMPIONNATS[d1].d2!;
     const r1 = classementFinal(etat, d1);
-    const r2 = classementFinal(etat, d2).filter((c) => !etat.clubs[c].reserve);
-    const barrage = etat.competitions[`BAR-${d1}`];
-    if (barrage) {
+    const r2 = classementSansReserves(etat, d2);
+    if (d1 === 'L1' || d1 === 'BL') {
+      // 2 descentes et 2 montées directes, puis barrage entre le 16e et le barragiste de D2
       descendent.push(...r1.slice(-2));
       montent.push(...r2.slice(0, 2));
-      const v = barrage.vainqueur;
+      const v = etat.competitions[`BAR-${d1}`]?.vainqueur;
       if (v && etat.clubs[v].ligue === d2) { montent.push(v); descendent.push(r1[r1.length - 3]); }
     } else {
+      // 3 descentes, 2 montées directes et le vainqueur des play-offs (le 3e sans play-offs)
       descendent.push(...r1.slice(-3));
-      montent.push(...r2.slice(0, 3));
+      montent.push(...r2.slice(0, 2));
+      const po = etat.competitions[`PO-${d2}`];
+      montent.push(po?.vainqueur ?? r2[2]);
     }
   }
   return { montent, descendent };

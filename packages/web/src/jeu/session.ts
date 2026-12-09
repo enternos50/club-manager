@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import {
-  actionsEnAttente, appliquerCommande, avancerJour, creerPartie, mercatoOuvert, mettreAJourPartie, offreActive, prochainMatch,
+  actionsEnAttente, appliquerCommande, avancerJour, creerPartie, jourFinSaison, mercatoOuvert, mettreAJourPartie, offreActive, prochainMatch,
   deserialiser, serialiser, type Commande, type ConfigPartie, type DonneesBase, type EtatJeu, type Intervention, type MatchId, type ResultatCommande,
 } from '@club-manager/engine';
 import baseUrl from '../../../../data/base-2025-26.json?url';
@@ -137,6 +137,8 @@ export interface ResultatAvancee {
   /** raison de l'arrêt avant le match (offre reçue, contre-proposition, fin de saison…) */
   arret: string | null;
   nouvelleSaison: boolean;
+  /** le championnat vient de se terminer : bilan de fin de saison à montrer */
+  finSaison?: boolean;
 }
 
 const pause = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -175,10 +177,14 @@ export async function continuer(dureeMax?: number): Promise<ResultatAvancee> {
     const mesOffres = e.offres.filter((o) => o.acheteur === clubInitial && offreActive(o));
     const duree = dureeMax ?? (mercatoAuDepart ? 7 : undefined);
     const enReflexion = new Set(mesOffres.filter((o) => o.reflexion).map((o) => o.id));
+    const finSaison = jourFinSaison(saison);
     for (let i = 0; i < maxJours; i++) {
       // la veille de notre match, on garde une copie pour pouvoir le rejouer avec nos changements en direct
       if (cible && e.jour === cible.jour) direct = { match: cible.id, avant: structuredClone(e), interventions: [], commandes: [] };
+      const veille = e.jour;
       const r = avancerJour(e);
+      // fin du championnat : on s'arrête pour le bilan de la saison
+      if (veille <= finSaison && e.jour > finSaison && clubInitial) { res.finSaison = true; res.arret = 'La saison est terminée !'; if (!(cible && r.matchs.includes(cible.id))) break; }
       if (cible && r.matchs.includes(cible.id)) { res.match = cible.id; break; }
       const finie = mesOffres.find((o) => !offreActive(o));
       if (finie) {
