@@ -245,6 +245,8 @@ interface Faute {
 interface Script {
   ev: EvenementMatch; e: 0 | 1; tStart: number; tEff: number; urgent: number; hard: number; Z: Point; F: Point;
   S: SJ | null; P: SJ | null; periode: number;
+  /** joueur qui a pris l'occasion à son compte (seul face au but) : il remplace le tireur prévu d'un tir non marqué */
+  tireur?: SJ;
 }
 
 const M_PORTE = 0, M_VOL = 1, M_LIBRE = 3, M_ARRET = 4;
@@ -685,10 +687,10 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     }
     if (!inter) {
       // trop long ou de côté
-      if (r.x() < 0.55) { const ex = r.entre(7, 14); aim = [A[0] + ux * ex, A[1] + uy * ex]; }
-      else { const lat = r.entre(5, 9) * (r.x() < 0.5 ? -1 : 1); aim = [A[0] - uy * lat, A[1] + ux * lat]; }
-      // sans adversaire autour, une passe mal dosée reste sur le terrain (pas de ballon envoyé en touche pour rien)
-      if (dp >= 5) aim = [clamp(aim[0], X0 + 1.5, X1 - 1.5), clamp(aim[1], Y0 + 1.5, Y1 - 1.5)];
+      if (r.x() < 0.55) { const ex = r.entre(5, 10); aim = [A[0] + ux * ex, A[1] + uy * ex]; }
+      else { const lat = r.entre(3, 6) * (r.x() < 0.5 ? -1 : 1); aim = [A[0] - uy * lat, A[1] + ux * lat]; }
+      // une passe mal dosée ne sort que si le passeur était vraiment serré de près
+      if (dp >= 2.5) aim = [clamp(aim[0], X0 + 1.5, X1 - 1.5), clamp(aim[1], Y0 + 1.5, Y1 - 1.5)];
     }
     const total = dist(bp, aim);
     vol = { type: 'passe', de: [bp[0], bp[1]], passeur: C, rec: null, aim, v: vp, t0: t, total, parcouru: 0, arc };
@@ -717,10 +719,9 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     const e = C.e;
     if (C === S) {
       const dg = dist(C.p, [butX(e), YC]);
-      // en position devant le but, il frappe tout de suite ; pressé par le temps, il frappe de plus loin, mais jamais du milieu de terrain
-      if (dg < 20 || (t >= sc.tEff - 0.3 && dg < 25) || (t >= sc.urgent && dg < 30) || t >= finPer - 0.9) { tirerScript(C); return; }
-      // arrivé trop tôt : il ne reste pas planté, il cherche l'angle en conduisant le long de la surface
-      if (dist(C.p, sc.Z) < 3) sc.Z = [sc.Z[0], clamp(sc.Z[1] + (sc.Z[1] >= YC ? -1 : 1) * r.entre(6, 11), YC - 12, YC + 12)];
+      // dans la surface (ou arrivé à sa zone de tir), il frappe ; pressé par le temps, un peu plus loin, jamais au-delà de 25 m
+      const dansLaSurface = dg < 15 && Math.abs(C.p[1] - YC) < 14;
+      if (dansLaSurface || dist(C.p, sc.Z) < 2.5 || (t >= sc.urgent && dg < 20) || (t >= finPer - 0.9 && dg < 25)) { tirerScript(C); return; }
       action = { k: 'conduire', cible: sc.Z, until: t + 1 }; cdec = t + 0.3;
       return;
     }
@@ -767,6 +768,8 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   const positionDeTir = (C: SJ) => !C.gk && dist(C.p, [butX(C.e), YC]) < 22 && Math.abs(C.p[1] - YC) < 16;
   /** Aucun défenseur entre lui et le but. */
   const voieLibre = (C: SJ) => laneDist(C.p, [butX(C.e), YC], act[C.e === 0 ? 1 : 0].filter((x) => !x.gk)) > 2.2;
+  /** Seul devant le but : près, dans l'axe, personne entre lui et le gardien. */
+  const seulFaceAuBut = (C: SJ) => !C.gk && dist(C.p, [butX(C.e), YC]) < 18 && Math.abs(C.p[1] - YC) < 12 && voieLibre(C);
 
   /** Remise en jeu pendant une action du moteur : une passe (un centre sur corner) qui sert cette action. */
   const remettreScript = (C: SJ, type: Arret['type']) => {
@@ -792,6 +795,10 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     const e = C.e, sens = SENS[e], ad: 0 | 1 = e === 0 ? 1 : 0;
     cdec = t + r.entre(0.6, 1.5) * (1 - C.ec * 0.012);
     const reprise = typeReprise; typeReprise = null;
+    // seul face au but pendant une action de son équipe qui ne doit pas finir en but : il tente sa chance lui-même
+    if (sc && sc.e === e && C !== sc.S && !reprise && sc.ev.type !== 'but' && sc.ev.type !== 'poteau' && seulFaceAuBut(C)) {
+      sc.tireur = C; sc.S = C; tirerScript(C); return;
+    }
     if (sc && sc.e === e) { if (reprise) remettreScript(C, reprise); else decisionScript(C); return; }
     const mates = act[e].filter((x) => x !== C);
     const opps = act[ad];
@@ -819,7 +826,8 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     const goal: Point = [butX(e), YC];
     const dGoal = dist(C.p, goal);
     // seul face au gardien, il frappe toujours (même au-delà de son quota de tirs)
-    const faceAFace = !reprise && dGoal < 18 && Math.abs(C.p[1] - YC) < 12 && voieLibre(C);
+    // (après un coup franc aussi ; pas sur une touche, un corner ou une sortie de but)
+    const faceAFace = (!reprise || reprise === 'coupfranc') && seulFaceAuBut(C);
     if (faceAFace) { tirLibre(C); return; }
     if ((!reprise || reprise === 'corner') && positionDeTir(C) && tirLibrePermis(e)) {
       // devant le but, il frappe
@@ -927,7 +935,10 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
       const x = r.x();
       const presDeSonBut = Math.abs(C.p[0] - (SENS[D.e] === 1 ? X0 : X1)) < 22;
       if (libre && presDeSonBut && x < 0.18) { texte(`${nom(D)} dégage en corner`); degager(D, versCorner(D.e)); return; }
-      if (libre && x < 0.35 && Math.min(bp[1] - Y0, Y1 - bp[1]) < 18) { texte(`${nom(D)} met en touche`); degager(D, versTouche()); return; }
+      // en touche seulement dans sa moitié, près de la ligne, avec un autre adversaire sur le dos
+      const pressePar = act[C.e].some((x) => x !== C && !x.gk && dist(x.p, D.p) < 5);
+      const saMoitie = Math.abs(C.p[0] - (SENS[D.e] === 1 ? X0 : X1)) < LONGUEUR / 2;
+      if (libre && saMoitie && pressePar && x < 0.3 && Math.min(bp[1] - Y0, Y1 - bp[1]) < 12) { texte(`${nom(D)} met en touche`); degager(D, versTouche()); return; }
       texte(`Tacle de ${nom(D)}`);
       prendre(D);
       cdec = t + r.entre(0.5, 0.9);
@@ -1367,16 +1378,18 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   const demarrerScript = (E: { ev: EvenementMatch; te: number; periode: number }) => {
     const e = idx(E.ev.club);
     const sens = SENS[e];
-    const tEff = Math.max(t + 1, Math.min(Math.max(E.te, t + 5), finPer - 4));
-    const Z: Point = [sens === 1 ? X1 - r.entre(9, 15) : X0 + r.entre(9, 15), YC + r.entre(-8, 8)];
+    // une action de fin de période garde le temps d'arriver dans la surface
+    const tEff = Math.max(t + 1, Math.min(Math.max(E.te, t + 5), finPer - 7));
+    // zone de frappe dans la surface, entre le point de penalty et la limite des 16 m
+    const Z: Point = [sens === 1 ? X1 - r.entre(7, 13) : X0 + r.entre(7, 13), YC + r.entre(-7, 7)];
     const F: Point = [Z[0] - sens * 12, Z[1] + (Z[1] >= YC ? -9 : 9)];
-    sc = { ev: E.ev, e, tStart: t, tEff, urgent: Math.min(tEff + 4, finPer - 2.4), hard: Math.min(tEff + 8, finPer - 1.4), Z, F, S: null, P: null, periode: E.periode };
+    sc = { ev: E.ev, e, tStart: t, tEff, urgent: Math.min(tEff + 6, finPer - 4.5), hard: Math.min(tEff + 12, finPer - 2.5), Z, F, S: null, P: null, periode: E.periode };
   };
 
   const resoudreScript = () => {
     if (!sc) return;
     const onz = act[sc.e];
-    let S = onz.find((x) => x.id === sc!.ev.joueur) ?? null;
+    let S = (sc.tireur && estActif(sc.tireur) ? sc.tireur : null) ?? onz.find((x) => x.id === sc!.ev.joueur) ?? null;
     if (!S) {
       const sens = SENS[sc.e];
       S = onz.filter((x) => !x.gk).sort((a, b) => (b.ligne === 'A' ? 1 : 0) - (a.ligne === 'A' ? 1 : 0) || (b.p[0] - a.p[0]) * sens)[0] ?? null;
@@ -1395,7 +1408,8 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
       const tm = tDe(ev0.minute);
       const p = Math.max(0, periodes.findIndex(([a, b]) => tm >= a && tm < b));
       const [a, b] = periodes[p];
-      const te = Math.max(a + 3, Math.min(tm, b - (penalty ? 20 : 8)));
+      // une faute de fin de période est jouée un peu plus tôt, pour avoir le temps d'être vue
+      const te = Math.max(a + 3, Math.min(tm, b - 20));
       fautes.push({ te, e, fautif, cartes: cs.map((c) => c.type as 'jaune' | 'rouge'), penalty, periode: p, tDebut: te - (penalty ? 7 : 12), V: null, F: null, Z: [0, 0], vole: false, phase: 0 });
     };
     for (const ev of evC) {
@@ -1546,7 +1560,8 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     if (t >= f.tDebut + 30) {
       const C0 = rattraper(f, F, 12);
       if (C0) { commettreFaute(f, C0, F); return; }
-      if (t >= f.tDebut + 50) { fl = null; abandonner(f); return; }
+      if (t >= f.tDebut + 45) { const C1 = rattraper(f, F, 20); if (C1) { commettreFaute(f, C1, F); return; } }
+      if (t >= f.tDebut + 60) { fl = null; abandonner(f); return; }
     }
     const porteur = mode === M_PORTE && carrier && carrier.e === vE ? carrier : null;
     const cible = porteur ?? act[vE].filter((x) => !x.gk).sort((a, b) => dist(a.p, bp) - dist(b.p, bp))[0];
@@ -1625,11 +1640,19 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     }
     // remplacements en attente : faits dès que le jeu est arrêté
     // (sauf si l'entrant doit jouer l'action qui commence : très rare)
-    const requis = [sc?.ev.joueur, sc?.ev.passeur, fl?.fautif, fl?.penalty?.joueur];
+    // (le fautif de la prochaine faute aussi : il doit être entré avant de la commettre)
+    const prochaine = kf < fautes.length && t >= fautes[kf].tDebut - 20 ? fautes[kf] : null;
+    const requis = [sc?.ev.joueur, sc?.ev.passeur, fl?.fautif, fl?.penalty?.joueur, prochaine?.fautif, prochaine?.penalty?.joueur];
     const urgent = attente.slice(ka).reduce((dernier, a, k) => (a.entrants.some((id) => requis.includes(id)) ? ka + k : dernier), -1);
     // un blessé n'est remplacé qu'après avoir été vu au sol
     const aSoigner = (id?: string) => !!id && (blessures.slice(kb).some((b) => b.id === id) || s.soins.some((x) => x.id === id && t < x.fin));
-    while (ka < attente.length && (ka <= urgent || t >= attente[ka].prevu && (!aSoigner(attente[ka].sort) || t >= finMatch - 1) && (mode === M_ARRET && arret?.type !== 'penalty' || t >= finMatch - 1))) {
+    // un joueur qui doit encore commettre sa faute (carton du moteur) ne sort pas avant
+    const fautifs = new Set(fautes.slice(kf).map((f) => f.fautif).concat(fl && fl.phase === 0 ? [fl.fautif] : []));
+    // le gardien qui garde le ballon en main laisse le temps de faire un changement qui attend depuis un moment
+    const gardienTient = (a: { prevu: number }) => mode === M_PORTE && !!carrier?.gk && t < holdUntil && t >= a.prevu + 10;
+    while (ka < attente.length && (ka <= urgent || t >= attente[ka].prevu && (!aSoigner(attente[ka].sort) || t >= finMatch - 1)
+      && (!fautifs.has(attente[ka].sort ?? '') || t >= finMatch - 1)
+      && (mode === M_ARRET && arret?.type !== 'penalty' || gardienTient(attente[ka]) || t >= finMatch - 1))) {
       attente[ka++].appliquer(t);
       if (arret && mode === M_ARRET) arret.t1 = Math.max(arret.t1, t + 1.6);
     }
@@ -1644,7 +1667,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     // fautes du moteur (cartons, penalties) : celles qu'on n'a pas eu le temps de jouer comptent quand même
     while (kf < fautes.length && (fautes[kf].periode < per || (fautes[kf].periode === per && t >= finPer - (fautes[kf].penalty ? 9 : 7)))) { if (!forcerFaute(fautes[kf])) break; kf++; }
     // fin de période proche : la faute en cours est commise tout de suite plutôt que perdue
-    if (fl && !fl.penalty && fl.phase === 0 && fl.F && estActif(fl.F) && t >= finPer - 4) {
+    if (fl && !fl.penalty && fl.phase === 0 && fl.F && estActif(fl.F) && t >= finPer - 8) {
       const C = auContact(fl, fl.F) ?? rattraper(fl, fl.F, 25);
       if (C) commettreFaute(fl, C, fl.F);
     }
@@ -1656,10 +1679,13 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     // chances du moteur (elles passent avant une simple faute : un but ne doit jamais être perdu)
     if (!sc) {
       while (ke < evts.length && evts[ke].periode < per) butSansScene(evts[ke++]);
-      const due = ke < evts.length && evts[ke].periode === per && t >= evts[ke].te - 9.5 && t < finPer - 0.8;
+      // une action de fin de période démarre plus tôt, pour avoir le temps d'être jouée
+      const due = ke < evts.length && evts[ke].periode === per && t >= Math.min(evts[ke].te, finPer - 12) - 9.5 && t < finPer - 0.8;
       if (due && fl && !fl.penalty && fl.phase === 0) {
         const C = fl.F ? auContact(fl, fl.F) : null;
         if (C) commettreFaute(fl, C, fl.F!);
+        // la faute prévue avant l'action garde la priorité s'il reste le temps de jouer les deux
+        else if (fl.te <= evts[ke].te && t < finPer - 30) { /* l'action attendra la faute */ }
         else { fl.V = null; fautes.splice(kf, 0, fl); fl = null; }
       }
       if (due && !fl) { demarrerScript(evts[ke]); ke++; }
@@ -1675,16 +1701,10 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
         volerBalle(J);
       }
       if (t >= sc.hard) {
-        if (carrier === S && mode === M_PORTE) { if (dist(S.p, [butX(S.e), YC]) < 30 || t >= finPer - 0.9) tirerScript(S); }
-        else if (t >= finPer - 0.6 && !butEnVol()) { prendre(S); bp = [S.p[0], S.p[1]]; tirerScript(S); }
+        // jamais de frappe de plus de 25 m ni de ballon qui saute dans ses pieds : faute de temps, le but est compté sans image
+        if (carrier === S && mode === M_PORTE) { if (dist(S.p, [butX(S.e), YC]) < 25) tirerScript(S); }
         else if (!(mode === M_VOL && vol && vol.rec === S)) volerBalle(S);
       }
-    }
-
-    // un changement attend depuis longtemps sans arrêt de jeu (~5 minutes de match) : le porteur met le ballon en touche
-    if (ka < attente.length && t >= attente[ka].prevu + 25 && !sc && !fl && mode === M_PORTE && carrier && t >= holdUntil && !typeReprise) {
-      texte(`${nom(carrier)} met en touche pour le changement`);
-      degager(carrier, versTouche());
     }
 
     if (mode === M_PORTE && carrier && estActif(carrier) && t >= cdec && t >= holdUntil && !(fl && fl.V === carrier && !typeReprise && (fl.penalty || (t < fl.tDebut + 24 && !positionDeTir(carrier))))) decider(carrier);
