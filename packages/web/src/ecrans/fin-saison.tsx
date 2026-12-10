@@ -1,6 +1,7 @@
-/** Fin de saison : séquence plein écran (classement, résumé, trophées, académie) avant de passer à la saison suivante. */
+/** Fin de saison : cérémonie en plusieurs pages (ceremonie.tsx), ou à défaut séquence plein écran (classement, résumé, trophées, académie) avant de passer à la saison suivante. */
 import { ArrowDown, ArrowUp, CircleCheck, CircleX, Globe, GraduationCap, Medal, Play, Trophy } from 'lucide-preact';
-import { bilanFinSaison, enIntersaison, libelleSaison, type BilanFinSaison, type EtatJeu } from '@club-manager/engine';
+import { archiveDe, bilanFinSaison, enIntersaison, libelleSaison, type BilanFinSaison, type EtatJeu } from '@club-manager/engine';
+import { Ceremonie } from './ceremonie';
 import { useJeu, MOI } from '../jeu/session';
 import { lancerContinuer } from '../ui/continuer';
 import { aller, lien } from '../ui/routeur';
@@ -16,6 +17,10 @@ function rangOrdinal(n: number): string {
 export function EcranFinSaison() {
   const { etat, occupe } = useJeu();
   const e = etat!;
+  // cérémonie en plusieurs pages, d'après l'archive de la saison (anciennes parties : bilan sur une page)
+  const archive = enIntersaison(e) ? archiveDe(e, e.saison) : null;
+  const h = archive ? Object.values(archive.humains).find((x) => x.manager === MOI) : undefined;
+  if (archive && h) return <Ceremonie key={archive.saison} archive={archive} h={h} />;
   const bilan = enIntersaison(e) ? bilanFinSaison(e, MOI) : null;
   if (!bilan) {
     return (

@@ -3,6 +3,7 @@
  * les valide et les applique (c'est ce que fera le serveur en multijoueur).
  */
 import { ajouterMessage, lireMessage, repondre, toutLire } from './boite';
+import { avancerCeremonie } from './archive';
 import { academieDe, libererJeune, preterJeune, promouvoirJeune, superviserJeune } from './club/academie';
 import { definirFocus, definirProgramme } from './club/entrainement';
 import { repondrePresse } from './presse';
@@ -51,7 +52,9 @@ export type Commande =
   | { type: 'missionScouting'; mission: ParamsMission }
   | { type: 'annulerMission'; mission: string }
   | { type: 'suivreJoueur'; joueur: JoueurId; suivre: boolean }
-  | { type: 'jeuneAcademie'; jeune: string; action: 'promouvoir' | 'liberer' | 'preter' | 'rappeler' | 'superviser' };
+  | { type: 'jeuneAcademie'; jeune: string; action: 'promouvoir' | 'liberer' | 'preter' | 'rappeler' | 'superviser' }
+  /** cérémonie de fin de saison : page atteinte */
+  | { type: 'ceremonie'; saison: number; page: number; finie: boolean };
 
 export interface ResultatCommande {
   ok: boolean;
@@ -76,6 +79,7 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
   }
   if (cmd.type === 'lireMessage') return lireMessage(etat, managerId, cmd.message) ? ok('Message lu.') : erreur('Message introuvable.');
   if (cmd.type === 'toutLire') { toutLire(etat, managerId); return ok('Tous les messages sont lus.'); }
+  if (cmd.type === 'ceremonie') return avancerCeremonie(etat, managerId, cmd.saison, cmd.page, cmd.finie) ? ok('') : erreur('Saison introuvable.');
   if (cmd.type === 'repondreMessage') return repondrePresse(etat, managerId, cmd.message, cmd.reponse) ?? repondre(etat, managerId, cmd.message, cmd.reponse);
   if (cmd.type === 'embaucherRecruteur') return embaucherRecruteur(etat, managerId, cmd.niveau);
   if (cmd.type === 'licencierRecruteur') return licencierRecruteur(etat, managerId, cmd.recruteur);

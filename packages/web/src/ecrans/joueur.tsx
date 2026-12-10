@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { Ambulance, Coins, FilePen, MessagesSquare, PenLine, Search, Send, Star, X } from 'lucide-preact';
 import {
-  estimation, etatScouting, mercatoOuvert, nationaliteFr, offreActive,
+  estimation, etatScouting, mercatoOuvert, nationaliteFr, offreActive, statsDeLaSaison,
   type Joueur,
 } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
@@ -25,7 +25,9 @@ export function FicheJoueur({ id }: { id: string }) {
   const est = monClubId ? estimation(e, monClubId, j) : null;
   const mesOffres = monClubId ? e.offres.filter((o) => o.joueur === j.id && o.acheteur === monClubId) : [];
   const offreEnCours = mesOffres.find(offreActive);
-  const moy = j.stats.matchs ? j.stats.sommeNotes / j.stats.matchs : 0;
+  // toute la saison, même s'il a changé de club en cours de route
+  const ss = statsDeLaSaison(j, e.saison);
+  const moy = ss.matchs ? ss.sommeNotes / ss.matchs : 0;
   const coutSupervision = monClub ? 20_000 + 10_000 * monClub.installations.recrutement : 0;
   const indemnite = j.contrat ? (j.contrat.fin - e.saison + 1) * j.contrat.salaire * 0.5 : 0;
 
@@ -61,7 +63,7 @@ export function FicheJoueur({ id }: { id: string }) {
           <p>Forme : <Forme f={j.forme} /> {j.forme > 0.4 ? 'en forme' : j.forme < -0.4 ? 'en méforme' : 'normale'}</p>
           {j.blessure && j.blessure.jusqua > e.jour && <p class="rouge"><Ambulance size={16} class="ic" /> {j.blessure.libelle} — encore {j.blessure.jusqua - e.jour} jour(s)</p>}
           {j.suspension && j.suspension > 0 ? <p class="rouge"><i class="carton rouge" /> Suspendu pour {j.suspension} match{j.suspension > 1 ? 's' : ''}</p> : null}
-          {(j.stats.jaunes ?? 0) + (j.stats.rouges ?? 0) > 0 && <p class="muet"><i class="carton jaune" /> {j.stats.jaunes ?? 0} · <i class="carton rouge" /> {j.stats.rouges ?? 0} cette saison{(j.cumulJaunes ?? 0) > 0 ? ` (${j.cumulJaunes}/5 avant suspension)` : ''}</p>}
+          {(ss.jaunes ?? 0) + (ss.rouges ?? 0) > 0 && <p class="muet"><i class="carton jaune" /> {ss.jaunes ?? 0} · <i class="carton rouge" /> {ss.rouges ?? 0} cette saison{(j.cumulJaunes ?? 0) > 0 ? ` (${j.cumulJaunes}/5 avant suspension)` : ''}</p>}
           {j.historiqueBlessures.length > 0 && <p class="muet">{j.historiqueBlessures.length} blessure(s) dans sa carrière.</p>}
         </Carte>
 
@@ -81,9 +83,9 @@ export function FicheJoueur({ id }: { id: string }) {
 
         <Carte titre={`Saison ${e.saison}-${(e.saison + 1) % 100}`}>
           <div class="resume-chiffres compact">
-            <div><strong>{j.stats.matchs}</strong><small>matchs</small></div>
-            <div><strong>{j.stats.buts}</strong><small>buts</small></div>
-            <div><strong>{j.stats.passes}</strong><small>passes déc.</small></div>
+            <div><strong>{ss.matchs}</strong><small>matchs</small></div>
+            <div><strong>{ss.buts}</strong><small>buts</small></div>
+            <div><strong>{ss.passes}</strong><small>passes déc.</small></div>
             <div><strong>{moy ? moy.toFixed(2) : '–'}</strong><small>note moy.</small></div>
           </div>
         </Carte>

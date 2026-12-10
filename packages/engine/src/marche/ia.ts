@@ -8,7 +8,7 @@ import { mercatoOuvert } from '../dates';
 import { dureeContrat, creerJoueurInvente, nationaliteJeune } from '../joueurs/generation';
 import { EFFECTIF } from '../reglages';
 import { borner, rng, type Rng } from '../rng';
-import { arrondiMarche, estHumain, joueursDuClub } from '../util';
+import { arrondiMarche, changerClubStats, estHumain, joueursDuClub } from '../util';
 import { prixDemande, rangDansEffectif, reputationAttendue, salaireDemande } from './negociation';
 import { budgetDisponible, conclure, deposerOffre, libererJoueur, offreActive, passerAuJoueur, proprietaire, vientDeLeVendre } from './offres';
 import { noteValeur, plafondPercu, salaireMarche } from './valeur';
@@ -229,6 +229,7 @@ export function garantirEffectifs(etat: EtatJeu): void {
         const libre = libres.filter((j) => !j.clubId && j.ligne === l && j.note <= niveau + 2).sort((a, b) => b.note - a.note)[0];
         if (libre) {
           libre.contrat = { salaire: salaireMarche(libre, club), fin: etat.saison + 1, clause: null, primeBut: 0 };
+          changerClubStats(etat, libre, club.id);
           libre.clubId = null;
           club.effectif.push(libre.id);
           libre.clubId = club.id; libre.libreDepuis = null; libre.arrivee = etat.jour;

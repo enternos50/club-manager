@@ -494,6 +494,153 @@ export interface EtatJeu {
   qualifiesEurope: Record<'LDC' | 'LE' | 'LC', ClubId[]>;
   /** noms de famille par nationalité (pour les joueurs inventés) */
   nomsParNationalite: Record<string, string[]>;
+  /** archives des saisons terminées, de la plus ancienne à la plus récente (absent sur les anciennes parties) */
+  archives?: ArchiveSaison[];
+  /** effectif et finances des clubs humains au début de la saison (pour l'archive) */
+  suivis?: Record<ClubId, SuiviSaison>;
+}
+
+// ───────────────────────── Archives de saison ─────────────────────────
+
+/** Photo d'un club humain au début de sa saison : sert à mesurer arrivées, départs, progression et finances. */
+export interface SuiviSaison {
+  saison: number;
+  jour: number;
+  solde: number;
+  /** `pretDe` : joueur prêté au club par ce club (il repartira à la fin du prêt) */
+  effectif: { id: JoueurId; nom: string; age: number; ligne: Ligne; note: number; valeur: number; pretDe?: ClubId }[];
+  /** true si la photo a été prise en cours de saison (ancienne partie, nouveau club) : arrivées et départs incomplets */
+  partiel?: boolean;
+}
+
+/** Joueur cité dans une archive : son nom reste lisible même après sa retraite. */
+export interface JoueurArchive { nom: string; club: ClubId | null; ligne: Ligne; age: number; note: number }
+
+export interface StatJoueurArchive { joueur: JoueurId; club: ClubId; matchs: number; buts: number; passes: number; note: number }
+
+export interface ClassementArchive {
+  comp: CompId;
+  nom: string;
+  type: TypeCompetition;
+  pays: string | null;
+  division: 1 | 2 | null;
+  /** classement final (championnat) ou de la phase de ligue (Europe) */
+  lignes: Omit<LigneClassement, 'forme'>[];
+  zones: Zone[];
+}
+
+export interface CoupeArchive {
+  comp: CompId;
+  nom: string;
+  type: TypeCompetition;
+  pays: string | null;
+  vainqueur: ClubId | null;
+  finaliste: ClubId | null;
+  tours: {
+    nom: string;
+    confrontations: { a: ClubId; b: ClubId; vainqueur: ClubId | null; matchs: { dom: ClubId; ext: ClubId; score: [number, number] | null; tab: [number, number] | null; prolongation: boolean }[] }[];
+  }[];
+}
+
+export interface StatsCompArchive { comp: CompId; buteurs: StatJoueurArchive[]; passeurs: StatJoueurArchive[]; notes: StatJoueurArchive[] }
+
+/**
+ * Récompenses d'un championnat. Note moyenne : il faut avoir joué au moins la moitié des matchs du joueur le plus utilisé
+ * (`matchsMin`). Meilleur jeune : 21 ans ou moins. Onze type (grands championnats seulement) : la formation qui réunit
+ * la meilleure somme de notes, joueurs rangés G, D, M, A.
+ */
+export interface RecompensesCompArchive {
+  comp: CompId;
+  matchsMin: number;
+  meilleurJoueur: StatJoueurArchive | null;
+  meilleurJeune: StatJoueurArchive | null;
+  meilleurButeur: StatJoueurArchive | null;
+  meilleurPasseur: StatJoueurArchive | null;
+  meilleurGardien: StatJoueurArchive | null;
+  onze: { formation: Formation; joueurs: (StatJoueurArchive & { ligne: Ligne })[] } | null;
+}
+
+/** Récompenses d'un club humain (null si personne ne remplit les conditions, ou si le suivi du club manquait). */
+export interface RecompensesClubArchive {
+  /** meilleure note moyenne sur les matchs officiels du club (au moins la moitié des matchs du joueur le plus utilisé) */
+  joueurSaison: StatJoueurArchive | null;
+  /** jeune (21 ans ou moins) présent toute la saison qui a le plus progressé */
+  revelation: { joueur: JoueurId; debut: number; fin: number } | null;
+  /** joueur arrivé depuis la photo de début de saison : meilleure note moyenne (même minimum de matchs) */
+  recrue: StatJoueurArchive | null;
+}
+
+export interface MouvementArchive {
+  joueur: JoueurId;
+  nom: string;
+  /** club d'où il vient (arrivée) ou où il va (départ) ; null = sans club */
+  autre: ClubId | null;
+  type: 'transfert' | 'pret' | 'libre' | 'clause' | 'retour-pret' | 'fin-pret' | 'fin-contrat' | 'retraite' | 'formation' | 'autre';
+  montant: number;
+}
+
+/** Saison d'un club géré par un humain. */
+export interface ClubArchive {
+  club: ClubId;
+  nom: string;
+  court: string;
+  couleurs: [string, string];
+  logo: ClubCreeInfos['logo'] | null;
+  manager: ManagerId;
+  /** le manager a été licencié à l'issue de la saison */
+  licencie: boolean;
+  comp: CompId | null;
+  rang: number | null;
+  nbClubs: number;
+  mouvement: 'montee' | 'descente' | null;
+  /** championnat de la saison suivante */
+  prochaineLigue: CompId | null;
+  europe: 'LDC' | 'LE' | 'LC' | null;
+  objectif: string | null;
+  atteint: boolean | null;
+  matchs: { joues: number; v: number; n: number; d: number; bp: number; bc: number };
+  /** résultat dans chaque compétition disputée */
+  parcours: { comp: CompId; nom: string; type: TypeCompetition; rang: number | null; tour: string | null; vainqueur: boolean; finaliste: boolean }[];
+  /** statistiques de tous les joueurs ayant joué pour le club */
+  joueurs: StatJoueurArchive[];
+  /** note moyenne des 16 meilleurs et valeur totale de l'effectif, au début et à la fin */
+  effectif: { debut: { note: number; valeur: number } | null; fin: { note: number; valeur: number } };
+  /** joueurs de 21 ans ou moins présents toute la saison : note au début et à la fin */
+  jeunes: { joueur: JoueurId; nom: string; age: number; ligne: Ligne; debut: number; fin: number }[];
+  /** complété le 1er juillet (null avant) */
+  arrivees: MouvementArchive[] | null;
+  departs: MouvementArchive[] | null;
+  finances: { soldeDebut: number | null; soldeFin: number; recettes: Record<string, number>; depenses: Record<string, number> } | null;
+  recompenses: RecompensesClubArchive;
+  /** false si le suivi du club manquait (ancienne partie, club repris en cours de saison) */
+  complet: boolean;
+}
+
+export interface ArchiveSaison {
+  version: 1;
+  saison: number;
+  /** jour de création (fin du championnat) */
+  jour: number;
+  /** true une fois complétée au 1er juillet (mouvements et finances) */
+  close: boolean;
+  championnats: ClassementArchive[];
+  /** phases de ligue des coupes d'Europe */
+  phasesLigue: ClassementArchive[];
+  coupes: CoupeArchive[];
+  stats: StatsCompArchive[];
+  /** récompenses de chaque championnat */
+  recompenses: RecompensesCompArchive[];
+  qualifiesEurope: Record<'LDC' | 'LE' | 'LC', ClubId[]>;
+  montees: ClubId[];
+  descentes: ClubId[];
+  /** noms et fiches des joueurs cités */
+  joueurs: Record<JoueurId, JoueurArchive>;
+  /** noms des clubs cités, au moment de la saison */
+  clubs: Record<ClubId, { nom: string; court: string; couleurs: [string, string] }>;
+  /** clubs gérés par un humain */
+  humains: Record<ClubId, ClubArchive>;
+  /** cérémonie de fin de saison : page atteinte par chaque manager, et s'il l'a vue jusqu'au bout */
+  ceremonie?: Record<ManagerId, { page: number; finie: boolean }>;
 }
 
 export interface StatsGlobales {

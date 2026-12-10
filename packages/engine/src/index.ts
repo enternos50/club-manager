@@ -39,3 +39,5 @@ export { NIVEAUX_RECRUTEUR, SEMAINES_MIN, SEMAINES_MAX, etatScouting, maxRecrute
 export { estDerby } from './presse';
 export { PATIENCE_MAX, type Proposition } from './marche/direct';
 export { decrireBlessure } from './joueurs/blessures';
+export { archiveDe, avancerCeremonie, ceremonieAVoir, mercatoDeLaSaison } from './archive';
+export { statsDeLaSaison } from './util';

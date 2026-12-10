@@ -17,6 +17,37 @@ export function nouvellesStats(saison: number, clubId: ClubId | null): StatsSais
   return { saison, clubId, matchs: 0, titularisations: 0, minutes: 0, buts: 0, passes: 0, sommeNotes: 0, blessures: 0, jaunes: 0, rouges: 0 };
 }
 
+/** Lignes de carrière gardées par joueur (plusieurs par saison s'il a changé de club). */
+const LIGNES_CARRIERE = 30;
+
+/**
+ * Le joueur rejoint `clubId` : ce qu'il a fait depuis le début de la saison reste à son ancien club.
+ * Si la ligne en cours a de l'activité, elle passe dans la carrière et une nouvelle ligne démarre pour le nouveau club.
+ * À appeler avant de changer `j.clubId`. Sans effet sur la simulation (les statistiques ne sont que lues à l'affichage).
+ */
+export function changerClubStats(etat: EtatJeu, j: Joueur, clubId: ClubId): void {
+  const s = j.stats;
+  if (s.clubId === clubId) return;
+  // ligne d'une saison déjà close (fin de prêt au 1er juillet) : elle est déjà dans la carrière
+  const active = s.saison === etat.saison && (s.matchs > 0 || s.blessures > 0 || (s.jaunes ?? 0) > 0 || (s.rouges ?? 0) > 0);
+  if (active && s.clubId) {
+    j.carriere.push({ ...s, note: Math.round(j.note) });
+    if (j.carriere.length > LIGNES_CARRIERE) j.carriere.shift();
+    j.stats = nouvellesStats(etat.saison, clubId);
+  } else s.clubId = clubId;
+}
+
+/** Statistiques du joueur sur toute une saison, tous clubs confondus. */
+export function statsDeLaSaison(j: Joueur, saison: number): StatsSaison {
+  const lignes = [...j.carriere.filter((c) => c.saison === saison), ...(j.stats.saison === saison ? [j.stats] : [])];
+  const t = nouvellesStats(saison, j.stats.saison === saison ? j.stats.clubId : lignes.at(-1)?.clubId ?? null);
+  for (const l of lignes) {
+    t.matchs += l.matchs; t.titularisations += l.titularisations; t.minutes += l.minutes; t.buts += l.buts; t.passes += l.passes;
+    t.sommeNotes += l.sommeNotes; t.blessures += l.blessures; t.jaunes! += l.jaunes ?? 0; t.rouges! += l.rouges ?? 0;
+  }
+  return t;
+}
+
 export function actualite(etat: EtatJeu, type: string, texte: string, clubs: ClubId[] = [], prive: ManagerId | null = null): void {
   const a: Actualite = { jour: etat.jour, type, texte, clubs, prive };
   etat.actualites.push(a);
@@ -74,6 +105,7 @@ export function retirerDeLEffectif(etat: EtatJeu, j: Joueur): void {
 
 export function ajouterALEffectif(etat: EtatJeu, j: Joueur, clubId: ClubId): void {
   retirerDeLEffectif(etat, j);
+  changerClubStats(etat, j, clubId);
   j.clubId = clubId;
   const c = etat.clubs[clubId];
   if (!c.effectif.includes(j.id)) c.effectif.push(j.id);

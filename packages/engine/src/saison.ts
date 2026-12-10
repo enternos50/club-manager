@@ -1,6 +1,7 @@
 /**
  * Déroulement de la saison : après chaque match, barrages, fin de saison, nouvelle saison.
  */
+import { cloreArchive, creerArchive, suivreClubsHumains } from './archive';
 import { bilanSaison, confianceApresMatch, fixerObjectifs, rangAttendu } from './club/board';
 import { meilleureFormation } from './club/compo';
 import { droitsTV, primeParticipationEurope, primeTourEurope, primeVainqueurEurope, primesEuropeMatch, recettesMatch, revenusAnnuelsEstimes } from './club/finances';
@@ -220,6 +221,8 @@ function montees(etat: EtatJeu): { montent: ClubId[]; descendent: ClubId[] } {
 
 /** Fin de saison : palmarès, bilan du board, qualifications, montées et descentes, finances, retraites. */
 export function finDeSaison(etat: EtatJeu): void {
+  // clubs humains au moment du bilan (un manager licencié garde l'archive de son ancien club)
+  const humains = Object.values(etat.managers).filter((m) => m.club).map((m) => ({ manager: m.id, club: m.club! }));
   // Championnats : historique et palmarès.
   for (const id of Object.keys(CHAMPIONNATS)) {
     const c = etat.competitions[id];
@@ -267,6 +270,8 @@ export function finDeSaison(etat: EtatJeu): void {
   for (const club of Object.values(etat.clubs)) {
     club.finances.budgetSalarial = Math.round((revenusAnnuelsEstimes(etat, club) * 0.68 + Math.max(0, club.finances.solde) * 0.05) / 1e5) * 1e5;
   }
+  // photo de la saison, avant que les retraités ne quittent la partie
+  creerArchive(etat, humains, montent, descendent);
   retraites(etat);
 }
 
@@ -276,10 +281,12 @@ export function nouvelleSaison(etat: EtatJeu): void {
   for (const j of Object.values(etat.joueurs)) {
     j.age += 1;
     if (j.stats.matchs > 0 || j.clubId) j.carriere.push({ ...j.stats, note: Math.round(j.note) });
-    if (j.carriere.length > 25) j.carriere.shift();
+    if (j.carriere.length > 30) j.carriere.shift();
   }
   finDesPrets(etat, (j, accueil) => decisionOptionAchat(etat, j, accueil));
   finDesContrats(etat);
+  // mouvements et finances de la saison écoulée, avant leur remise à zéro
+  cloreArchive(etat, etat.saison - 1);
   for (const j of Object.values(etat.joueurs)) { j.stats = nouvellesStats(etat.saison, j.clubId); j.cumulJaunes = 0; }
   for (const c of Object.values(etat.clubs)) c.finances.saison = { recettes: {}, depenses: {} };
   etat.stats.depuisSaison = etat.saison;
@@ -293,6 +300,7 @@ export function nouvelleSaison(etat: EtatJeu): void {
   actualite(etat, 'saison', `La saison ${libelleSaison(etat.saison)} commence. Le mercato d'été est ouvert jusqu'au 31 août.`);
   // Les offres terminées de la saison passée sont oubliées.
   etat.offres = etat.offres.filter((o) => ['attente_club', 'contre_club', 'attente_joueur', 'contre_joueur'].includes(o.statut));
+  suivreClubsHumains(etat, false);
 }
 
 export { rangDans };

@@ -1,6 +1,7 @@
 /**
  * Création d'une partie à partir des données réelles (data/base-2025-26.json) et des réglages.
  */
+import { suivreClubsHumains } from './archive';
 import { arriveeJeunes } from './club/academie';
 import { fixerObjectifs, objectifPour, rangAttendu } from './club/board';
 import { forceReference, meilleureFormation } from './club/compo';
@@ -157,6 +158,7 @@ export function creerPartie(base: DonneesBase, configPartielle: Partial<ConfigPa
   for (const club of Object.values(etat.clubs)) if (!club.manager) actionVente(etat, club);
   actualite(etat, 'info', base.meta.avertissement);
   actualite(etat, 'saison', "La saison 2025-26 commence. Le mercato d'été est ouvert jusqu'au 31 août.");
+  suivreClubsHumains(etat, false);
   return etat;
 }
 
@@ -237,6 +239,9 @@ export function mettreAJourPartie(etat: EtatJeu): void {
   etat.boite ??= [];
   etat.scouting ??= {};
   etat.presse ??= {};
+  etat.archives ??= [];
+  // anciennes parties : le suivi commence en cours de saison (arrivées et départs incomplets)
+  suivreClubsHumains(etat, true);
   for (const c of Object.values(etat.clubs)) {
     c.academie ??= [];
     c.tactique.programme ??= 'equilibre';
