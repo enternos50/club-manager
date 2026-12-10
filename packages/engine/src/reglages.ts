@@ -15,11 +15,32 @@ export const MATCH = {
   /** pénalité de note quand un joueur joue hors de sa ligne */
   horsPoste: { voisin: 5, autre: 15, gardien: 25 },
   partPasse: 0.7,
-  poidsButeur: { G: 0.01, D: 0.6, M: 2.5, A: 6 } as Record<Ligne, number>,
+  poidsButeur: { G: 0, D: 0.6, M: 2.5, A: 6 } as Record<Ligne, number>,
   poidsPasseur: { G: 0.05, D: 1.5, M: 4, A: 3 } as Record<Ligne, number>,
   reussiteTab: 0.76,
   /** perte de force (points de note) par joueur exclu non remplacé */
   malusExclu: { att: 5, def: 6 },
+  /**
+   * Durée moyenne d'un match, temps additionnel compris : les taux par minute (buts, occasions, cartons,
+   * penalties, blessures) sont calibrés sur un match entier, pas sur 90 minutes.
+   */
+  minutesMoyennes: 101,
+};
+
+/**
+ * Temps additionnel, comme dans le football actuel : une base, plus le temps perdu par les arrêts de jeu
+ * de la période (en minutes). Périodes : 1re et 2de mi-temps, puis les deux prolongations.
+ */
+export const TEMPS_ADDITIONNEL = {
+  base: [2.2, 3, 0.6, 0.8],
+  min: [1, 3, 0, 1],
+  max: [8, 13, 3, 4],
+  parBut: 0.7,
+  parChangement: 0.35,
+  parBlessure: 1.5,
+  parCarton: 0.3,
+  parRouge: 0.6,
+  parPenalty: 1.2,
 };
 
 /** Discipline : probabilités moyennes par match (les deux équipes), calibrées sur le football réel. */

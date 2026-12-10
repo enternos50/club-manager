@@ -6,10 +6,31 @@ import { ajouterMessage } from '../boite';
 import { compoAuto, forceEquipe, lignesDesTitulaires, noteEffective, validerCompo, type Force } from '../club/compo';
 import { attribut, attributsCarte } from '../joueurs/attributs';
 import { blesser, probaBlessureMatch } from '../joueurs/blessures';
-import { DISCIPLINE, ENERGIE, MATCH, STYLES } from '../reglages';
+import { DISCIPLINE, ENERGIE, MATCH, STYLES, TEMPS_ADDITIONNEL } from '../reglages';
 import { borner, rng, type Rng } from '../rng';
 import { actualiteSiHumain, estHumain, moyenne } from '../util';
 import type { Club, EtatJeu, EvenementMatch, Formation, Intervention, Joueur, JoueurId, Ligne, Match, Style } from '../types';
+
+/** Instant du match, pour trier et comparer : 45+2 s'écrit 45,02 (après 45, avant 46). */
+export function instantMatch(minute: number, ajout = 0): number {
+  return Math.round((minute + ajout / 100) * 100) / 100;
+}
+
+/** Instant d'un événement du match. */
+export function instantEvenement(ev: { minute: number; ajout?: number }): number {
+  return instantMatch(ev.minute, ev.ajout ?? 0);
+}
+
+/** Minute telle qu'on l'affiche : « 90+3' ». */
+export function libelleMinute(ev: { minute: number; ajout?: number }): string {
+  return ev.ajout ? `${ev.minute}+${ev.ajout}'` : `${ev.minute}'`;
+}
+
+/** Instant (45,02…) rendu lisible : « 45+2' ». */
+export function libelleInstant(instant: number): string {
+  const minute = Math.floor(instant + 1e-6);
+  return libelleMinute({ minute, ajout: Math.round((instant - minute) * 100) });
+}
 
 export function lambdas(fd: Force, fe: Force, neutre: boolean): [number, number] {
   const bd = neutre ? MATCH.baseNeutre : MATCH.baseDomicile;
@@ -111,9 +132,10 @@ function choisirJoueur(etat: EtatJeu, r: Rng, e: Equipe, minute: number, poids: 
   return r.choisirPondere(ids, (id) => { const j = etat.joueurs[id]; const v = j.ligne === 'G' ? j.note : (j.note + attribut(j, cle)) / 2; return poids[e.lignes[id]] * Math.pow(Math.max(30, v) / 70, 4); });
 }
 
-function tirsAuBut(etat: EtatJeu, r: Rng, a: Equipe, b: Equipe, evts: EvenementMatch[]): [number, number] {
-  const tireurs = (e: Equipe) => surLeTerrain(e, 119).filter((id) => e.lignes[id] !== 'G').sort((x, y) => etat.joueurs[y].note - etat.joueurs[x].note);
-  const gardien = (e: Equipe) => surLeTerrain(e, 119).find((id) => e.lignes[id] === 'G');
+/** Tirs au but, avec les joueurs encore sur le terrain à l'instant `fin` (dernière minute jouée). */
+function tirsAuBut(etat: EtatJeu, r: Rng, a: Equipe, b: Equipe, evts: EvenementMatch[], fin: number): [number, number] {
+  const tireurs = (e: Equipe) => surLeTerrain(e, fin).filter((id) => e.lignes[id] !== 'G').sort((x, y) => etat.joueurs[y].note - etat.joueurs[x].note);
+  const gardien = (e: Equipe) => surLeTerrain(e, fin).find((id) => e.lignes[id] === 'G');
   const ta = tireurs(a), tb = tireurs(b);
   const ga = etat.joueurs[gardien(a) ?? ta[0]], gb = etat.joueurs[gardien(b) ?? tb[0]];
   let sa = 0, sb = 0;
@@ -145,10 +167,19 @@ function cumulAller(etat: EtatJeu, m: Match): [number, number] {
   return [a.score[1], a.score[0]];
 }
 
+/** Minutes de temps additionnel d'une période, d'après le temps perdu par ses arrêts de jeu. */
+function tempsAdditionnel(r: Rng, periode: number, evts: EvenementMatch[]): number {
+  const T = TEMPS_ADDITIONNEL;
+  const n = (type: EvenementMatch['type']) => evts.filter((ev) => ev.type === type).length;
+  const perdu = T.base[periode] + T.parBut * n('but') + T.parChangement * n('remplacement') + T.parBlessure * n('blessure')
+    + T.parCarton * n('jaune') + T.parRouge * n('rouge') + T.parPenalty * n('penalty') + r.normal(0, 0.6);
+  return Math.round(borner(perdu, T.min[periode], T.max[periode]));
+}
+
 /**
- * Simulation minute par minute. Chaque minute a son propre tirage aléatoire : ce qui se passe avant une
- * intervention en direct (changement de tactique, remplacement) reste identique quand on rejoue le match
- * avec cette intervention ; seule la suite change.
+ * Simulation minute par minute, temps additionnel compris. Chaque minute a son propre tirage aléatoire : ce qui
+ * se passe avant une intervention en direct (changement de tactique, remplacement) reste identique quand on
+ * rejoue le match avec cette intervention ; seule la suite change.
  */
 export function simulerMatch(etat: EtatJeu, m: Match): void {
   const dom = preparerEquipe(etat, etat.clubs[m.dom]);
@@ -224,16 +255,19 @@ export function simulerMatch(etat: EtatJeu, m: Match): void {
     expulser(e, id, minute);
   };
 
-  const discipline = (minute: number) => {
-    const rd = rng(etat.graine, 'match', m.id, 'discipline', minute);
+  /** Fautes de l'instant `minute` (45,02 pendant le temps additionnel) ; `cle` : clé de son tirage aléatoire. */
+  const discipline = (minute: number, cle: number | string) => {
+    const rd = rng(etat.graine, 'match', m.id, 'discipline', cle);
+    // taux d'un match entier (les deux équipes), répartis sur sa durée moyenne
+    const parMinute = 1 / (2 * MATCH.minutesMoyennes);
     equipes.forEach((e, k) => {
       const adv = equipes[1 - k];
       const lPropre = k === 0 ? ld : le, lAdv = k === 0 ? le : ld;
-      const pj = (DISCIPLINE.jaunesParMatch / 180) * DISCIPLINE.facteurStyle[e.style] * Math.pow(lAdv / 1.3, 0.3);
+      const pj = DISCIPLINE.jaunesParMatch * parMinute * DISCIPLINE.facteurStyle[e.style] * Math.pow(lAdv / 1.3, 0.3);
       if (rd.chance(pj)) { const id = choisirFautif(rd, e, minute); if (id) jaune(e, id, minute); }
-      if (rd.chance(DISCIPLINE.rougesDirectsParMatch / 180)) { const id = choisirFautif(rd, e, minute); if (id) rouge(e, id, minute); }
+      if (rd.chance(DISCIPLINE.rougesDirectsParMatch * parMinute)) { const id = choisirFautif(rd, e, minute); if (id) rouge(e, id, minute); }
       // penalty accordé à cette équipe
-      if (rd.chance((DISCIPLINE.penaltiesParMatch / 180) * Math.pow(lPropre / 1.3, 0.5))) {
+      if (rd.chance(DISCIPLINE.penaltiesParMatch * parMinute * Math.pow(lPropre / 1.3, 0.5))) {
         const tireurs = surLeTerrain(e, minute).filter((id) => e.lignes[id] !== 'G');
         const tireur = tireurs.sort((a, b) => attribut(etat.joueurs[b], 'TIR') - attribut(etat.joueurs[a], 'TIR') || etat.joueurs[b].note - etat.joueurs[a].note)[0];
         const fautif = choisirFautif(rd, adv, minute);
@@ -251,61 +285,87 @@ export function simulerMatch(etat: EtatJeu, m: Match): void {
     });
   };
 
-  const jouer = (de: number, a: number) => {
-    for (let minute = de; minute <= a; minute++) {
-      for (const iv of interventions) if (iv.minute === minute) appliquerIntervention(iv, minute);
-      equipes.forEach((e, k) => {
-        if (minute >= (priseEnMain[e.club.id] ?? 999)) return;
-        if (e.club.tactique.changementsAuto === false && estHumain(etat, e.club.id)) return;
-        for (const mp of prevus[k]) {
-          if (mp !== minute || e.changements >= 5) continue;
-          const fatigues = surLeTerrain(e, minute).filter((id) => e.lignes[id] !== 'G' && e.entree[id] === 0 && !(id in e.sortie))
-            .sort((x, y) => etat.joueurs[x].energie - etat.joueurs[y].energie);
-          if (fatigues.length) remplacer(etat, e, fatigues[0], minute, evts);
+  // les taux d'un match entier, répartis sur sa durée moyenne (temps additionnel compris)
+  const parMinute = 1 / MATCH.minutesMoyennes;
+  /** dernier instant joué (45,03 pendant le temps additionnel de la 1re mi-temps) */
+  let dernier = 0;
+
+  /**
+   * Une minute de jeu : `minute` est celle affichée, `ajout` la minute de temps additionnel (0 sinon).
+   * En interne, présences et interventions se repèrent à l'instant (45,02) ; les événements gardent minute + ajout.
+   */
+  const jouerMinute = (minute: number, ajout: number) => {
+    const instant = instantMatch(minute, ajout);
+    dernier = instant;
+    const debut = evts.length;
+    for (const iv of interventions) if (iv.minute === instant) appliquerIntervention(iv, instant);
+    equipes.forEach((e, k) => {
+      if (ajout || instant >= (priseEnMain[e.club.id] ?? 999)) return;
+      if (e.club.tactique.changementsAuto === false && estHumain(etat, e.club.id)) return;
+      for (const mp of prevus[k]) {
+        if (mp !== minute || e.changements >= 5) continue;
+        const fatigues = surLeTerrain(e, instant).filter((id) => e.lignes[id] !== 'G' && e.entree[id] === 0 && !(id in e.sortie))
+          .sort((x, y) => etat.joueurs[x].energie - etat.joueurs[y].energie);
+        if (fatigues.length) remplacer(etat, e, fatigues[0], instant, evts);
+      }
+    });
+    const cle = ajout ? `${minute}+${ajout}` : minute;
+    const r = rng(etat.graine, 'match', m.id, 'minute', cle);
+    equipes.forEach((e, k) => {
+      const l = k === 0 ? ld : le;
+      if (minute <= 90) {
+        for (const id of surLeTerrain(e, instant)) {
+          if (blesses.has(id) || e.entree[id] !== 0 || !r.chance(probaBlessureMatch(etat, etat.joueurs[id], 90) * parMinute)) continue;
+          blesses.add(id);
+          evts.push({ minute: instant, type: 'blessure', club: e.club.id, joueur: id });
+          remplacer(etat, e, id, instant, evts);
         }
-      });
-      const r = rng(etat.graine, 'match', m.id, 'minute', minute);
-      equipes.forEach((e, k) => {
-        const l = k === 0 ? ld : le;
-        if (minute < 90) {
-          for (const id of surLeTerrain(e, minute)) {
-            if (blesses.has(id) || e.entree[id] !== 0 || !r.chance(probaBlessureMatch(etat, etat.joueurs[id], 90) / 90)) continue;
-            blesses.add(id);
-            evts.push({ minute, type: 'blessure', club: e.club.id, joueur: id });
-            remplacer(etat, e, id, minute, evts);
-          }
+      }
+      if (r.chance(l * parMinute)) {
+        const buteur = choisirJoueur(etat, r, e, instant, MATCH.poidsButeur, 'TIR');
+        if (buteur) {
+          const passeur = r.chance(MATCH.partPasse) ? choisirJoueur(etat, r, e, instant, MATCH.poidsPasseur, 'PAS', buteur) : undefined;
+          evts.push({ minute: instant, type: 'but', club: e.club.id, joueur: buteur, passeur });
+          buts[k]++;
         }
-        if (r.chance(l / 90)) {
-          const buteur = choisirJoueur(etat, r, e, minute, MATCH.poidsButeur, 'TIR');
-          if (buteur) {
-            const passeur = r.chance(MATCH.partPasse) ? choisirJoueur(etat, r, e, minute, MATCH.poidsPasseur, 'PAS', buteur) : undefined;
-            evts.push({ minute, type: 'but', club: e.club.id, joueur: buteur, passeur });
-            buts[k]++;
-          }
-        }
-        if (minute <= 90 && r.chance((l * 1.6) / 90)) {
-          const joueur = choisirJoueur(etat, r, e, minute, MATCH.poidsButeur, 'TIR');
-          if (joueur) evts.push({ minute, type: r.choisir(['occasion', 'arret', 'arret', 'poteau'] as const), club: e.club.id, joueur });
-        }
-      });
-      discipline(minute);
-    }
+      }
+      if (minute <= 90 && r.chance(l * 1.6 * parMinute)) {
+        const joueur = choisirJoueur(etat, r, e, instant, MATCH.poidsButeur, 'TIR');
+        if (joueur) evts.push({ minute: instant, type: r.choisir(['occasion', 'arret', 'arret', 'poteau'] as const), club: e.club.id, joueur });
+      }
+    });
+    discipline(instant, cle);
+    // les événements de cette minute affichent la minute (et le temps additionnel), pas l'instant interne
+    for (let i = debut; i < evts.length; i++) { evts[i].minute = minute; if (ajout) evts[i].ajout = ajout; }
   };
 
-  jouer(1, 90);
+  /** Une période (minutes `de` à `a`), puis son temps additionnel, décidé d'après ses arrêts de jeu. */
+  const ajouts: number[] = [];
+  const jouerPeriode = (periode: number, de: number, a: number) => {
+    const debut = evts.length;
+    for (let minute = de; minute <= a; minute++) jouerMinute(minute, 0);
+    const n = tempsAdditionnel(rng(etat.graine, 'match', m.id, 'ajout', periode), periode, evts.slice(debut));
+    ajouts.push(n);
+    for (let k = 1; k <= n; k++) jouerMinute(a, k);
+  };
+
+  jouerPeriode(0, 1, 45);
+  jouerPeriode(1, 46, 90);
   let dureeMatch = 90;
   m.prolongation = false; m.tab = null;
   if (m.elimination) {
     const [ca, cb] = cumulAller(etat, m);
     if (buts[0] + ca === buts[1] + cb) {
       m.prolongation = true; dureeMatch = 120;
-      jouer(91, 120);
-      if (buts[0] + ca === buts[1] + cb) m.tab = tirsAuBut(etat, rng(etat.graine, 'match', m.id, 'tab'), dom, ext, evts);
+      jouerPeriode(2, 91, 105);
+      jouerPeriode(3, 106, 120);
+      if (buts[0] + ca === buts[1] + cb) m.tab = tirsAuBut(etat, rng(etat.graine, 'match', m.id, 'tab'), dom, ext, evts, dernier);
     }
   }
+  m.tempsAdditionnel = ajouts;
   const [bd, be] = buts;
   m.score = [bd, be];
-  m.evenements = evts.sort((a, b) => a.minute - b.minute);
+  m.evenements = evts.sort((a, b) => instantEvenement(a) - instantEvenement(b));
   m.joue = true;
 
   // Notes, statistiques et état des joueurs.
@@ -371,9 +431,11 @@ function appliquerApresMatch(etat: EtatJeu, r: Rng, m: Match, e: Equipe, bp: num
     if (ev.passeur) passes[ev.passeur] = (passes[ev.passeur] ?? 0) + 1;
   }
   const fatigueStyle = STYLES[e.club.tactique.style].fatigue;
+  // minutes jouées sur 90 (ou 120) : le temps additionnel ne compte pas en plus, comme dans les statistiques officielles
+  const minutesJouees = (id: JoueurId) => Math.max(1, Math.round(Math.min(duree, e.sortie[id] ?? duree) - Math.min(duree, e.entree[id])));
   for (const id of ids) {
     const j = etat.joueurs[id];
-    const minutes = Math.max(1, (e.sortie[id] ?? duree) - e.entree[id]);
+    const minutes = minutesJouees(id);
     const l = e.lignes[id];
     let note = 6.3 + 0.4 * resultat + 0.9 * (buts[id] ?? 0) + 0.5 * (passes[id] ?? 0) + (j.note - moyenneEquipe) / 20 + r.normal(0, 0.4);
     for (const ev of m.evenements) {
@@ -400,7 +462,7 @@ function appliquerApresMatch(etat: EtatJeu, r: Rng, m: Match, e: Equipe, bp: num
   for (const id of e.club.effectif) {
     const j = etat.joueurs[id];
     if (!j) continue;
-    const minutes = joues.has(id) ? Math.max(1, (e.sortie[id] ?? duree) - e.entree[id]) : 0;
+    const minutes = joues.has(id) ? minutesJouees(id) : 0;
     const blesse = j.blessure && j.blessure.jusqua > etat.jour;
     if (!blesse) j.tempsJeu = j.tempsJeu * 0.88 + 0.12 * Math.min(1, minutes / 90);
     j.moral = borner(j.moral + 2 * resultat + (joues.has(id) ? 0.5 : 0) - (!joues.has(id) && !blesse && j.note >= seuilTitulaire ? 1.5 : 0), 5, 100);

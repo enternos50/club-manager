@@ -6,9 +6,9 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Ambulance, ChartColumn, Check, CircleDot, ClipboardList, FastForward, Pause, Play, RefreshCw, Scale, Shield, Swords, Volume2, VolumeX } from 'lucide-preact';
 import type { ComponentChildren } from 'preact';
-import { ordonnerOnze, type EtatJeu, type Formation, type Match, type Style } from '@club-manager/engine';
+import { instantEvenement, libelleInstant, libelleMinute, ordonnerOnze, type EtatJeu, type Formation, type Match, type Style } from '@club-manager/engine';
 import {
-  BALLE, ballonA, cumulerStats, DT, joueursA, LARGEUR, LONGUEUR, MI_TEMPS, noteDirect, onzeA, scenarioDe, SEC_PAR_MINUTE, sensAttaque, sortantsA, texteA,
+  BALLE, ballonA, cumulerStats, DT, instantA, instantIntervention, joueursA, LARGEUR, LONGUEUR, noteDirect, onzeA, scenarioDe, SEC_PAR_MINUTE, sensAttaque, sortantsA, texteA,
   type CumulJoueur, type Scenario,
 } from './scenario';
 import { basculerSons, son, sonsActifs } from '../ui/sons';
@@ -33,7 +33,8 @@ const claire = (hex: string) => { const [r, g, b] = rgb(hex); return r * 0.299 +
 /** Sons du match, déduits de la chronologie du scénario (coups de sifflet, buts, occasions, cartons). */
 export interface EvenementSon { t: number; k: 'long' | 'court' | 'triple' | 'but' | 'ooh' | 'murmure' }
 export function evenementsSons(s: Scenario): EvenementSon[] {
-  const l: EvenementSon[] = [{ t: 0, k: 'long' }, { t: MI_TEMPS, k: 'long' }, { t: s.duree, k: 'triple' }];
+  // coup d'envoi, fin de chaque période (temps additionnel compris), coup de sifflet final
+  const l: EvenementSon[] = [{ t: 0, k: 'long' }, ...s.periodes.slice(0, -1).map((p) => ({ t: p.fin, k: 'long' as const })), { t: s.duree, k: 'triple' }];
   for (const b of s.buts) l.push({ t: b.t, k: 'but' });
   for (const c of s.chances) if (c.type !== 'but') l.push({ t: c.t + 0.5, k: 'ooh' });
   for (const x of s.sifflets) l.push({ t: x, k: 'court' });
@@ -89,7 +90,7 @@ function domination(s: Scenario): number[] {
     for (let i = Math.floor(t0 / DT); i < Math.min(s.n - 1, Math.floor((t0 + tranche) / DT)); i++) {
       if (s.poss[i] === 0) p0++; else p1++;
       const x = s.bx[i] / LONGUEUR;
-      terr += (sensAttaque(0, i * DT) === 1 ? x : 1 - x) - 0.5;
+      terr += (sensAttaque(s, 0, i * DT) === 1 ? x : 1 - x) - 0.5;
       n++;
     }
     const possession = (p0 - p1) / Math.max(1, p0 + p1);
@@ -143,6 +144,8 @@ export function Match2D({ etat, m, titre, monClub, modifiable, onMinute, onPasse
   reglages.current = { vitesse, arret: pause || miTemps || panneau || presentation, stats: panneauStats, presentation };
   const couleurs = useMemo(() => maillots(s), [s]);
   const dom = useMemo(() => domination(s), [s]);
+  /** fin de la 1re mi-temps (temps additionnel compris) : pause de la mi-temps */
+  const miT = s.periodes[0].fin;
 
   useEffect(() => {
     let id = 0;
@@ -156,11 +159,11 @@ export function Match2D({ etat, m, titre, monClub, modifiable, onMinute, onPasse
       const dts = arret ? 0 : dt * ALLURE[v];
       if (a.t < s.duree) {
         a.t = Math.min(s.duree, a.t + dts);
-        if (!a.miTempsFaite && a.t >= MI_TEMPS) { a.t = MI_TEMPS; a.miTempsFaite = true; setMiTemps(true); garderReprise(cleReprise, { t: a.t, miTempsFaite: true, enMiTemps: true }); }
+        if (!a.miTempsFaite && a.t >= miT) { a.t = miT; a.miTempsFaite = true; setMiTemps(true); garderReprise(cleReprise, { t: a.t, miTempsFaite: true, enMiTemps: true }); }
       }
-      const mn = Math.floor(a.t / SEC_PAR_MINUTE);
+      const mn = instantA(s, a.t);
       if (mn !== a.minute) {
-        garderReprise(cleReprise, { t: a.t, miTempsFaite: a.miTempsFaite, enMiTemps: a.t === MI_TEMPS && a.miTempsFaite });
+        garderReprise(cleReprise, { t: a.t, miTempsFaite: a.miTempsFaite, enMiTemps: a.t === miT && a.miTempsFaite });
         a.minute = mn; setMinute(mn); onMinute(a.t >= s.duree ? 999 : mn); }
       // sons : événements passés depuis la dernière image, puis rumeur du public (réglée 4 fois par seconde)
       if (dts > 0) jouerSons(evsSons, a.sonT, a.t);
@@ -186,16 +189,15 @@ export function Match2D({ etat, m, titre, monClub, modifiable, onMinute, onPasse
 
   const t = anim.current.t;
   const score = [0, 1].map((e) => s.buts.filter((b) => b.t <= t && b.equipe === e).length);
-  const fin = m.prolongation || m.tab ? 120 : 90;
   const monCote: 0 | 1 | null = monClub === m.dom ? 0 : monClub === m.ext ? 1 : null;
-  const peutChanger = modifiable && monCote !== null && minute < fin - 3;
+  const peutChanger = modifiable && monCote !== null && t < s.duree - 3 * SEC_PAR_MINUTE;
   // un but n'apparaît qu'une fois le ballon au fond (le tir en 2D peut arriver quelques secondes après la minute du moteur)
   const vus = [0, 0];
   const faits = m.evenements.filter((ev) => {
     if (ev.type === 'but') { const e = ev.club === m.dom ? 0 : 1; if (vus[e] >= score[e]) return false; vus[e]++; return true; }
     // le changement n'est annoncé qu'une fois fait, à l'arrêt de jeu
     if (ev.type === 'remplacement') return s.changements.some((c) => c.entre === ev.joueur && c.t <= t);
-    return ev.minute <= minute && (ev.type === 'blessure' || ev.type === 'jaune' || ev.type === 'rouge' || (ev.type === 'penalty' && !ev.reussi));
+    return instantEvenement(ev) <= minute && (ev.type === 'blessure' || ev.type === 'jaune' || ev.type === 'rouge' || (ev.type === 'penalty' && !ev.reussi));
   }).slice(-4).reverse();
   const nom = (id?: string) => (id ? etat.joueurs[id]?.nom ?? '?' : '');
   const ICONE: Record<string, ComponentChildren> = {
@@ -220,7 +222,7 @@ export function Match2D({ etat, m, titre, monClub, modifiable, onMinute, onPasse
       <div class="m2d-haut">
         <p class="m2d-titre">{titre}</p>
         <div class="m2d-score">
-          <span class="m2d-chrono">{Math.min(minute, fin)}'</span>
+          <span class="m2d-chrono">{libelleInstant(minute)}</span>
           {equipe(0)}
           <span class="m2d-buts">{score[0]} - {score[1]}</span>
           {equipe(1)}
@@ -238,7 +240,7 @@ export function Match2D({ etat, m, titre, monClub, modifiable, onMinute, onPasse
                   <p class="score-gros">{score[0]} - {score[1]}</p>
                   <div class="boutons">
                     {peutChanger && <button class="secondaire" onClick={() => setPanneau(true)}><ClipboardList size={18} /> Tactique</button>}
-                    <button class="jaune" onClick={() => { son.sifflet('long'); setMiTemps(false); garderReprise(cleReprise, { t: MI_TEMPS, miTempsFaite: true, enMiTemps: false }); }}><Play size={18} /> Reprendre</button>
+                    <button class="jaune" onClick={() => { son.sifflet('long'); setMiTemps(false); garderReprise(cleReprise, { t: miT, miTempsFaite: true, enMiTemps: false }); }}><Play size={18} /> Reprendre</button>
                   </div>
                 </div>
               </div>
@@ -252,18 +254,20 @@ export function Match2D({ etat, m, titre, monClub, modifiable, onMinute, onPasse
           fermer={() => setPanneau(false)}
           valider={(f, st, ids) => {
             setPanneau(false);
-            onIntervenir({ minute: Math.min(fin, minute + 2), formation: f, style: st, titulaires: ordonnerOnze(etat, ids, f) });
+            onIntervenir({ minute: instantIntervention(s, t), formation: f, style: st, titulaires: ordonnerOnze(etat, ids, f) });
           }} />
       )}
 
       <div class="m2d-domination" title="Domination du match">
         {dom.map((v, i) => {
-          const visible = i * 5 < minute;
-          const butsTranche = m.evenements.filter((ev) => ev.type === 'but' && ev.minute > i * 5 && ev.minute <= i * 5 + 5 && ev.minute <= minute);
+          // tranches de 5 minutes de jeu, temps additionnel compris
+          const tranche = 5 * SEC_PAR_MINUTE;
+          const visible = i * tranche < t;
+          const butsTranche = s.buts.filter((b) => b.t >= i * tranche && b.t < (i + 1) * tranche && b.t <= t);
           return (
             <div key={i} class="m2d-tranche">
-              <div class="haut">{visible && v > 0 && <i style={{ height: `${v * 100}%`, background: couleurs[0][0] }} />}{butsTranche.some((b) => b.club === m.dom) && <b><CircleDot size={10} /></b>}</div>
-              <div class="bas">{visible && v < 0 && <i style={{ height: `${-v * 100}%`, background: couleurs[1][0] }} />}{butsTranche.some((b) => b.club === m.ext) && <b><CircleDot size={10} /></b>}</div>
+              <div class="haut">{visible && v > 0 && <i style={{ height: `${v * 100}%`, background: couleurs[0][0] }} />}{butsTranche.some((b) => b.equipe === 0) && <b><CircleDot size={10} /></b>}</div>
+              <div class="bas">{visible && v < 0 && <i style={{ height: `${-v * 100}%`, background: couleurs[1][0] }} />}{butsTranche.some((b) => b.equipe === 1) && <b><CircleDot size={10} /></b>}</div>
             </div>
           );
         })}
@@ -273,7 +277,7 @@ export function Match2D({ etat, m, titre, monClub, modifiable, onMinute, onPasse
         <div class="m2d-faits">
           <span class="m2d-texte">{texte}</span>
           {faits.map((ev, i) => (
-            <span key={i} class={`m2d-fait ${ev.club === m.dom ? 'dom' : 'ext'}`} style={{ borderLeftColor: couleurs[ev.club === m.dom ? 0 : 1][0] }}>{ev.minute}' {ICONE[ev.type]} {nom(ev.joueur)}{ev.type === 'penalty' ? ' (penalty raté)' : ev.penalty ? ' (pen.)' : ev.secondeJaune ? ' (2e jaune)' : ''}</span>
+            <span key={i} class={`m2d-fait ${ev.club === m.dom ? 'dom' : 'ext'}`} style={{ borderLeftColor: couleurs[ev.club === m.dom ? 0 : 1][0] }}>{libelleMinute(ev)} {ICONE[ev.type]} {nom(ev.joueur)}{ev.type === 'penalty' ? ' (penalty raté)' : ev.penalty ? ' (pen.)' : ev.secondeJaune ? ' (2e jaune)' : ''}</span>
           ))}
         </div>
         <div class="m2d-barre">
@@ -300,17 +304,17 @@ function PanneauTactique({ etat, m, s, cote, t, fermer, valider }: {
 }) {
   const club = s.equipes[cote].club;
   const { ids: surPelouse, d } = onzeA(s, cote, t);
-  const minuteAct = Math.floor(t / SEC_PAR_MINUTE);
-  const dernier = (m.interventions ?? []).filter((iv) => iv.club === club.id && iv.minute <= minuteAct + 2).pop();
+  const minuteAct = instantA(s, t);
+  const dernier = (m.interventions ?? []).filter((iv) => iv.club === club.id && iv.minute <= instantIntervention(s, t)).pop();
   // un changement déjà décidé mais pas encore fait (on attend l'arrêt de jeu) compte comme fait
   const presents = m.evenements
-    .filter((ev) => ev.type === 'remplacement' && ev.club === club.id && ev.minute <= minuteAct)
+    .filter((ev) => ev.type === 'remplacement' && ev.club === club.id && instantEvenement(ev) <= minuteAct)
     .reduce((l, ev) => l.map((id) => (id === ev.remplace ? ev.joueur! : id)), surPelouse);
   const [formation, setFormation] = useState<Formation>(dernier?.formation ?? club.tactique.formation);
   const [style, setStyle] = useState<Style>(dernier?.style ?? club.tactique.style);
   const [terrain, setTerrain] = useState<string[]>(presents);
   const [choisi, setChoisi] = useState<string | null>(null);
-  const passes = m.evenements.filter((ev) => ev.type === 'remplacement' && ev.club === club.id && ev.minute <= minuteAct);
+  const passes = m.evenements.filter((ev) => ev.type === 'remplacement' && ev.club === club.id && instantEvenement(ev) <= minuteAct);
   const dejaUtilises = new Set([...presents, ...passes.map((ev) => ev.joueur!), ...passes.map((ev) => ev.remplace!)]);
   const banc = club.tactique.remplacants.filter((id) => !dejaUtilises.has(id) && !terrain.includes(id) && etat.joueurs[id]);
   const nouveaux = terrain.filter((id) => !presents.includes(id)).length;

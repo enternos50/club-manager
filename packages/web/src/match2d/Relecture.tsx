@@ -4,10 +4,10 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-preact';
-import type { EtatJeu, EvenementMatch, Match } from '@club-manager/engine';
+import { instantEvenement, libelleMinute, type EtatJeu, type EvenementMatch, type Match } from '@club-manager/engine';
 import { Modale } from '../ui/commun';
 import { basculerSons, son, sonsActifs } from '../ui/sons';
-import { scenarioDe, SEC_PAR_MINUTE } from './scenario';
+import { scenarioDe, tempsDeInstant } from './scenario';
 import { dessiner, evenementsSons, intensiteAmbiance, jouerSons, maillots } from './Match2D';
 
 const AVANT = 8;
@@ -27,7 +27,7 @@ export function Relecture({ etat, m, ev, fermer }: { etat: EtatJeu; m: Match; ev
   // le but de la scène correspondant à l'événement du moteur : même équipe, même buteur, le plus proche de sa minute
   const but = useMemo(() => {
     const equipe = ev.club === m.dom ? 0 : 1;
-    const tm = (ev.minute - 0.5) * SEC_PAR_MINUTE;
+    const tm = tempsDeInstant(s.periodes, instantEvenement(ev));
     const memes = s.buts.filter((b) => b.equipe === equipe);
     const avecButeur = memes.filter((b) => b.id === ev.joueur);
     const liste = avecButeur.length ? avecButeur : memes;
@@ -65,7 +65,7 @@ export function Relecture({ etat, m, ev, fermer }: { etat: EtatJeu; m: Match; ev
   const passeur = ev.passeur ? nom(ev.passeur) : '';
 
   return (
-    <Modale titre={`Revoir le but · ${ev.minute}'`} fermer={fermer} large>
+    <Modale titre={`Revoir le but · ${libelleMinute(ev)}`} fermer={fermer} large>
       {!but ? <p class="muet">Ce but ne peut pas être rejoué.</p> : (
         <div class="replay">
           <div class="replay-infos">

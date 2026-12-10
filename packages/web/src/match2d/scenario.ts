@@ -9,13 +9,73 @@
  *
  * Unités : terrain de 105 × 68 m (lignes à 2 m du bord) ; temps en secondes réelles (4 min par mi-temps).
  */
-import { attribut, decrireBlessure, type Club, type EtatJeu, type EvenementMatch, type Joueur, type Ligne, type Match } from '@club-manager/engine';
+import { attribut, decrireBlessure, instantEvenement, instantMatch, type Club, type EtatJeu, type EvenementMatch, type Joueur, type Ligne, type Match } from '@club-manager/engine';
 
 export const LONGUEUR = 105;
 export const LARGEUR = 68;
 /** Secondes réelles par minute de match : 4 minutes réelles pour 45 minutes. */
 export const SEC_PAR_MINUTE = 240 / 45;
-export const MI_TEMPS = 45 * SEC_PAR_MINUTE;
+
+/** Une période à l'écran (mi-temps ou prolongation), de `debut` à `fin` en secondes, temps additionnel compris. */
+export interface Periode {
+  debut: number; fin: number;
+  /** minute de départ (0, 45, 90, 105), durée réglementaire (45 ou 15) et minutes de temps additionnel */
+  base: number; duree: number; ajout: number;
+}
+
+/** Périodes d'un match joué : deux mi-temps, plus les prolongations éventuelles, avec leur temps additionnel. */
+export function periodesDe(m: Match): Periode[] {
+  const REGLEMENT: [number, number][] = [[0, 45], [45, 45], [90, 15], [105, 15]];
+  const n = m.prolongation || m.tab ? 4 : 2;
+  const res: Periode[] = [];
+  let t = 0;
+  for (let p = 0; p < n; p++) {
+    const [base, duree] = REGLEMENT[p];
+    const ajout = m.tempsAdditionnel?.[p] ?? 0;
+    const fin = t + (duree + ajout) * SEC_PAR_MINUTE;
+    res.push({ debut: t, fin, base, duree, ajout });
+    t = fin;
+  }
+  return res;
+}
+
+/** Période en cours à l'instant t (la fin d'une période lui appartient encore). */
+function periodeA(per: Periode[], t: number): Periode {
+  return per.find((p) => t <= p.fin) ?? per[per.length - 1];
+}
+
+/** Ce qu'affiche le chronomètre à l'instant t : minutes écoulées, « 45+2 » s'écrit 45,02. */
+export function instantA(s: Scenario, t: number): number {
+  const P = periodeA(s.periodes, t);
+  const k = Math.floor(Math.max(0, t - P.debut) / SEC_PAR_MINUTE + 1e-9);
+  return k <= P.duree ? P.base + k : instantMatch(P.base + P.duree, Math.min(k, P.duree + P.ajout) - P.duree);
+}
+
+/** Minute du moteur qui se joue à l'instant t (la minute en cours, 1 de plus que le chronomètre). */
+export function instantMoteurA(s: Scenario, t: number): number {
+  const P = periodeA(s.periodes, t);
+  const k = Math.floor(Math.max(0, t - P.debut) / SEC_PAR_MINUTE + 1e-9) + 1;
+  if (k <= P.duree) return P.base + k;
+  return instantMatch(P.base + P.duree, Math.min(k - P.duree, P.ajout));
+}
+
+/** Minute du moteur où appliquer un changement décidé à l'instant t : environ une minute plus tard (à la reprise après la pause). */
+export function instantIntervention(s: Scenario, t: number): number {
+  const P = periodeA(s.periodes, t);
+  const k = s.periodes.indexOf(P);
+  const t2 = t + SEC_PAR_MINUTE;
+  if (t2 >= P.fin && k + 1 < s.periodes.length) return s.periodes[k + 1].base + 1;
+  return instantMoteurA(s, Math.min(t2, P.fin - 0.01));
+}
+
+/** Instant de la scène (secondes) où se joue une minute du moteur (45,02 = 2e minute de temps additionnel). */
+export function tempsDeInstant(per: Periode[], instant: number): number {
+  const minute = Math.floor(instant + 1e-6);
+  const ajout = Math.round((instant - minute) * 100);
+  const P = per.find((p) => minute <= p.base + p.duree) ?? per[per.length - 1];
+  const ecoule = ajout > 0 ? P.duree + Math.min(ajout, Math.max(1, P.ajout)) : Math.min(minute, P.base + P.duree) - P.base;
+  return P.debut + (ecoule - 0.5) * SEC_PAR_MINUTE;
+}
 /** Pas de la simulation (secondes). */
 export const DT = 0.1;
 /** secondes pendant lesquelles un blessé reste au sol avant d'être remplacé */
@@ -84,6 +144,8 @@ export interface Scenario {
   initiales: Record<string, string>;
   /** table des identifiants (les index des tableaux ci-dessous y renvoient) */
   ids: string[];
+  /** mi-temps (et prolongations) avec leur temps additionnel */
+  periodes: Periode[];
   /** nombre de pas enregistrés */
   n: number;
   /** positions des joueurs par équipe : pas × 11 postes × (x, y), dans l'ordre de `onzeA` à cet instant */
@@ -179,9 +241,9 @@ export function onzeA(s: Scenario, e: 0 | 1, t: number): { ids: string[]; d: Dis
 }
 
 /** Sens d'attaque : domicile vers la droite en 1re mi-temps (et en 1re période de prolongation). */
-export function sensAttaque(equipe: 0 | 1, t: number): 1 | -1 {
-  const periode = t < MI_TEMPS ? 0 : t < 2 * MI_TEMPS ? 1 : t < 2 * MI_TEMPS + 15 * SEC_PAR_MINUTE ? 0 : 1;
-  const domDroite = periode === 0;
+export function sensAttaque(s: { periodes: Periode[] }, equipe: 0 | 1, t: number): 1 | -1 {
+  const k = s.periodes.findIndex((p) => t < p.fin);
+  const domDroite = (k < 0 ? s.periodes.length - 1 : k) % 2 === 0;
   return (equipe === 0) === domDroite ? 1 : -1;
 }
 
@@ -274,8 +336,13 @@ const initiale = (nom: string) => {
 export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   const r = hasard(`match2d-${m.id}`);
   const idx = (club: string): 0 | 1 => (club === m.dom ? 0 : 1);
-  const finMatch = (m.prolongation || m.tab ? 120 : 90) * SEC_PAR_MINUTE;
-  const tDe = (minute: number) => Math.min(finMatch - 1, Math.max(3, (Math.min(minute, 120) - 0.5) * SEC_PAR_MINUTE));
+  // mi-temps (et prolongations) avec leur temps additionnel : la scène dure ce que le match a duré
+  const decoupage = periodesDe(m);
+  const finMatch = decoupage[decoupage.length - 1].fin;
+  /** instant du moteur (45,02 en temps additionnel) → seconde de la scène */
+  const tDe = (instant: number) => Math.min(finMatch - 1, Math.max(3, tempsDeInstant(decoupage, instant)));
+  /** seconde de la scène où se joue un événement du moteur */
+  const tEv = (ev: EvenementMatch) => tDe(instantEvenement(ev));
   const equipes: [EquipeScene, EquipeScene] = [preparerEquipe(etat, m, 'dom', tDe), preparerEquipe(etat, m, 'ext', tDe)];
 
   // force relative des équipes (possession, duels) d'après les cotes d'avant-match
@@ -286,16 +353,16 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   // les remplacements attendent un arrêt de jeu : `t` reste infini tant qu'ils ne sont pas faits
   const attente: { prevu: number; entrants: string[]; sort?: string; appliquer: (t: number) => void }[] = [];
   /** Un entrant qui marque, passe ou commet une faute juste après doit être sur le terrain avant l'action. */
-  const prevuPour = (minute: number, entrants: string[]) => {
-    const actes = m.evenements.filter((x) => x.type !== 'remplacement' && x.minute >= minute && x.minute <= minute + 2
+  const prevuPour = (tm: number, entrants: string[]) => {
+    const actes = m.evenements.filter((x) => x.type !== 'remplacement' && tEv(x) >= tm - 0.5 * SEC_PAR_MINUTE && tEv(x) <= tm + 2.5 * SEC_PAR_MINUTE
       && entrants.some((id) => x.joueur === id || x.passeur === id || x.fautif === id));
-    return actes.length ? Math.min(tDe(minute) - 4, tDe(actes[0].minute) - 18) : tDe(minute) - 4;
+    return actes.length ? Math.min(tm - 4, tEv(actes[0]) - 18) : tm - 4;
   };
   const faits: Fait[] = [];
-  const changements = m.evenements.filter((e) => e.type === 'remplacement').map((e) => ({ t: Infinity, minute: e.minute, equipe: idx(e.club), entre: e.joueur!, sort: e.remplace! }));
+  const changements = m.evenements.filter((e) => e.type === 'remplacement').map((e) => ({ t: Infinity, tm: tEv(e), equipe: idx(e.club), entre: e.joueur!, sort: e.remplace! }));
   for (const c of changements) {
     attente.push({
-      prevu: prevuPour(c.minute, [c.entre]), entrants: [c.entre], sort: c.sort,
+      prevu: prevuPour(c.tm, [c.entre]), entrants: [c.entre], sort: c.sort,
       appliquer: (t) => {
         c.t = t;
         bandeau(`CHANGEMENT · ${nom(c.entre)} remplace ${nom(c.sort)}`);
@@ -310,24 +377,28 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
       const entrants = ph[k].titulaires.filter((id) => !ph[k - 1].titulaires.includes(id));
       if (!entrants.length) continue;
       const p = ph[k];
-      const prevu = prevuPour(Math.round(p.t / SEC_PAR_MINUTE + 0.5), entrants);
+      const prevu = prevuPour(p.t, entrants);
       p.t = Infinity;
       attente.push({ prevu, entrants, appliquer: (t) => { p.t = t; } });
     }
   }
   attente.sort((a, b) => a.prevu - b.prevu);
   for (const e of m.evenements) {
-    if (e.type === 'blessure') faits.push({ t: tDe(e.minute), type: e.type, texte: `Blessure : ${etat.joueurs[e.joueur!]?.nom} se blesse${e.libelle ? ` (${decrireBlessure(e.libelle)})` : ''}` });
+    if (e.type === 'blessure') faits.push({ t: tEv(e), type: e.type, texte: `Blessure : ${etat.joueurs[e.joueur!]?.nom} se blesse${e.libelle ? ` (${decrireBlessure(e.libelle)})` : ''}` });
   }
 
   const n = Math.ceil(finMatch / DT) + 3;
   const s: Scenario = {
-    equipes, changements, faits, buts: [], exclusions: [], cartons: [], sifflets: [], soins: [], annonces: [], duree: finMatch, noms: {}, initiales: {}, ids: [], n,
+    equipes, changements, faits, buts: [], exclusions: [], cartons: [], sifflets: [], soins: [], annonces: [], duree: finMatch, noms: {}, initiales: {}, ids: [], periodes: decoupage, n,
     pos: [new Float32Array(n * 22), new Float32Array(n * 22)],
     bx: new Float32Array(n), by: new Float32Array(n), bh: new Float32Array(n), ox: new Float32Array(n), oy: new Float32Array(n),
     etat: new Uint8Array(n), porteur: new Int16Array(n).fill(-1), receveur: new Int16Array(n).fill(-1), poss: new Uint8Array(n),
     textes: [], stats: [], chances: [],
   };
+  // le quatrième arbitre lève son panneau à la fin du temps réglementaire de chaque période
+  for (const p of decoupage) {
+    if (p.ajout > 0) s.annonces.push({ t: p.debut + p.duree * SEC_PAR_MINUTE, texte: `TEMPS ADDITIONNEL · +${p.ajout} MIN`, petit: true });
+  }
   const tousIds = new Set<string>([...(m.compos?.dom ?? []), ...(m.compos?.ext ?? []), ...changements.map((c) => c.entre)]);
   for (const e of [0, 1] as const) for (const ph of equipes[e].phases) for (const id of ph.titulaires) tousIds.add(id);
   for (const id of tousIds) { const nom = etat.joueurs[id]?.nom ?? '?'; s.noms[id] = nom; s.initiales[id] = initiale(nom); }
@@ -343,7 +414,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   // ── état de la simulation ──
   let t = 0;
   let SENS: [1 | -1, 1 | -1] = [1, -1];
-  let finPer = MI_TEMPS;
+  let finPer = decoupage[0].fin;
   let per = -1;
   const tous = new Map<string, SJ>();
   const act: [SJ[], SJ[]] = [[], []];
@@ -1349,12 +1420,12 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   };
 
   // ── périodes et chances du moteur ──
-  const periodes: [number, number, 0 | 1][] = [[0, MI_TEMPS, 0], [MI_TEMPS, 2 * MI_TEMPS, 1]];
-  if (finMatch > 2 * MI_TEMPS) periodes.push([2 * MI_TEMPS, 2 * MI_TEMPS + 15 * SEC_PAR_MINUTE, 0], [2 * MI_TEMPS + 15 * SEC_PAR_MINUTE, finMatch, 1]);
+  // [début, fin, équipe qui engage] de chaque période, temps additionnel compris
+  const periodes: [number, number, 0 | 1][] = decoupage.map((p, k) => [p.debut, p.fin, (k % 2) as 0 | 1]);
   // les buts sur penalty sont joués par la mise en scène du penalty, pas par une occasion ordinaire
   const evts = m.evenements
     .filter((e) => ((e.type === 'but' && !e.penalty) || e.type === 'occasion' || e.type === 'arret' || e.type === 'poteau') && e.minute <= 120)
-    .map((e) => ({ ev: e, te: tDe(e.minute), periode: periodes.findIndex(([a, b]) => tDe(e.minute) >= a && tDe(e.minute) < b) }))
+    .map((e) => ({ ev: e, te: tEv(e), periode: periodes.findIndex(([a, b]) => tEv(e) >= a && tEv(e) < b) }))
     .sort((a, b) => a.te - b.te);
   let ke = 0;
 
@@ -1390,7 +1461,8 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     if (!sc) return;
     const onz = act[sc.e];
     let S = (sc.tireur && estActif(sc.tireur) ? sc.tireur : null) ?? onz.find((x) => x.id === sc!.ev.joueur) ?? null;
-    if (!S) {
+    // un gardien ne va pas tirer au but adverse (anciens matchs) : un joueur de champ prend l'action
+    if (!S || S.gk) {
       const sens = SENS[sc.e];
       S = onz.filter((x) => !x.gk).sort((a, b) => (b.ligne === 'A' ? 1 : 0) - (a.ligne === 'A' ? 1 : 0) || (b.p[0] - a.p[0]) * sens)[0] ?? null;
     }
@@ -1405,7 +1477,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     const pris = new Set<EvenementMatch>();
     const estCarton = (e: EvenementMatch) => e.type === 'jaune' || e.type === 'rouge';
     const ajouter = (ev0: EvenementMatch, e: 0 | 1, fautif: string, cs: EvenementMatch[], penalty: EvenementMatch | null) => {
-      const tm = tDe(ev0.minute);
+      const tm = tEv(ev0);
       const p = Math.max(0, periodes.findIndex(([a, b]) => tm >= a && tm < b));
       const [a, b] = periodes[p];
       // une faute de fin de période est jouée un peu plus tôt, pour avoir le temps d'être vue
@@ -1414,14 +1486,14 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     };
     for (const ev of evC) {
       if (ev.type !== 'penalty' || !ev.fautif) continue;
-      const cs = evC.filter((c) => estCarton(c) && !pris.has(c) && c.minute === ev.minute && c.joueur === ev.fautif);
+      const cs = evC.filter((c) => estCarton(c) && !pris.has(c) && instantEvenement(c) === instantEvenement(ev) && c.joueur === ev.fautif);
       cs.forEach((c) => pris.add(c));
       ajouter(ev, idx(ev.club) === 0 ? 1 : 0, ev.fautif, cs, ev);
     }
     for (const ev of evC) {
       if (!estCarton(ev) || pris.has(ev) || !ev.joueur) continue;
       // un second jaune (jaune puis rouge à la même minute) ne forme qu'une faute
-      const cs = evC.filter((c) => estCarton(c) && !pris.has(c) && c.minute === ev.minute && c.joueur === ev.joueur);
+      const cs = evC.filter((c) => estCarton(c) && !pris.has(c) && instantEvenement(c) === instantEvenement(ev) && c.joueur === ev.joueur);
       cs.forEach((c) => pris.add(c));
       ajouter(ev, idx(ev.club), ev.joueur, cs, null);
     }
@@ -1617,14 +1689,14 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   const blessures = m.evenements.filter((e) => e.type === 'blessure' && e.minute <= 120).map((e) => {
     // si le remplaçant doit jouer très vite, la blessure est montrée plus tôt
     const prevu = attente.find((a) => a.sort === e.joueur)?.prevu ?? Infinity;
-    return { t: Math.min(tDe(e.minute), prevu) - 4, id: e.joueur!, libelle: e.libelle };
+    return { t: Math.min(tEv(e), prevu) - 4, id: e.joueur!, libelle: e.libelle };
   }).sort((a, b) => a.t - b.t);
   let kb = 0, ka = 0;
 
   // ── boucle principale ──
   for (let i = 0; i < n; i++) {
     t = i * DT;
-    SENS = [sensAttaque(0, t), sensAttaque(1, t)];
+    SENS = [sensAttaque(s, 0, t), sensAttaque(s, 1, t)];
     if (kb < blessures.length && t >= blessures[kb].t && !sc && !fl && (mode === M_PORTE || mode === M_LIBRE)) {
       const { id, libelle } = blessures[kb++];
       const B = tous.get(id);
@@ -1646,12 +1718,13 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     const urgent = attente.slice(ka).reduce((dernier, a, k) => (a.entrants.some((id) => requis.includes(id)) ? ka + k : dernier), -1);
     // un blessé n'est remplacé qu'après avoir été vu au sol
     const aSoigner = (id?: string) => !!id && (blessures.slice(kb).some((b) => b.id === id) || s.soins.some((x) => x.id === id && t < x.fin));
-    // un joueur qui doit encore commettre sa faute (carton du moteur) ne sort pas avant
-    const fautifs = new Set(fautes.slice(kf).map((f) => f.fautif).concat(fl && fl.phase === 0 ? [fl.fautif] : []));
+    // un joueur qui doit encore commettre sa faute (carton du moteur) ne sort pas avant, si cette faute précède son changement
+    const doitFauter = (a: { prevu: number; sort?: string }) => !!a.sort && ((fl?.phase === 0 && fl.fautif === a.sort)
+      || fautes.slice(kf).some((f) => f.fautif === a.sort && f.te <= a.prevu + 4 + SEC_PAR_MINUTE));
     // le gardien qui garde le ballon en main laisse le temps de faire un changement qui attend depuis un moment
     const gardienTient = (a: { prevu: number }) => mode === M_PORTE && !!carrier?.gk && t < holdUntil && t >= a.prevu + 10;
     while (ka < attente.length && (ka <= urgent || t >= attente[ka].prevu && (!aSoigner(attente[ka].sort) || t >= finMatch - 1)
-      && (!fautifs.has(attente[ka].sort ?? '') || t >= finMatch - 1)
+      && (!doitFauter(attente[ka]) || t >= finMatch - 1)
       && (mode === M_ARRET && arret?.type !== 'penalty' || gardienTient(attente[ka]) || t >= finMatch - 1))) {
       attente[ka++].appliquer(t);
       if (arret && mode === M_ARRET) arret.t1 = Math.max(arret.t1, t + 1.6);

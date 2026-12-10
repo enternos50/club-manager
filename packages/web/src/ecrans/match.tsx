@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Ambulance, CircleCheck, CircleDot, CircleX, Clapperboard, Goal, RefreshCw, Star } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
-import { coteAvantMatch, decrireBlessure, formaterDate, type EtatJeu, type EvenementMatch, type Match } from '@club-manager/engine';
+import { coteAvantMatch, decrireBlessure, formaterDate, instantEvenement, libelleMinute, type EtatJeu, type EvenementMatch, type Match } from '@club-manager/engine';
 import { intervenir, matchModifiable, MOI, useJeu } from '../jeu/session';
 import { Carte, Ecusson, NoteMatch, nomCompetition, Vide, Division } from '../ui/commun';
 import { pourcent } from '../ui/aides';
@@ -15,7 +15,8 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
   const { etat } = useJeu();
   const e = etat!;
   const m = e.matchs[id];
-  const finale = m ? (m.tab ? 125 : m.prolongation ? 120 : 90) : 90;
+  // le direct dure jusqu'au coup de sifflet final (temps additionnel compris) : le 2D envoie alors 999
+  const finale = 998;
   const [minute, setMinute] = useState(direct ? 0 : 999);
 
   useEffect(() => { setMinute(direct ? 0 : 999); }, [id, direct]);
@@ -24,7 +25,7 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
   if (!m) return <Vide>Match introuvable (les matchs des saisons passées ne sont pas conservés).</Vide>;
   const dom = e.clubs[m.dom], ext = e.clubs[m.ext];
   const enCours = m.joue && minute <= finale;
-  const visibles = m.evenements.filter((ev) => ev.minute <= minute);
+  const visibles = m.evenements.filter((ev) => instantEvenement(ev) <= minute);
   const buts = (club: string) => visibles.filter((ev) => ev.type === 'but' && ev.club === club).length;
   const score = m.joue ? (enCours ? [buts(m.dom), buts(m.ext)] : m.score!) : null;
   const monClub = e.managers[MOI].club;
@@ -106,7 +107,7 @@ const ICONES: Partial<Record<EvenementMatch['type'], LucideIcon>> = { but: Circl
 function Chronologie({ etat, m, evts }: { etat: EtatJeu; m: Match; evts: EvenementMatch[] }) {
   const [revoir, setRevoir] = useState<EvenementMatch | null>(null);
   const nom = (id?: string) => (id ? etat.joueurs[id]?.nom ?? '?' : '');
-  const affiches = evts.filter((ev) => ev.type in ICONES || ev.type === 'jaune' || ev.type === 'rouge' || (ev.type === 'penalty' && !ev.reussi)).sort((a, b) => a.minute - b.minute);
+  const affiches = evts.filter((ev) => ev.type in ICONES || ev.type === 'jaune' || ev.type === 'rouge' || (ev.type === 'penalty' && !ev.reussi)).sort((a, b) => instantEvenement(a) - instantEvenement(b));
   const tab = evts.filter((ev) => ev.type === 'tab');
   if (!affiches.length && !tab.length) return <p class="muet">Rien à signaler pour l'instant.</p>;
   return (
@@ -114,7 +115,7 @@ function Chronologie({ etat, m, evts }: { etat: EtatJeu; m: Match; evts: Eveneme
       <ul class="chronologie">
         {affiches.map((ev, i) => (
           <li key={i} class={ev.club === m.dom ? 'gauche' : 'droite'}>
-            <span class="min">{ev.minute}'</span>
+            <span class="min">{libelleMinute(ev)}</span>
             <span>{ev.type === 'jaune' || ev.type === 'rouge' ? <i class={`carton ${ev.type}`} /> : ev.type === 'penalty' ? <CircleX size={16} class="ic rouge" /> : (() => { const I = ICONES[ev.type]!; return <I size={16} class="ic" />; })()} {ev.type === 'remplacement'
               ? <>{nom(ev.joueur)} <small class="muet">remplace {nom(ev.remplace)}</small></>
               : ev.type === 'but' ? <><strong>{nom(ev.joueur)}</strong>{ev.penalty ? <small class="muet"> (penalty)</small> : ev.passeur && <small class="muet"> (passe de {nom(ev.passeur)})</small>}</>

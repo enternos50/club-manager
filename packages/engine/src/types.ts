@@ -238,7 +238,10 @@ export interface JeuneAcademie {
 export type TypeEvenementMatch = 'but' | 'occasion' | 'arret' | 'poteau' | 'blessure' | 'remplacement' | 'tab' | 'jaune' | 'rouge' | 'penalty';
 
 export interface EvenementMatch {
+  /** minute affichée ; pendant le temps additionnel, celle de la fin de période (45, 90, 105, 120) */
   minute: number;
+  /** minute de temps additionnel (« 90+3 » : minute 90, ajout 3), absent sinon */
+  ajout?: number;
   type: TypeEvenementMatch;
   club: ClubId;
   joueur?: JoueurId;
@@ -277,10 +280,13 @@ export interface Match {
   cotes: [number, number, number] | null; // V/N/D vues du domicile
   /** changements faits en direct par un manager humain (tactique, remplacements) */
   interventions?: Intervention[];
+  /** minutes de temps additionnel de chaque période (2, ou 4 avec la prolongation) ; absent sur les anciens matchs */
+  tempsAdditionnel?: number[];
 }
 
 /** Changement fait en direct : à partir de `minute`, le club joue avec ces onze, cette formation et ce style. */
 export interface Intervention {
+  /** instant du match (voir `instantMatch` : 90+3 s'écrit 90,03) */
   minute: number;
   club: ClubId;
   formation: Formation;

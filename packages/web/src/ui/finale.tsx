@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import { CircleDot, Medal, Star } from 'lucide-preact';
-import { libelleSaison, type Club, type EtatJeu, type Match } from '@club-manager/engine';
+import { instantEvenement, libelleMinute, libelleSaison, type Club, type EtatJeu, type Match } from '@club-manager/engine';
 import { MOI, rafraichir } from '../jeu/session';
 import { Buste, apparence } from './buste';
 import { Ecusson, nomCompetition } from './commun';
@@ -131,7 +131,7 @@ function EcranResultat({ etat, m, club }: { etat: EtatJeu; m: Match; club: Club 
     return () => window.removeEventListener('keydown', touche);
   }, []);
 
-  const buteurs = (id: string) => m.evenements.filter((ev) => ev.type === 'but' && ev.club === id).sort((a, b) => a.minute - b.minute);
+  const buteurs = (id: string) => m.evenements.filter((ev) => ev.type === 'but' && ev.club === id).sort((a, b) => instantEvenement(a) - instantEvenement(b));
   const score = (
     <div class="fin-score">
       <span class="fin-camp-mini"><Ecusson club={etat.clubs[m.dom]} taille={40} /><strong>{etat.clubs[m.dom].nom}</strong></span>
@@ -161,7 +161,7 @@ function EcranResultat({ etat, m, club }: { etat: EtatJeu; m: Match; club: Club 
         <div class="fin-buteurs">
           {[m.dom, m.ext].map((id) => (
             <ul key={id}>
-              {buteurs(id).map((ev, i) => <li key={i}><CircleDot size={12} class="ic" /> {etat.joueurs[ev.joueur!]?.nom ?? '?'} {ev.minute}'{ev.penalty ? ' (pen.)' : ''}</li>)}
+              {buteurs(id).map((ev, i) => <li key={i}><CircleDot size={12} class="ic" /> {etat.joueurs[ev.joueur!]?.nom ?? '?'} {libelleMinute(ev)}{ev.penalty ? ' (pen.)' : ''}</li>)}
             </ul>
           ))}
         </div>

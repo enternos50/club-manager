@@ -10,7 +10,7 @@ export { messagesPour, messagesADecider, nbNonLus, CATEGORIES_BOITE } from './bo
 export { actualitesPour, fichePour, offresPour } from './vues';
 export { estimation, projection } from './joueurs/recrutement';
 export { compoAuto, forceEquipe, forceReference, lignesDesTitulaires, noteEffective, ordonnerOnze } from './club/compo';
-export { cotes, lambdas, simulerMatch } from './match/simulation';
+export { cotes, instantEvenement, instantMatch, lambdas, libelleInstant, libelleMinute, simulerMatch } from './match/simulation';
 export { CHAMPIONNATS, COUPES_NATIONALES, COUPES_EUROPE } from './competitions/creation';
 export { formaterDate, libelleSaison, mercatoOuvert, dateDe, jourDe } from './dates';
 export { formaterMontant } from './util';
