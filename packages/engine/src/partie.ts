@@ -10,6 +10,7 @@ import { clubsDuChampionnat, creerCompetitionsSaison } from './competitions/crea
 import { contratInitial, creerJoueurInvente, genererPlafond, genererTraits, joueurVierge, nationaliteJeune } from './joueurs/generation';
 import { actionVente } from './marche/ia';
 import { calculerValeur, facteurEconomique, mettreAJourValeurs } from './marche/valeur';
+import { difficulte } from './reglages';
 import { borner, rng } from './rng';
 import { actualite, joueursDuClub, nouvellesStats } from './util';
 import type { Club, ClubCreeConfig, ConfigPartie, EtatJeu, Ligne, NiveauClubCree } from './types';
@@ -35,7 +36,7 @@ function niveauInstallation(x: number): number {
 
 export function configParDefaut(partiel: Partial<ConfigPartie> = {}): ConfigPartie {
   return {
-    graine: 'club-manager', mode: 'solo', blessures: 'rares', licenciement: true, niveauClubCree: 'moyen',
+    graine: 'club-manager', mode: 'solo', blessures: 'rares', licenciement: true, niveauClubCree: 'moyen', difficulte: 'moyen',
     managers: [], clubsCrees: [], ...partiel,
   };
 }
@@ -152,6 +153,13 @@ export function creerPartie(base: DonneesBase, configPartielle: Partial<ConfigPa
 
   creerCompetitionsSaison(etat, saison);
   for (const id of ['LDC', 'LE', 'LC'] as const) for (const c of etat.competitions[id].clubs) primeParticipationEurope(etat, id, c);
+  // Difficulté : plus ou moins d'argent de départ (primes européennes comprises) pour les clubs humains.
+  const argent = difficulte(etat).argent;
+  if (argent !== 1) {
+    for (const club of Object.values(etat.clubs)) {
+      if (club.manager && club.finances.solde > 0) club.finances.solde = Math.round(club.finances.solde * argent / 1e5) * 1e5;
+    }
+  }
   fixerObjectifs(etat);
   arriveeJeunes(etat, true, true);
   // Dès le 1er juillet, les clubs de l'ordinateur ont déjà mis leurs joueurs en trop sur le marché.

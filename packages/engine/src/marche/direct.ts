@@ -7,6 +7,7 @@
 import { finMercato, mercatoOuvert } from '../dates';
 import { budgetDisponible } from './offres';
 import { borner, rng } from '../rng';
+import { difficulte, difficulteClub } from '../reglages';
 import { arrondiMarche, formaterMontant } from '../util';
 import { prixDemande, rangDansEffectif, reponseClubPret, reputationAttendue, salaireDemande, salairePourAccord, utiliteOffre } from './negociation';
 import { boiteDossier } from '../boite';
@@ -19,6 +20,11 @@ function echeance(etat: EtatJeu, jours: number): number {
 }
 
 export const PATIENCE_MAX = 4;
+
+/** Patience des interlocuteurs du manager humain, selon la difficulté (4 en « moyen »). */
+export function patienceMax(etat: EtatJeu): number {
+  return difficulte(etat).patience;
+}
 
 export interface Proposition {
   action: 'proposer' | 'accepter' | 'abandonner';
@@ -54,7 +60,7 @@ export function discuter(etat: EtatJeu, clubId: ClubId, offreId: string, p: Prop
   const o = etat.offres.find((x) => x.id === offreId);
   if (!o || !offreActive(o)) return 'Cette négociation est terminée.';
   if (o.type !== 'libre' && !mercatoOuvert(etat.jour)) return 'Le mercato est fermé.';
-  o.patience ??= PATIENCE_MAX;
+  o.patience ??= patienceMax(etat);
   const phaseClub = o.statut === 'attente_club' || o.statut === 'contre_club';
   if (o.vendeur === clubId) return phaseClub ? vendre(etat, o, p) : "La balle est dans le camp du joueur.";
   if (o.acheteur !== clubId) return 'Cette négociation ne vous concerne pas.';
@@ -69,7 +75,7 @@ export function discuter(etat: EtatJeu, clubId: ClubId, offreId: string, p: Prop
 
 function accordClub(etat: EtatJeu, o: Offre): void {
   passerAuJoueur(etat, o, 3);
-  o.patience = PATIENCE_MAX;
+  o.patience = patienceMax(etat);
   o.contreSalaire = null;
   o.reflexion = false;
 }
@@ -131,7 +137,7 @@ export function repondreClub(etat: EtatJeu, o: Offre): null {
 
   const prix = prixDemande(etat, j, vendeur, acheteur);
   // Un club qui veut se séparer du joueur ne chipote pas.
-  if (montant >= prix * (indesirable(etat, o) ? 0.9 : 1) || (o.contreMontant !== null && montant >= o.contreMontant)) {
+  if (montant >= prix * (indesirable(etat, o) ? 0.9 : 1) * difficulteClub(etat, acheteur).seuilClub || (o.contreMontant !== null && montant >= o.contreMontant)) {
     dire(etat, o, 'club', `Marché conclu. Vous pouvez parler à ${j.nom}.`);
     accordClub(etat, o);
     return null;
@@ -144,7 +150,7 @@ export function repondreClub(etat: EtatJeu, o: Offre): null {
     return null;
   }
   // La demande du club baisse un peu à chaque tour sans jamais descendre sous son vrai prix.
-  const demande = arrondiMarche(prix * (1 + 0.04 * (o.patience! - 1)));
+  const demande = arrondiMarche(prix * (1 + 0.04 * (Math.min(o.patience!, PATIENCE_MAX) - 1)));
   o.contreMontant = Math.max(prix, o.contreMontant === null ? demande : Math.min(o.contreMontant, demande));
   o.statut = 'contre_club';
   dire(etat, o, 'club', ratio < 0.6
@@ -276,7 +282,9 @@ export function traiterReflexions(etat: EtatJeu): void {
 function plafondAcheteur(etat: EtatJeu, o: Offre, offreInitiale: number): number {
   const r = rng(etat.graine, 'plafond', o.id);
   const j = etat.joueurs[o.joueur];
-  const envie = Math.max(offreInitiale * r.reel(1.05, 1.3), j.valeur * r.reel(0.95, 1.3));
+  // en Débutant les acheteurs paient un peu plus cher le joueur de l'humain, en Difficile un peu moins
+  const coef = difficulteClub(etat, o.vendeur ? etat.clubs[o.vendeur] : null).plafondAcheteur;
+  const envie = Math.max(offreInitiale * r.reel(1.05, 1.3), j.valeur * r.reel(0.95, 1.3)) * coef;
   return Math.max(offreInitiale, Math.min(arrondiMarche(envie), etat.clubs[o.acheteur].finances.solde));
 }
 

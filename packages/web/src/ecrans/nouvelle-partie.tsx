@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { ArrowLeft, CircleDot, Sparkles } from 'lucide-preact';
 import {
-  CHAMPIONNATS, clubsDisponibles, cotesChampionnat, creerPartie, forceReference, objectifPour,
-  type ClubCreeConfig, type EtatJeu, type NiveauBlessures, type NiveauClubCree,
+  CHAMPIONNATS, clubsDisponibles, cotesChampionnat, creerPartie, DIFFICULTE, forceReference, objectifPour,
+  type ClubCreeConfig, type Difficulte, type EtatJeu, type NiveauBlessures, type NiveauClubCree,
 } from '@club-manager/engine';
 import { afficherMessage, chargerBase, MOI, nouvellePartie } from '../jeu/session';
 import { Ecusson, Note, Onglets } from '../ui/commun';
@@ -10,6 +10,12 @@ import { aller } from '../ui/routeur';
 
 type Mode = 'existant' | 'cree';
 const LIGUES = Object.keys(CHAMPIONNATS);
+
+const EXPLICATIONS_DIFFICULTE: Record<Difficulte, string> = {
+  debutant: "Plus d'argent, une direction patiente, des négociations plus faciles.",
+  moyen: "L'équilibre prévu par le jeu : ni coup de pouce, ni handicap.",
+  difficile: "Moins d'argent, une direction exigeante, des clubs et des joueurs plus durs en affaires.",
+};
 
 export function NouvellePartie() {
   const [apercu, setApercu] = useState<EtatJeu | null>(null);
@@ -19,6 +25,7 @@ export function NouvellePartie() {
   const [nom, setNom] = useState('');
   const [blessures, setBlessures] = useState<NiveauBlessures>('realistes');
   const [licenciement, setLicenciement] = useState(true);
+  const [difficulte, setDifficulte] = useState<Difficulte>('moyen');
   const [graine, setGraine] = useState('');
   const [lancement, setLancement] = useState(false);
   // Créer mon club
@@ -41,9 +48,9 @@ export function NouvellePartie() {
     const cotes = Object.fromEntries(cotesChampionnat(apercu, ligue, 250).map((c) => [c.club, c]));
     return clubsDisponibles(apercu, ligue)
       .filter((c) => !c.reserve)
-      .map((c) => ({ c, force: forceReference(apercu, c), cote: cotes[c.id], objectif: objectifPour(apercu, c).libelle }))
+      .map((c) => ({ c, force: forceReference(apercu, c), cote: cotes[c.id], objectif: objectifPour(apercu, c, DIFFICULTE[difficulte].objectif).libelle }))
       .sort((a, b) => b.force - a.force);
-  }, [apercu, ligue]);
+  }, [apercu, ligue, difficulte]);
 
   const choisi = club && apercu ? apercu.clubs[club] : null;
   // Abréviation automatique (initiales du nom) si le joueur n'en saisit pas.
@@ -64,7 +71,7 @@ export function NouvellePartie() {
         stade: { nom: stade.trim() || `Stade de ${ville.trim() || nomClub.trim()}`, capacite: Math.max(8000, Math.round(choisi.stade.capacite * 0.6)) },
       }] : [];
       await nouvellePartie({
-        graine: graine.trim() || `${Date.now()}`, blessures, licenciement, niveauClubCree: niveau, managers, clubsCrees,
+        graine: graine.trim() || `${Date.now()}`, blessures, licenciement, difficulte, niveauClubCree: niveau, managers, clubsCrees,
       });
       aller('tableau', true);
     } catch (e) {
@@ -148,6 +155,10 @@ export function NouvellePartie() {
       <section class="carte formulaire">
         <header><h3>Options</h3></header>
         <label class="champ"><span>Ton nom d'entraîneur (facultatif)</span><input value={nom} maxLength={30} onInput={(e) => setNom((e.target as HTMLInputElement).value)} placeholder="ex. Gabriel" /></label>
+        <div class="champ"><span>Difficulté (définitive pour la partie)</span>
+          <Onglets valeur={difficulte} changer={setDifficulte} choix={[['debutant', 'Débutant'], ['moyen', 'Moyen'], ['difficile', 'Difficile']]} />
+          <small class="muet">{EXPLICATIONS_DIFFICULTE[difficulte]}</small>
+        </div>
         <div class="champ"><span>Blessures</span>
           <Onglets valeur={blessures} changer={setBlessures} choix={[['rares', 'Rares'], ['realistes', 'Réalistes'], ['regulieres', 'Fréquentes']]} />
         </div>

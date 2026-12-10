@@ -2,7 +2,7 @@
  * Décisions de négociation : prix demandé par un club vendeur, réponse à une offre,
  * choix du joueur (transfert, prêt, joueur libre, prolongation de contrat).
  */
-import { EFFECTIF } from '../reglages';
+import { difficulteClub, EFFECTIF } from '../reglages';
 import { borner, rng } from '../rng';
 import { arrondiMarche, joueursDuClub } from '../util';
 import { plafondPercu, salaireMarche } from './valeur';
@@ -38,7 +38,9 @@ export function reputationAttendue(j: Joueur): number {
 
 /** Prix qu'un club géré par l'ordinateur demande pour un joueur. */
 export function prixDemande(etat: EtatJeu, j: Joueur, vendeur: Club, acheteur: Club | null): number {
-  if (j.enVente && j.prixVente) return j.prixVente;
+  // Difficulté : un club de l'ordinateur demande plus ou moins cher à un manager humain (la valeur ne change pas).
+  const coef = acheteur && !vendeur.manager ? difficulteClub(etat, acheteur).prix : 1;
+  if (j.enVente && j.prixVente) return coef === 1 ? j.prixVente : arrondiMarche(j.prixVente * coef);
   const rang = rangDansEffectif(etat, j, vendeur);
   let p = j.valeur;
   p *= rang <= 3 ? 1.7 : rang <= 11 ? 1.45 : rang <= 16 ? 1.15 : 0.9;
@@ -47,7 +49,7 @@ export function prixDemande(etat: EtatJeu, j: Joueur, vendeur: Club, acheteur: C
   if (acheteur && acheteur.ligue && acheteur.ligue === vendeur.ligue) p *= 1.08;
   const memeLigne = joueursDuClub(etat, vendeur.id).filter((x) => x.ligne === j.ligne).length;
   if (memeLigne - 1 < EFFECTIF.minParLigne[j.ligne]) p *= 2;
-  return arrondiMarche(p);
+  return arrondiMarche(p * coef);
 }
 
 export type ReponseClub = { type: 'accepte' } | { type: 'contre'; montant: number } | { type: 'refuse'; raison: string };
@@ -56,7 +58,7 @@ export function reponseClubTransfert(etat: EtatJeu, o: Offre, vendeur: Club): Re
   const j = etat.joueurs[o.joueur];
   const acheteur = etat.clubs[o.acheteur];
   const prix = prixDemande(etat, j, vendeur, acheteur);
-  if (o.montant >= prix) return { type: 'accepte' };
+  if (o.montant >= prix * difficulteClub(etat, acheteur).seuilClub) return { type: 'accepte' };
   if (o.montant >= prix * 0.8 && o.echanges < 3) {
     const r = rng(etat.graine, 'contre', o.id, o.echanges);
     // une contre-proposition est toujours au-dessus de l'offre reçue
@@ -83,7 +85,7 @@ export function salaireDemande(etat: EtatJeu, j: Joueur, club: Club): number {
   let s = salaireMarche(j, club) * (1 + 0.15 * j.traits.ambition);
   if (j.contrat && j.clubId !== club.id) s = Math.max(s, j.contrat.salaire * 1.1);
   if (!j.contrat && j.libreDepuis !== null && etat.jour - j.libreDepuis > 45) s *= 0.85;
-  return arrondiMarche(s);
+  return arrondiMarche(s * difficulteClub(etat, club).salaire);
 }
 
 function scoreTempsDeJeu(t: TempsDeJeu): number {
@@ -141,7 +143,7 @@ export function reponseJoueur(etat: EtatJeu, o: Offre): ReponseJoueur {
 export function reponseProlongation(etat: EtatJeu, j: Joueur, club: Club, salaire: number, duree: number): ReponseJoueur {
   // même humeur toute la journée : accepter sa contre-demande suffit toujours
   const r = rng(etat.graine, 'prolongation', j.id, etat.jour);
-  let demande = salaireMarche(j, club) * (1 + 0.15 * j.traits.ambition);
+  let demande = salaireMarche(j, club) * (1 + 0.15 * j.traits.ambition) * difficulteClub(etat, club).salaire;
   if (j.moral < 40) demande *= 1.15;
   if (j.contrat && j.contrat.fin <= etat.saison) demande *= 1.1;
   demande = Math.max(demande, (j.contrat?.salaire ?? 0) * 0.95);

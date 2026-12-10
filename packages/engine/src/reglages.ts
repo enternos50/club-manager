@@ -2,7 +2,7 @@
  * Toutes les constantes d'équilibrage au même endroit.
  * Elles sont réglées à partir du rapport de simulation longue (npm run sim).
  */
-import type { Formation, Ligne, NiveauBlessures, Style } from './types';
+import type { Club, Difficulte, EtatJeu, Formation, Ligne, NiveauBlessures, Style } from './types';
 
 export const MATCH = {
   baseDomicile: 1.5,
@@ -148,3 +148,47 @@ export const PRIMES_EUROPE: Record<'LDC' | 'LE' | 'LC', { participation: number;
 };
 
 export const EFFECTIF = { min: 20, max: 30, cibleIA: 25, minParLigne: { G: 2, D: 6, M: 5, A: 4 } as Record<Ligne, number> };
+
+/**
+ * Mode de difficulté : il ne touche que les clubs des managers humains (l'ordinateur ne change pas).
+ * « moyen » est neutre : exactement le comportement d'origine, sans tirage supplémentaire.
+ */
+export interface CoefsDifficulte {
+  /** argent de départ et primes de classement du club humain */
+  argent: number;
+  /** prix demandé par un club de l'ordinateur au manager humain qui achète */
+  prix: number;
+  /** salaire demandé par les joueurs au club humain (signature et prolongation) */
+  salaire: number;
+  /** seuil d'acceptation des clubs vendeurs (part du prix demandé) */
+  seuilClub: number;
+  /** ce que les clubs de l'ordinateur acceptent de payer quand l'humain vend */
+  plafondAcheteur: number;
+  /** patience des interlocuteurs en négociation */
+  patience: number;
+  /** décalage de l'objectif de saison (-1 : un cran plus facile, +1 : un cran plus dur) */
+  objectif: number;
+  /** multiplicateur des pertes de confiance de la direction (les gains ne changent pas) */
+  pertesConfiance: number;
+}
+
+export const DIFFICULTE: Record<Difficulte, CoefsDifficulte> = {
+  debutant: { argent: 1.5, prix: 0.85, salaire: 0.9, seuilClub: 0.95, plafondAcheteur: 1.08, patience: 5, objectif: -1, pertesConfiance: 0.6 },
+  moyen: { argent: 1, prix: 1, salaire: 1, seuilClub: 1, plafondAcheteur: 1, patience: 4, objectif: 0, pertesConfiance: 1 },
+  difficile: { argent: 0.7, prix: 1.15, salaire: 1.1, seuilClub: 1.05, plafondAcheteur: 0.93, patience: 3, objectif: 1, pertesConfiance: 1.4 },
+};
+
+/** Coefficients de la partie (absent = « moyen », pour les anciennes sauvegardes). */
+export function difficulte(etat: EtatJeu): CoefsDifficulte {
+  return DIFFICULTE[etat.config.difficulte ?? 'moyen'] ?? DIFFICULTE.moyen;
+}
+
+/** Coefficients pour un club : neutres pour les clubs de l'ordinateur. */
+export function difficulteClub(etat: EtatJeu, club: Club | null | undefined): CoefsDifficulte {
+  return club?.manager ? difficulte(etat) : DIFFICULTE.moyen;
+}
+
+/** Applique un multiplicateur à une perte de confiance (valeur négative) ; les gains sont inchangés. */
+export function perteConfiance(etat: EtatJeu, delta: number): number {
+  return delta < 0 ? delta * difficulte(etat).pertesConfiance : delta;
+}

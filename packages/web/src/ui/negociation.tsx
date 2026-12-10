@@ -4,7 +4,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Check, ChevronRight, Handshake, Hourglass, Minus, PartyPopper, Plus, Send, TrendingUp, X, XCircle } from 'lucide-preact';
 import {
-  attributsCarte, estimation, formaterDate, mercatoOuvert, offreActive, PATIENCE_MAX, resumeFinances, salaireDemande, tempsDeJeuProbable,
+  attributsCarte, estimation, formaterDate, mercatoOuvert, offreActive, patienceMax, resumeFinances, salaireDemande, tempsDeJeuProbable,
   type Commande, type EtatJeu, type Joueur, type Offre, type TempsDeJeu, type TypeOffre,
 } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
@@ -103,12 +103,12 @@ function Etapes({ noms, actuelle }: { noms: string[]; actuelle: number }) {
   );
 }
 
-function Patience({ nom, valeur }: { nom: string; valeur: number }) {
+function Patience({ nom, valeur, max }: { nom: string; valeur: number; max: number }) {
   const classe = valeur >= 3 ? 'bon' : valeur === 2 ? 'moyen' : 'faible';
   return (
     <div class={`patience ${classe}`}>
       <span>Patience {nom}</span>
-      <div>{Array.from({ length: PATIENCE_MAX }, (_, i) => <i class={i < valeur ? 'pleine' : ''} />)}</div>
+      <div>{Array.from({ length: Math.max(max, valeur) }, (_, i) => <i class={i < valeur ? 'pleine' : ''} />)}</div>
     </div>
   );
 }
@@ -391,7 +391,7 @@ export function Negociation({ joueurId, offreId, fermer }: { joueurId: string; o
           {!vente && <p class="muet">Valeur {montant(j.valeur)}</p>}
           {o?.type !== 'pret' && vente && <p class="muet">Son offre actuelle : <b>{montant(o!.montant)}</b></p>}
           {enDiscussion && !attend && !ferme && genre !== 'pret' && (
-            <Patience nom={vente || phaseClub ? 'du club' : 'du joueur'} valeur={o?.patience ?? PATIENCE_MAX} />
+            <Patience nom={vente || phaseClub ? 'du club' : 'du joueur'} valeur={o?.patience ?? patienceMax(e)} max={patienceMax(e)} />
           )}
         </div>
       </div>
@@ -643,7 +643,7 @@ export function Prolongation({ joueurId, fermer }: { joueurId: string; fermer: (
         {erreur && <p class="neg-erreur">{erreur}</p>}
         {fin === 'refuse' ? <Echec titre="Pas d'accord" texte={`${j.nom} ne veut plus discuter pour le moment.`} fermer={fermer} /> : (
           <div class="neg-commandes">
-            <Patience nom="du joueur" valeur={j.patienceProlongation && j.patienceProlongation.jusqua > e.jour ? j.patienceProlongation.reste : PATIENCE_MAX} />
+            <Patience nom="du joueur" valeur={j.patienceProlongation && j.patienceProlongation.jusqua > e.jour ? j.patienceProlongation.reste : patienceMax(e)} max={patienceMax(e)} />
             <ReglageMontant label="Salaire par an" valeur={salaire} changer={setSalaire}
               max={Math.max(demande * 3, ancien * 2, (contre ?? 0) * 1.3, 2e5)} reference={['Estimation', demande]} />
             <Segments label={`Nouveau contrat jusqu'en ${e.saison + duree + 1}`} valeur={duree} changer={setDuree} choix={DUREES.filter(([d]) => d >= minimum)} />

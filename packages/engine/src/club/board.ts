@@ -8,6 +8,7 @@ import { formaterDate } from '../dates';
 import { borner, rng } from '../rng';
 import { boiteObjectif } from '../boite';
 import { actualite } from '../util';
+import { difficulte, perteConfiance } from '../reglages';
 import { forceReference } from './compo';
 import type { Club, ClubId, EtatJeu, Manager, Match, Objectif } from '../types';
 
@@ -23,20 +24,36 @@ export function rangAttendu(etat: EtatJeu, club: Club): { rang: number; taille: 
   return { rang, taille: clubs.length };
 }
 
-export function objectifPour(etat: EtatJeu, club: Club): Objectif {
+/**
+ * Objectif de saison. Pour un club humain, la difficulté le décale d'un cran (plus facile en Débutant,
+ * plus dur en Difficile) ; `decalage` permet de forcer ce décalage (aperçu avant la création de la partie).
+ */
+export function objectifPour(etat: EtatJeu, club: Club, decalage?: number): Objectif {
   const { rang, taille } = rangAttendu(etat, club);
   const div = club.ligue ? CHAMPIONNATS[club.ligue].division : 1;
+  let echelle: Objectif[];
+  let niveau: number;
   if (div === 1) {
     const descentes = club.ligue === 'L1' || club.ligue === 'BL' ? 3 : 3;
-    if (rang === 1) return { type: 'titre', rangCible: 1, libelle: 'Remporter le championnat' };
-    if (rang <= 4) return { type: 'ldc', rangCible: 4, libelle: 'Se qualifier pour la Ligue des champions (top 4)' };
-    if (rang <= 7) return { type: 'europe', rangCible: 7, libelle: 'Se qualifier pour une coupe d\'Europe (top 7)' };
-    if (rang <= Math.ceil(taille / 2)) return { type: 'milieu', rangCible: Math.ceil(taille / 2) + 2, libelle: `Finir dans la première moitié (top ${Math.ceil(taille / 2) + 2})` };
-    return { type: 'maintien', rangCible: taille - descentes, libelle: 'Assurer le maintien' };
+    echelle = [
+      { type: 'titre', rangCible: 1, libelle: 'Remporter le championnat' },
+      { type: 'ldc', rangCible: 4, libelle: 'Se qualifier pour la Ligue des champions (top 4)' },
+      { type: 'europe', rangCible: 7, libelle: 'Se qualifier pour une coupe d\'Europe (top 7)' },
+      { type: 'milieu', rangCible: Math.ceil(taille / 2) + 2, libelle: `Finir dans la première moitié (top ${Math.ceil(taille / 2) + 2})` },
+      { type: 'maintien', rangCible: taille - descentes, libelle: 'Assurer le maintien' },
+    ];
+    niveau = rang === 1 ? 0 : rang <= 4 ? 1 : rang <= 7 ? 2 : rang <= Math.ceil(taille / 2) ? 3 : 4;
+  } else {
+    echelle = [
+      { type: 'montee', rangCible: 2, libelle: 'Monter en première division (top 2)' },
+      { type: 'haut', rangCible: 6, libelle: 'Jouer le haut de tableau (top 6)' },
+      { type: 'maintien', rangCible: taille - 4, libelle: 'Finir en milieu de tableau' },
+    ];
+    niveau = rang <= 3 ? 0 : rang <= 8 ? 1 : 2;
   }
-  if (rang <= 3) return { type: 'montee', rangCible: 2, libelle: 'Monter en première division (top 2)' };
-  if (rang <= 8) return { type: 'haut', rangCible: 6, libelle: 'Jouer le haut de tableau (top 6)' };
-  return { type: 'maintien', rangCible: taille - 4, libelle: 'Finir en milieu de tableau' };
+  // l'échelle va du plus ambitieux au plus modeste : un objectif plus dur, c'est un cran vers le haut
+  const d = decalage ?? (club.manager ? difficulte(etat).objectif : 0);
+  return echelle[borner(niveau - d, 0, echelle.length - 1)];
 }
 
 function managerDuClub(etat: EtatJeu, clubId: ClubId): Manager | null {
@@ -56,7 +73,7 @@ export function confianceApresMatch(etat: EtatJeu, m: Match): void {
     const attendus = 3 * v + n;
     void d;
     const poids = comp?.type === 'championnat' ? 1.6 : 0.8;
-    man.confiance = borner(man.confiance + (pts - attendus) * poids, 0, 100);
+    man.confiance = borner(man.confiance + perteConfiance(etat, (pts - attendus) * poids), 0, 100);
   }
 }
 
@@ -64,8 +81,8 @@ export function confianceMensuelle(etat: EtatJeu, masse: (c: Club) => number): v
   for (const man of Object.values(etat.managers)) {
     if (!man.club) continue;
     const club = etat.clubs[man.club];
-    if (club.finances.solde < 0) man.confiance -= 3;
-    if (masse(club) > club.finances.budgetSalarial * 1.05) man.confiance -= 2;
+    if (club.finances.solde < 0) man.confiance += perteConfiance(etat, -3);
+    if (masse(club) > club.finances.budgetSalarial * 1.05) man.confiance += perteConfiance(etat, -2);
     man.confiance = borner(man.confiance, 0, 100);
     verifierLicenciement(etat, man);
   }
@@ -100,7 +117,7 @@ export function bilanSaison(etat: EtatJeu): void {
     const rang = comp ? rangDans(comp, club.id) : null;
     const atteint = rang !== null && rang <= man.objectif.rangCible;
     const trophees = Object.values(etat.competitions).filter((c) => c.vainqueur === club.id).length;
-    if (atteint) man.confiance += 20; else if (rang !== null) man.confiance -= Math.min(30, (rang - man.objectif.rangCible) * 4);
+    if (atteint) man.confiance += 20; else if (rang !== null) man.confiance += perteConfiance(etat, -Math.min(30, (rang - man.objectif.rangCible) * 4));
     man.confiance += trophees * 10;
     man.confiance = borner(man.confiance, 0, 100);
     man.reputation = borner(man.reputation + (atteint ? 4 : -4) + trophees * 5, 1, 99);

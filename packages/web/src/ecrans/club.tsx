@@ -11,6 +11,8 @@ import { lien } from '../ui/routeur';
 import { Trophee } from '../ui/trophees';
 import '../ui/finale.css';
 
+const LIBELLES_DIFFICULTE = { debutant: 'Débutant', moyen: 'Moyen', difficile: 'Difficile' } as const;
+
 const INSTALLATIONS: [keyof Installations, string, string, LucideIcon][] = [
   ['stade', 'Stade', 'Plus de places (+15 %) et de recettes les jours de match.', Building2],
   ['formation', 'Centre de formation', 'De meilleurs jeunes chaque été.', Sprout],
@@ -77,7 +79,7 @@ export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
         <Carte titre="Direction">
           <p>Objectif de la saison : <strong>{man.objectif.libelle}</strong></p>
           <div class="jauge"><span>Confiance</span><Barre valeur={man.confiance} /><strong>{Math.round(man.confiance)}</strong></div>
-          <p class="muet">Réputation d'entraîneur : {Math.round(man.reputation)}/100{e.config.licenciement ? '' : ' · licenciement désactivé'}</p>
+          <p class="muet">Réputation d'entraîneur : {Math.round(man.reputation)}/100 · difficulté {LIBELLES_DIFFICULTE[e.config.difficulte ?? 'moyen']}{e.config.licenciement ? '' : ' · licenciement désactivé'}</p>
           {man.historique.length > 0 && (
             <table class="table">
               <thead><tr><th>Saison</th><th>Club</th><th class="num">Rang</th><th>Objectif</th></tr></thead>

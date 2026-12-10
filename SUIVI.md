@@ -297,3 +297,12 @@ au doigt) · 4 fin de saison · 5 compos enregistrées · 6 mercato IA et agents
   (même effet : +20 % de progression, pas de promotion avant rappel ou 1er juillet), textes et aide réécrits.
   Idée laissée pour plus tard : vrai prêt des jeunes dans un club identifié.
 - Tous les lots du plan du 2026-12-09 sont faits : 197 tests + test long 20 saisons OK. Rien de commité ; retour du joueur attendu.
+
+## Modes de difficulté (2026-12-11, non commité, pas encore vu à l'écran)
+- [x] Débutant / Moyen / Difficile choisi à la création, fixé ensuite (`config.difficulte`, absent = moyen = jeu actuel
+  à l'identique). Bloc `DIFFICULTE` dans `reglages.ts`. Seulement pour les clubs humains. Effets : argent de départ et
+  prime de classement ×1,5 / ×0,7 ; prix demandé ×0,85 / ×1,15 ; salaires ×0,9 / ×1,1 ; patience 5 / 4 / 3 ; objectif
+  un cran plus bas / plus haut ; pertes de confiance ×0,6 / ×1,4. Ajout non demandé : les clubs IA paient ×1,08 / ×0,93
+  quand l'humain vend (à retirer si l'utilisateur ne veut pas). 216 tests OK, typecheck et build OK.
+- Ensuite, dans l'ordre demandé : conforts (filtre « dans mes moyens » au mercato, écran d'avant-match, mercato et
+  classements sur téléphone), puis vrai prêt des jeunes, puis multijoueur (seulement avec son accord).

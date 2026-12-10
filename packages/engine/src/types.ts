@@ -15,6 +15,8 @@ export type Style = 'offensif' | 'equilibre' | 'defensif';
 export type Entrainement = 'repos' | 'normal' | 'intensif';
 export type NiveauBlessures = 'rares' | 'realistes' | 'regulieres';
 export type NiveauClubCree = 'faible' | 'moyen' | 'fort';
+/** Difficulté choisie à la création de la partie, fixée ensuite. */
+export type Difficulte = 'debutant' | 'moyen' | 'difficile';
 export type ProgrammeEntrainement = 'equilibre' | 'physique' | 'tactique' | 'technique' | 'finition' | 'defense' | 'repos';
 /** Attributs de carte : VIT TIR PAS DRI DEF PHY (champ) ; PLO MAI PIE REF VIT PLA (gardiens). */
 export type CleAttributJoueur = string;
@@ -452,6 +454,8 @@ export interface ConfigPartie {
   blessures: NiveauBlessures;
   licenciement: boolean;
   niveauClubCree: NiveauClubCree;
+  /** absent dans les anciennes sauvegardes : « moyen » */
+  difficulte?: Difficulte;
   managers: { id: ManagerId; nom: string; club?: ClubId }[];
   clubsCrees: ClubCreeConfig[];
 }

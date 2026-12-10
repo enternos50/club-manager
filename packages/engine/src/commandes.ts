@@ -12,7 +12,7 @@ import { accepterEmploi } from './club/board';
 import { besoinsFormation, gererCompos, lignesDesTitulaires } from './club/compo';
 import { ameliorerInstallation, coutAmelioration } from './club/finances';
 import { mercatoOuvert } from './dates';
-import { discuter, type Proposition, PATIENCE_MAX } from './marche/direct';
+import { discuter, type Proposition, patienceMax } from './marche/direct';
 import { connaissanceDe } from './joueurs/evolution';
 import { superviser } from './joueurs/recrutement';
 import { reponseProlongation } from './marche/negociation';
@@ -180,7 +180,7 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       };
       if (rep.type === 'refuse') return rompre(rep.raison);
       // offre trop basse : il fait sa demande, mais sa patience baisse (deux fois plus si l'offre est dérisoire)
-      const avant = j.patienceProlongation && j.patienceProlongation.jusqua > etat.jour ? j.patienceProlongation.reste : PATIENCE_MAX;
+      const avant = j.patienceProlongation && j.patienceProlongation.jusqua > etat.jour ? j.patienceProlongation.reste : patienceMax(etat);
       const reste = avant - (cmd.salaire < rep.salaire * 0.7 ? 2 : 1);
       if (reste <= 0) return rompre("Vos offres sont trop loin de ses attentes, il en reste là.");
       j.patienceProlongation = { jusqua: etat.jour + 14, reste };

@@ -14,6 +14,7 @@ import { decisionOptionAchat, garantirEffectifs, prolongationsIA } from './march
 import { finDesContrats, finDesPrets } from './marche/offres';
 import { facteurEconomique, mettreAJourValeurs } from './marche/valeur';
 import { borner, rng } from './rng';
+import { difficulteClub } from './reglages';
 import { actualite, enregistrerMouvement, nouvellesStats } from './util';
 import type { ClubId, Competition, EtatJeu, Match, TourCoupe } from './types';
 
@@ -242,7 +243,7 @@ export function finDeSaison(etat: EtatJeu): void {
     rang.forEach((clubId, i) => {
       const club = etat.clubs[clubId];
       const eco = facteurEconomique(club);
-      enregistrerMouvement(etat, club, 'recettes', 'prime de classement', eco.prime * (rang.length - i) * 0.4e6);
+      enregistrerMouvement(etat, club, 'recettes', 'prime de classement', eco.prime * (rang.length - i) * 0.4e6 * difficulteClub(etat, club).argent);
       const attendu = rangAttendu(etat, club).rang;
       const delta = borner((attendu - (i + 1)) * 0.5, -4, 4) + (i === 0 ? 2 : 0);
       club.reputation = borner(club.reputation + delta, 5, 99);
