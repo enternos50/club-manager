@@ -7,6 +7,7 @@ import {
 import { MOI, useJeu } from '../jeu/session';
 import { Carte, Ecusson, NomClub, Onglets, Vide, Division } from '../ui/commun';
 import { pourcent, scoreTexte } from '../ui/aides';
+import { matchEnDirect } from '../ui/direct-en-cours';
 import { aller, lien } from '../ui/routeur';
 
 const ZONES: Record<Zone['type'], string> = {
@@ -62,10 +63,26 @@ function NomAdapte({ etat, id }: { etat: EtatJeu; id: string }) {
   return <><span class="cache-tel">{c?.nom}</span><span class="seul-tel">{c?.court}</span></>;
 }
 
-/** Avant la première journée, le classement est affiché par ordre alphabétique. */
+/**
+ * Classement affiché. Le match regardé en direct est déjà calculé par le moteur : on retire sa
+ * contribution tant que le direct n'est pas fini, pour ne pas dévoiler le résultat.
+ * Avant la première journée, le classement est affiché par ordre alphabétique.
+ */
 function classementAffiche(etat: EtatJeu, comp: Competition) {
-  if (comp.classement.some((l) => l.j > 0)) return comp.classement;
-  return [...comp.classement].sort((a, b) => (etat.clubs[a.club]?.nom ?? '').localeCompare(etat.clubs[b.club]?.nom ?? '', 'fr'));
+  const live = matchEnDirect();
+  const m = live ? etat.matchs[live] : undefined;
+  let lignes = comp.classement;
+  if (m?.joue && m.score && m.comp === comp.id) {
+    const [bd, be] = m.score;
+    lignes = comp.classement.map((l) => {
+      if (l.club !== m.dom && l.club !== m.ext) return l;
+      const [pour, contre] = l.club === m.dom ? [bd, be] : [be, bd];
+      const g = pour > contre ? 1 : 0, n = pour === contre ? 1 : 0;
+      return { ...l, j: l.j - 1, g: l.g - g, n: l.n - n, p: l.p - (1 - g - n), bp: l.bp - pour, bc: l.bc - contre, pts: l.pts - 3 * g - n, forme: l.forme.slice(0, -1) };
+    }).sort((a, b) => b.pts - a.pts || (b.bp - b.bc) - (a.bp - a.bc) || b.bp - a.bp || a.club.localeCompare(b.club));
+  }
+  if (lignes.some((l) => l.j > 0)) return lignes;
+  return [...lignes].sort((a, b) => (etat.clubs[a.club]?.nom ?? '').localeCompare(etat.clubs[b.club]?.nom ?? '', 'fr'));
 }
 
 export function TableClassement({ etat, comp, monClub, lignes, cotes, compact = false }: {

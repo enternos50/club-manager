@@ -163,7 +163,7 @@ function Coque() {
           <button class="continuer" onClick={onContinuer}>Reprendre le match <Play size={14} class="ic" fill="currentColor" /></button>
         )) : mercato ? <AvancerBarre ecran={ecran} /> : (
           <button class="continuer" onClick={onContinuer} disabled={occupe}>
-            {occupe ? <span class="roue" /> : null}{occupe ? 'Simulation…' : <>{jourDeMatch ? 'Préparer le match' : 'Continuer'} <Play size={14} class="ic" fill="currentColor" /></>}
+            {occupe ? <span class="roue" /> : null}{occupe ? 'Simulation…' : <>{jourDeMatch ? (ecran === 'avant-match' ? 'Lancer le match' : 'Préparer le match') : 'Continuer'} <Play size={14} class="ic" fill="currentColor" /></>}
           </button>
         )}
       </header>

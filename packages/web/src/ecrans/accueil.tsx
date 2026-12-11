@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { ChevronRight, Trash2, TriangleAlert } from 'lucide-preact';
+import { ChevronRight, Link2Off, Trash2, TriangleAlert } from 'lucide-preact';
 import { formaterDate, libelleSaison } from '@club-manager/engine';
 import { charger, importer, listerParties, supprimer, type InfosPartie } from '../jeu/sauvegarde';
 import { afficherMessage, CLE_PARTIE_OUVERTE, MOI, ouvrir, sauvegarderMaintenant } from '../jeu/session';
@@ -10,15 +10,23 @@ export function Accueil() {
   const [parties, setParties] = useState<InfosPartie[] | null>(null);
   const [chargement, setChargement] = useState<string | null>(null);
 
+  // Lien direct vers une page du jeu (match, joueur…) alors qu'aucune partie n'est ouverte sur cet appareil.
+  const [lienOrphelin, setLienOrphelin] = useState<string | null>(null);
+  // Partie dont on demande la suppression (confirmation dans la page, pas de fenêtre du navigateur).
+  const [aSupprimer, setASupprimer] = useState<string | null>(null);
+
   const rafraichir = () => listerParties().then(setParties).catch(() => setParties([]));
   useEffect(() => {
     // Page rechargée en pleine partie : on rouvre la partie là où on était.
     let id: string | null = null;
     try { id = sessionStorage.getItem(CLE_PARTIE_OUVERTE); } catch { /* navigation privée */ }
+    const page = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
+    const orphelin = () => { if (page && page !== 'nouvelle') setLienOrphelin(page); };
     if (id && location.hash.length > 2) {
-      charger(id).then((e) => ouvrir(id!, e)).catch(() => void rafraichir());
+      charger(id).then((e) => ouvrir(id!, e)).catch(() => { orphelin(); void rafraichir(); });
       return;
     }
+    orphelin();
     void rafraichir();
   }, []);
 
@@ -33,8 +41,13 @@ export function Accueil() {
   }
 
   async function effacer(p: InfosPartie) {
-    if (!confirm(`Supprimer définitivement la partie de ${p.nom} (${p.club}) ?`)) return;
-    await supprimer(p.id);
+    setASupprimer(null);
+    try {
+      await supprimer(p.id);
+      afficherMessage(`Partie de ${p.nom} (${p.club}) supprimée.`, 'ok');
+    } catch (e) {
+      afficherMessage(`Suppression impossible : ${(e as Error).message}`, 'erreur');
+    }
     void rafraichir();
   }
 
@@ -61,6 +74,16 @@ export function Accueil() {
       </div>
       <p class="avertissement"><TriangleAlert size={16} class="ic" /> Effectifs du début de saison 2025-26 (EA FC 26) : les transferts récents ne sont pas pris en compte.</p>
 
+      {lienOrphelin && (
+        <section class="carte lien-orphelin" role="alert">
+          <p>
+            <Link2Off size={18} class="ic" /> Ce lien pointe vers {lienOrphelin === 'match' ? 'un match' : 'une page'} d'une partie qui n'existe pas sur cet appareil.
+            {' '}{parties && parties.length > 0 ? 'Reprends une de tes parties ci-dessous, ou crée une partie pour commencer.' : 'Crée une partie pour commencer.'}
+          </p>
+          <button class="jaune" onClick={() => aller('nouvelle')}>Créer une partie</button>
+        </section>
+      )}
+
       <button class="principal-bouton" onClick={() => aller('nouvelle')}>Nouvelle partie</button>
 
       <section class="carte">
@@ -77,7 +100,14 @@ export function Accueil() {
                   </span>
                   <span class="muet">{chargement === p.id ? 'Chargement…' : <ChevronRight size={18} class="ic" />}</span>
                 </button>
-                <button class="icone danger" onClick={() => effacer(p)} aria-label="Supprimer"><Trash2 size={16} /></button>
+                <button class="icone danger" onClick={() => setASupprimer(aSupprimer === p.id ? null : p.id)} aria-label={`Supprimer la partie ${p.club}`} aria-expanded={aSupprimer === p.id}><Trash2 size={16} /></button>
+                {aSupprimer === p.id && (
+                  <div class="confirmer-suppression" role="alert">
+                    <span>Supprimer définitivement la partie de {p.nom} ({p.club}) ?</span>
+                    <button class="petit danger" onClick={() => effacer(p)}>Oui, supprimer</button>
+                    <button class="petit secondaire" onClick={() => setASupprimer(null)}>Non</button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -88,6 +118,7 @@ export function Accueil() {
         </label>
       </section>
       <p class="muet petit-texte">Les parties sont enregistrées dans ce navigateur. Exporte-les pour les garder ou les copier sur un autre appareil.</p>
+      <p class="muet petit-texte version-jeu">Version {import.meta.env.VITE_VERSION_JEU ?? 'dev'}</p>
     </div>
   );
 }

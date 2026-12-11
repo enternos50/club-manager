@@ -18,7 +18,7 @@ export function AvancerBarre({ ecran }: { ecran: string }) {
     <div class="avancer">
       <small>{restant(e.jour)}</small>
       {occupe ? <button class="continuer" disabled><span class="roue" /> Simulation…</button>
-        : jourDeMatch ? <button class="continuer" onClick={() => lancerContinuer(ecran, 1)}>Préparer le match <Play size={14} class="ic" fill="currentColor" /></button>
+        : jourDeMatch ? <button class="continuer" onClick={() => lancerContinuer(ecran, 1)}>{ecran === 'avant-match' ? 'Lancer le match' : 'Préparer le match'} <Play size={14} class="ic" fill="currentColor" /></button>
           : (
             <>
               <button class="continuer secondaire" onClick={() => lancerContinuer(ecran, 1)}>1 jour <Play size={14} class="ic" fill="currentColor" /></button>

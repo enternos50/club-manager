@@ -285,7 +285,10 @@ a.nom-club:hover span { text-decoration: underline; }
 .titre-jeu h1 { font-size: 2.2rem; margin-top: .4rem; }
 .avertissement { background: rgba(242, 201, 76, .1); border: 1px solid rgba(242, 201, 76, .35); border-radius: var(--rayon); padding: .7rem .9rem; font-size: .9rem; }
 .principal-bouton { background: var(--accent); color: var(--sur-accent); font-size: 1.1rem; padding: .85rem 1.5rem; }
-.liste-parties li { display: flex; gap: .4rem; align-items: center; margin-bottom: .5rem; }
+.liste-parties li { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-bottom: .5rem; }
+.liste-parties li > .partie { flex: 1; min-width: 0; }
+.confirmer-suppression { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .6rem .7rem; border: 1px solid var(--rouge, #e5484d); border-radius: 10px; }
+.confirmer-suppression span { flex: 1 1 14rem; }
 .partie { flex: 1; justify-content: flex-start; background: var(--carte-2); color: var(--texte); border: 1px solid var(--bord); text-align: left; gap: .8rem; padding: .7rem; }
 .partie span:nth-child(2) { display: flex; flex-direction: column; flex: 1; }
 .partie small { color: var(--muet); font-weight: 400; }
@@ -810,3 +813,8 @@ i.carton.rouge { background: #e5322d; }
 @media (prefers-reduced-motion: reduce) { .tuile { transition: none; } .tuile:hover { transform: none; } }
 /* Match à venir : bouton d'action explicite */
 p.action-a-venir { text-align: center; margin: 0; }
+/* Accueil : lien direct vers une partie absente de cet appareil */
+.lien-orphelin { border: 1px solid var(--accent); display: grid; gap: .7rem; }
+.lien-orphelin p { margin: 0; line-height: 1.5; }
+.lien-orphelin button { justify-self: start; }
+.version-jeu { text-align: center; opacity: .7; }

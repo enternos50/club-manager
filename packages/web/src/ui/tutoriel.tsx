@@ -25,46 +25,52 @@ function marquerVu(): void {
 }
 
 /** Ce qui est affiché à l'écran, pour citer les bons libellés. */
-interface Contexte { mercato: boolean; jourDeMatch: boolean; direct: boolean }
+interface Contexte { mercato: boolean; jourDeMatch: boolean; direct: boolean; avantMatch: boolean }
 
 interface Etape {
   Icone: LucideIcon;
   titre: string;
-  texte: (c: Contexte) => string;
-  /** précision ajoutée sur téléphone */
-  mobile?: string;
+  /** `cible` : le sélecteur réellement entouré (null si rien n'est visible) */
+  texte: (c: Contexte, cible: string | null) => string;
   /** éléments à entourer : le premier visible gagne (ordinateur puis téléphone) */
   cibles: string[];
 }
 
 const onglet = (id: string) => [`.nav-haut a[href="#/${id}"]`, `.nav-bas a[href="#/${id}"]`];
+const PLUS = '.nav-bas button';
 
 /** Libellés exacts des boutons du haut (voir app.tsx et ui/avancer.tsx). */
 function texteAvancer(c: Contexte): string {
-  if (c.direct) return 'Un match est en cours : « Reprendre le match » t\'y ramène. Tu pourras avancer le temps une fois le match terminé.';
-  if (c.jourDeMatch) return 'C\'est jour de match : « Préparer le match » ouvre l\'avant-match. Là, « Lancer le match » le joue en direct.';
-  if (c.mercato) return 'Pendant le mercato, « 1 jour » avance d\'une journée et « 1 semaine » de sept jours. Le jeu s\'arrête plus tôt si une décision t\'attend, et le matin de chaque match.';
-  return '« Continuer » avance jusqu\'au matin de ton prochain match (écran d\'avant-match), ou s\'arrête plus tôt si une décision t\'attend.';
+  if (c.direct) return 'Un match est en cours : « Reprendre le match » (en haut) t\'y ramène. Tu pourras avancer le temps une fois le match terminé.';
+  if (c.jourDeMatch && c.avantMatch) return 'C\'est jour de match : « Lancer le match » (en haut, et aussi sur cet écran) le joue en direct.';
+  if (c.jourDeMatch) return 'C\'est jour de match : « Préparer le match » (en haut) ouvre l\'avant-match. Là, « Lancer le match » le joue en direct.';
+  if (c.mercato) return 'Pendant le mercato, « 1 jour » (en haut) avance d\'une journée et « 1 semaine » de sept jours. Le jeu s\'arrête plus tôt si une décision t\'attend, et le matin de chaque match.';
+  return '« Continuer » (en haut) avance jusqu\'au matin de ton prochain match (écran d\'avant-match), ou s\'arrête plus tôt si une décision t\'attend.';
 }
 
+// Chaque texte ne cite que ce qui est visible, ou dit où le trouver.
 const ETAPES: Etape[] = [
   { Icone: House, titre: 'Ton bureau', cibles: ['.tuile-match', ...onglet('tableau')],
-    texte: () => 'Tout part de l\'onglet « Accueil ». Quand quelque chose t\'attend (offre, blessure, contrat…), le bloc « À ne pas manquer » y apparaît : touche une carte pour t\'en occuper.' },
+    texte: (_, cible) => cible === '.tuile-match'
+      ? 'Tu es sur ton bureau. Quand quelque chose t\'attend (offre, blessure, contrat…), un bloc « À ne pas manquer » apparaît ici, sous le prochain match : touche une carte pour t\'en occuper.'
+      : 'Ton bureau s\'ouvre avec l\'onglet « Accueil » (entouré). C\'est là qu\'apparaît le bloc « À ne pas manquer » quand quelque chose t\'attend (offre, blessure, contrat…).' },
   { Icone: Users, titre: 'Ton effectif', cibles: onglet('effectif'),
-    texte: () => 'L\'onglet « Effectif » montre tes joueurs, leur forme et leur contrat. Touche un joueur pour ouvrir sa fiche.' },
-  { Icone: ClipboardList, titre: 'La tactique', cibles: [...onglet('tactique'), '.nav-bas button'], mobile: ' Sur téléphone, il est dans « Plus ».',
-    texte: () => 'L\'onglet « Tactique » sert à choisir ta formation, ton style et tes titulaires. Tu pourras aussi changer pendant le match.' },
+    texte: () => 'L\'onglet « Effectif » (entouré) montre tes joueurs, leur forme et leur contrat. Touche un joueur pour ouvrir sa fiche.' },
+  { Icone: ClipboardList, titre: 'La tactique', cibles: [...onglet('tactique'), PLUS],
+    texte: (_, cible) => cible === PLUS
+      ? 'Pour la tactique, touche « Plus » (entouré, en bas), puis « Tactique » : tu y choisis ta formation, ton style et tes titulaires. Tu pourras aussi changer pendant le match.'
+      : 'L\'onglet « Tactique » (entouré) sert à choisir ta formation, ton style et tes titulaires. Tu pourras aussi changer pendant le match.' },
   { Icone: ArrowLeftRight, titre: 'Le mercato', cibles: onglet('mercato'),
-    texte: () => 'L\'onglet « Mercato » sert à chercher des joueurs, faire une offre et négocier en direct. Les offres reçues pour les tiens arrivent ici aussi.' },
+    texte: () => 'L\'onglet « Mercato » (entouré) sert à chercher des joueurs, faire une offre et négocier en direct. Les offres reçues pour les tiens arrivent ici aussi.' },
   { Icone: Play, titre: 'Avancer le temps', cibles: ['.barre-haut .avancer', '.barre-haut .continuer'], texte: texteAvancer },
 ];
 
-interface Zone { haut: number; gauche: number; largeur: number; hauteur: number }
+interface Zone { haut: number; gauche: number; largeur: number; hauteur: number; cible: string }
 
 function trouver(selecteurs: string[]): Zone | null {
   for (const s of selecteurs) {
     const r = document.querySelector(s)?.getBoundingClientRect();
-    if (r && r.width > 0 && r.height > 0) return { haut: r.top, gauche: r.left, largeur: r.width, hauteur: r.height };
+    if (r && r.width > 0 && r.height > 0) return { haut: r.top, gauche: r.left, largeur: r.width, hauteur: r.height, cible: s };
   }
   return null;
 }
@@ -98,6 +104,7 @@ export function Tutoriel({ onFin }: { onFin: () => void }) {
     mercato: !!etat && mercatoOuvert(etat.jour) !== null,
     jourDeMatch: !!etat && !!club && (prochainMatch(etat, club)?.jour ?? Infinity) <= etat.jour,
     direct: !!matchEnDirect(),
+    avantMatch: location.hash.startsWith('#/avant-match'),
   };
 
   function finir() {
@@ -135,7 +142,7 @@ export function Tutoriel({ onFin }: { onFin: () => void }) {
           <span class="tuto-icone"><etape.Icone size={22} /></span>
           <h2 id="tuto-titre">{etape.titre}</h2>
         </header>
-        <p aria-live="polite">{etape.texte(contexte)}{etape.mobile && <span class="seul-mobile">{etape.mobile}</span>}</p>
+        <p aria-live="polite">{etape.texte(contexte, zone?.cible ?? null)}</p>
         <span class="tuto-points" aria-label={`Étape ${n + 1} sur ${ETAPES.length}`}>
           {ETAPES.map((_, i) => <i key={i} class={i === n ? 'actif' : ''} />)}
         </span>
