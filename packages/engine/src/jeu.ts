@@ -6,6 +6,7 @@ import { confianceMensuelle, genererOffresEmploi } from './club/board';
 import { meilleureFormation } from './club/compo';
 import { academieHebdo, academieJour, academieNouvelleSaison, arriveeJeunes } from './club/academie';
 import { entrainementHebdo } from './club/entrainement';
+import { pretsJeunesJour } from './club/pret-jeunes';
 import { suivreClubsHumains } from './archive';
 import { presseJour } from './presse';
 import { scoutingHebdo, scoutingMensuel } from './scouting';
@@ -81,6 +82,7 @@ export function avancerJour(etat: EtatJeu): RapportJour {
     for (const c of Object.values(etat.clubs)) if (!c.manager) c.tactique.formation = meilleureFormation(etat, c);
   }
   academieJour(etat);
+  pretsJeunesJour(etat);
   boiteJour(etat);
   if (etat.jour === jourFinSaison(etat.saison)) finDeSaison(etat);
   const rapport = { jour: etat.jour, matchs: joues };

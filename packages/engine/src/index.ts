@@ -32,6 +32,7 @@ export function deserialiser(texte: string): EtatJeu {
 export { attribut, attributsCarte, type AttributsCarte } from './joueurs/attributs';
 export { PROGRAMMES, LISTE_PROGRAMMES, ATTRIBUTS_CHAMP, ATTRIBUTS_GARDIEN, BORNE_BONUS, programmeDe, attributsEntrainables, totalBonus, type InfoProgramme } from './club/entrainement';
 export { academieDe, estimationJeune, avisJeune, niveauClub, LIBELLE_CLASSES, TAILLE_MAX_ACADEMIE, type AvisJeune } from './club/academie';
+export { PRET_JEUNE, LIBELLE_ROLE, pretJeunePossible, bilanPretJeune } from './club/pret-jeunes';
 export { bilanFinSaison, enIntersaison, type BilanFinSaison, type DevenirJeune } from './bilan';
 export { jourFinSaison } from './competitions/calendrier';
 export { classementsJoueurs, saisonsDuManager, type StatJoueur, type ClassementsJoueurs, type SaisonManager } from './stats';

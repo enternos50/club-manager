@@ -21,3 +21,13 @@
 @media (max-width: 520px) {
   .aca-actions { display: grid; grid-template-columns: 1fr 1fr; }
 }
+
+/* Vrai prêt des jeunes : propositions des clubs et jeunes prêtés */
+.aca-pret-attente { margin: 0; font-size: .85rem; display: flex; align-items: center; gap: .35rem; }
+.aca-propositions { display: flex; flex-direction: column; gap: .4rem; padding: .6rem .7rem; border-radius: 12px; border: 1px solid var(--accent); background: rgba(0,0,0,.12); }
+.aca-propositions > small { display: flex; align-items: center; gap: .35rem; }
+.aca-propositions ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
+.aca-propositions li { display: flex; align-items: center; gap: .6rem; }
+.aca-propositions li > div { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.aca-propositions > button { align-self: flex-start; }
+.aca-stats { margin: 0; font-size: .85rem; }

@@ -317,3 +317,13 @@ au doigt) · 4 fin de saison · 5 compos enregistrées · 6 mercato IA et agents
 - Délai des tests porté à 180 s (`vitest.config.ts`) : `bilan` et `archives` prenaient ~58 s. Le message
   « Timeout calling onTaskUpdate » de vitest reste parfois : interne à vitest, pas un échec (216/216 OK).
 - Vérifié par les sous-agents dans le navigateur (PC et 375 px). Prochain : vrai prêt des jeunes.
+
+## Vrai prêt des jeunes (2026-12-12, non commité)
+- [x] Académie : « Chercher un prêt » (17 ans et note 50 minimum, pendant un mercato) → 2 à 5 jours plus tard, mail du
+  directeur du centre avec 0 à 4 clubs (D2 + moitié basse de D1 du pays, gérés par l'ordinateur) : rôle promis (rang à
+  son poste selon la formation du club + écart au niveau du club), part du salaire. Choix dans le mail ou sur l'académie.
+  Le jeune devient un vrai joueur (contrat 3 saisons) prêté jusqu'au 30 juin (`j.pret.academie`). `club/pret-jeunes.ts`.
+- Le club d'accueil tient sa promesse (`promessePret` dans `compo.ts` : +5 en sélection, temps partagé ≈ 1 match sur 2).
+- Progression selon `tempsJeu` (`facteurPretJeune`) : saison 60→pot 80 : titulaire +7,5, partagé +5,6, remplaçant +1,8 ;
+  réserve +6,0, centre +5,2. Rapport mensuel du club d'accueil, retour au 1er juillet avec message, rappel pendant un mercato.
+- Section « Jeunes en prêt » à l'académie, bloc « En prêt à X » + « Rappeler de prêt » sur la fiche. Test `pret-jeunes.test.ts`.

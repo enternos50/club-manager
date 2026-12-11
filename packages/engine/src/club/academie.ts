@@ -239,6 +239,17 @@ export function promouvoirJeune(etat: EtatJeu, club: Club, id: string, force = f
   if (!y) return 'Jeune introuvable.';
   if (!force && y.enPret) return 'Ce jeune joue avec la réserve : rappelle-le avant de le promouvoir.';
   if (club.effectif.length >= EFFECTIF.max) return `Effectif complet (${EFFECTIF.max} joueurs) : libère un joueur avant.`;
+  const j = joueurDepuisJeune(etat, club, y);
+  club.effectif.push(j.id);
+  actualite(etat, 'jeunes', `${club.nom} promeut ${j.nom} (${j.age} ans) du centre de formation.`, [club.id], club.manager);
+  return j;
+}
+
+/**
+ * Transforme un jeune en joueur professionnel du club (premier contrat de 3 saisons) et le retire de l'académie.
+ * Le joueur n'est ajouté à aucun effectif : c'est à l'appelant de le placer (promotion ou prêt).
+ */
+export function joueurDepuisJeune(etat: EtatJeu, club: Club, y: JeuneAcademie): Joueur {
   const r = rng(etat.graine, 'academie-promotion', y.id);
   const j = joueurVierge(nouvelIdJoueur(etat), {
     age: y.age, ligne: y.ligne, note: y.note, plafond: y.plafond, nationalite: y.nationalite, clubId: club.id, jeune: true,
@@ -251,9 +262,7 @@ export function promouvoirJeune(etat: EtatJeu, club: Club, id: string, force = f
   j.stats = nouvellesStats(etat.saison, club.id);
   j.connaissance[club.id] = Math.max(70, Math.round(y.connaissance));
   etat.joueurs[j.id] = j;
-  club.effectif.push(j.id);
-  retirer(club, id);
-  actualite(etat, 'jeunes', `${club.nom} promeut ${j.nom} (${j.age} ans) du centre de formation.`, [club.id], club.manager);
+  retirer(club, y.id);
   return j;
 }
 

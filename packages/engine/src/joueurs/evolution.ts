@@ -3,6 +3,7 @@
  * évolution du potentiel (chaque mois), connaissance des recruteurs.
  */
 import { PROGRAMMES } from '../club/entrainement';
+import { facteurPretJeune } from '../club/pret-jeunes';
 import { ENERGIE, PROGRESSION } from '../reglages';
 import { borner, rng } from '../rng';
 import type { Club, EtatJeu, Joueur } from '../types';
@@ -48,9 +49,10 @@ export function progressionHebdo(etat: EtatJeu): void {
     const k = PROGRESSION.k(j.age);
     if (k > 0 && j.plafond > j.note) {
       // les plus jeunes jouent aussi avec la réserve : le banc pénalise moins
-      const fTJ = j.age <= 21 ? 0.55 + 0.45 * j.tempsJeu : 0.35 + 0.65 * j.tempsJeu;
-      const fForm = j.age <= 21 && club ? 0.9 + 0.05 * club.installations.formation : 1;
-      const fNiv = club && club.ligue && ['L2', 'CH', 'LIGA2', 'SB', 'BL2'].includes(club.ligue) && j.plafond > 76 ? 0.92 : 1;
+      // jeune de l'académie prêté : sa progression dépend nettement de son vrai temps de jeu
+      const fTJ = j.pret?.academie ? facteurPretJeune(j.tempsJeu) : j.age <= 21 ? 0.55 + 0.45 * j.tempsJeu : 0.35 + 0.65 * j.tempsJeu;
+      const fForm = j.age <= 21 && club && !j.pret?.academie ? 0.9 + 0.05 * club.installations.formation : 1;
+      const fNiv = !j.pret?.academie && club && club.ligue && ['L2', 'CH', 'LIGA2', 'SB', 'BL2'].includes(club.ligue) && j.plafond > 76 ? 0.92 : 1;
       const gain = (k * (j.plafond - j.note) / 52) * fTJ * fForm * fNiv * facteurEntrainement(club) * j.traits.pro * r.reel(0.5, 1.5);
       j.note = Math.min(j.plafond, j.note + gain);
     }

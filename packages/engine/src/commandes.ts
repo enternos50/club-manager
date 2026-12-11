@@ -6,6 +6,7 @@ import { ajouterMessage, lireMessage, repondre, toutLire } from './boite';
 import { avancerCeremonie } from './archive';
 import { academieDe, libererJeune, preterJeune, promouvoirJeune, superviserJeune } from './club/academie';
 import { definirFocus, definirProgramme } from './club/entrainement';
+import { accepterPretJeune, chercherPretJeune, fermerMessagePretJeune, rappelerPretJeune, refuserPretsJeune, repondrePretJeune } from './club/pret-jeunes';
 import { repondrePresse } from './presse';
 import { annulerMission, embaucherRecruteur, lancerMission, licencierRecruteur, suivreJoueur, type ParamsMission } from './scouting';
 import { accepterEmploi } from './club/board';
@@ -19,7 +20,7 @@ import { reponseProlongation } from './marche/negociation';
 import { deposerOffre, libererJoueur, repondreOffre, retirerOffre, type ParamsOffre } from './marche/offres';
 import { FORMATIONS } from './reglages';
 import { actualite, enregistrerMouvement, formaterMontant } from './util';
-import type { Club, Entrainement, EtatJeu, Formation, Installations, JoueurId, ManagerId, ProgrammeEntrainement, Style } from './types';
+import type { Club, ClubId, Entrainement, EtatJeu, Formation, Installations, JoueurId, ManagerId, ProgrammeEntrainement, Style } from './types';
 
 export type Commande =
   | { type: 'tactique'; formation?: Formation; style?: Style; entrainement?: Entrainement; auto?: boolean; changementsAuto?: boolean }
@@ -52,7 +53,11 @@ export type Commande =
   | { type: 'missionScouting'; mission: ParamsMission }
   | { type: 'annulerMission'; mission: string }
   | { type: 'suivreJoueur'; joueur: JoueurId; suivre: boolean }
-  | { type: 'jeuneAcademie'; jeune: string; action: 'promouvoir' | 'liberer' | 'preter' | 'rappeler' | 'superviser' }
+  | { type: 'jeuneAcademie'; jeune: string; action: 'promouvoir' | 'liberer' | 'preter' | 'rappeler' | 'superviser' | 'chercherPret' | 'refuserPret' }
+  /** vrai prêt d'un jeune de l'académie : accepter la proposition d'un club */
+  | { type: 'jeuneAcademie'; jeune: string; action: 'accepterPret'; club: ClubId }
+  /** rappel d'un jeune de l'académie prêté (pendant un mercato) */
+  | { type: 'rappelerPretJeune'; joueur: JoueurId }
   /** cérémonie de fin de saison : page atteinte */
   | { type: 'ceremonie'; saison: number; page: number; finie: boolean };
 
@@ -80,7 +85,11 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
   if (cmd.type === 'lireMessage') return lireMessage(etat, managerId, cmd.message) ? ok('Message lu.') : erreur('Message introuvable.');
   if (cmd.type === 'toutLire') { toutLire(etat, managerId); return ok('Tous les messages sont lus.'); }
   if (cmd.type === 'ceremonie') return avancerCeremonie(etat, managerId, cmd.saison, cmd.page, cmd.finie) ? ok('') : erreur('Saison introuvable.');
-  if (cmd.type === 'repondreMessage') return repondrePresse(etat, managerId, cmd.message, cmd.reponse) ?? repondre(etat, managerId, cmd.message, cmd.reponse);
+  if (cmd.type === 'repondreMessage') {
+    const m = etat.boite?.find((x) => x.id === cmd.message && x.manager === managerId);
+    const pretJeune = m && man.club ? repondrePretJeune(etat, etat.clubs[man.club], m, cmd.reponse) : null;
+    return pretJeune ?? repondrePresse(etat, managerId, cmd.message, cmd.reponse) ?? repondre(etat, managerId, cmd.message, cmd.reponse);
+  }
   if (cmd.type === 'embaucherRecruteur') return embaucherRecruteur(etat, managerId, cmd.niveau);
   if (cmd.type === 'licencierRecruteur') return licencierRecruteur(etat, managerId, cmd.recruteur);
   if (cmd.type === 'missionScouting') return lancerMission(etat, managerId, cmd.mission);
@@ -229,11 +238,23 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       const y = academieDe(club).find((x) => x.id === cmd.jeune);
       if (!y) return erreur('Jeune introuvable.');
       if (cmd.action === 'promouvoir') {
+        const recherche = y.recherchePret?.message;
         const res = promouvoirJeune(etat, club, y.id);
+        if (typeof res !== 'string') fermerMessagePretJeune(etat, recherche, 'pretjeune-non');
         return typeof res === 'string' ? erreur(res) : ok(`${res.nom} rejoint l'équipe première.`, { joueur: res.id });
       }
-      if (cmd.action === 'liberer') { const e = libererJeune(club, y.id); return e ? erreur(e) : ok(`${y.nom} quitte le centre de formation.`); }
+      if (cmd.action === 'liberer') {
+        fermerMessagePretJeune(etat, y.recherchePret?.message, 'pretjeune-non');
+        const e = libererJeune(club, y.id);
+        return e ? erreur(e) : ok(`${y.nom} quitte le centre de formation.`);
+      }
       if (cmd.action === 'preter' || cmd.action === 'rappeler') { const e = preterJeune(club, y.id, cmd.action === 'preter'); return e ? erreur(e) : ok(cmd.action === 'preter' ? `${y.nom} joue avec la réserve jusqu'au 1er juillet : il progresse plus vite, mais ne peut pas être promu avant d'être rappelé.` : `${y.nom} revient au centre de formation.`); }
+      if (cmd.action === 'chercherPret') { const e = chercherPretJeune(etat, club, y.id); return e ? erreur(e) : ok(`Le club cherche un prêt pour ${y.nom} : les réponses arrivent d'ici quelques jours dans ta boîte mail.`); }
+      if (cmd.action === 'refuserPret') { const e = refuserPretsJeune(etat, club, y.id); return e ? erreur(e) : ok(`${y.nom} reste au centre de formation.`); }
+      if (cmd.action === 'accepterPret') {
+        const res = accepterPretJeune(etat, club, y.id, cmd.club);
+        return typeof res === 'string' ? erreur(res) : ok(`${res.nom} est prêté à ${etat.clubs[res.clubId!].nom} jusqu'au 30 juin.`, { joueur: res.id });
+      }
       if (Math.round(y.connaissance) >= 100) return erreur(`Tu sais déjà tout sur ${y.nom}.`);
       const cout = 20_000 + 10_000 * club.installations.recrutement;
       if (club.finances.solde < cout) return erreur('Fonds insuffisants.');
@@ -245,6 +266,12 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       if (cout === null) return erreur('Niveau maximum atteint.');
       if (!ameliorerInstallation(etat, club, cmd.installation)) return erreur(`Fonds insuffisants (${formaterMontant(cout)}).`);
       return ok(`Installation améliorée (niveau ${club.installations[cmd.installation]}).`);
+    }
+    case 'rappelerPretJeune': {
+      const j = etat.joueurs[cmd.joueur];
+      if (!j) return erreur('Joueur introuvable.');
+      const e = rappelerPretJeune(etat, club, j);
+      return e ? erreur(e) : ok(`${j.nom} revient dans ton effectif.`);
     }
     case 'leverOption': {
       const j = etat.joueurs[cmd.joueur];

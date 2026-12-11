@@ -40,7 +40,17 @@ export function lignePoste(p: string): Ligne {
 /** Score de sélection : note effective, avec une préférence pour faire tourner les fatigués. */
 function scoreSelection(j: Joueur, l: Ligne): number {
   const fatigue = j.energie < 62 ? (62 - j.energie) * 0.6 : 0;
-  return noteEffective(j, l) - fatigue;
+  return noteEffective(j, l) - fatigue + promessePret(j, l);
+}
+
+/**
+ * Jeune de l'académie prêté : le club d'accueil tient sa promesse de temps de jeu, sans aligner un joueur bien
+ * trop faible. Titulaire promis : +5 ; temps partagé : +5 seulement quand il a peu joué récemment (≈ un match sur deux).
+ */
+function promessePret(j: Joueur, l: Ligne): number {
+  const role = j.pret?.academie?.role;
+  if (!role || l !== j.ligne) return 0;
+  return role === 'titulaire' || (role === 'rotation' && j.tempsJeu < 0.5) ? 5 : 0;
 }
 
 /** Ligne à laquelle chaque titulaire joue, déduite de sa position dans la liste et de la formation. */

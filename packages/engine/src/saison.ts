@@ -4,6 +4,7 @@
 import { cloreArchive, creerArchive, suivreClubsHumains } from './archive';
 import { bilanSaison, confianceApresMatch, fixerObjectifs, rangAttendu } from './club/board';
 import { meilleureFormation } from './club/compo';
+import { annoncerRetoursPretsJeunes } from './club/pret-jeunes';
 import { droitsTV, primeParticipationEurope, primeTourEurope, primeVainqueurEurope, primesEuropeMatch, recettesMatch, revenusAnnuelsEstimes } from './club/finances';
 import { datesBarrage } from './competitions/calendrier';
 import { avancerCoupe, creerConfrontation, majClassement, nouveauTour, nouvelleCompetition, rangDans, trierClassement } from './competitions/competition';
@@ -284,6 +285,7 @@ export function nouvelleSaison(etat: EtatJeu): void {
     if (j.stats.matchs > 0 || j.clubId) j.carriere.push({ ...j.stats, note: Math.round(j.note) });
     if (j.carriere.length > 30) j.carriere.shift();
   }
+  annoncerRetoursPretsJeunes(etat);
   finDesPrets(etat, (j, accueil) => decisionOptionAchat(etat, j, accueil));
   finDesContrats(etat);
   // mouvements et finances de la saison écoulée, avant leur remise à zéro

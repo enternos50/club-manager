@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
-import { Ambulance, Coins, FilePen, MessagesSquare, PenLine, Search, Send, Star, X } from 'lucide-preact';
+import { Ambulance, Coins, FilePen, MessagesSquare, PenLine, Search, Send, Star, Undo2, X } from 'lucide-preact';
 import {
-  estimation, etatScouting, mercatoOuvert, nationaliteFr, offreActive, statsDeLaSaison,
+  bilanPretJeune, estimation, etatScouting, LIBELLE_ROLE, mercatoOuvert, nationaliteFr, offreActive, statsDeLaSaison,
   type Joueur,
 } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
@@ -78,7 +78,8 @@ export function FicheJoueur({ id }: { id: string }) {
           {mien && j.refusNegociationJusqua > e.jour && (
             <p class="rouge"><strong>Il refuse de prolonger.</strong> {j.refusRaison} Tu pourras en reparler dans {j.refusNegociationJusqua - e.jour} jour(s).</p>
           )}
-          {j.pret && <p class="muet">Prêt jusqu'au 30 juin{j.pret.optionAchat ? ` · option d'achat ${montant(j.pret.optionAchat)}${j.pret.obligationAchat ? ' (obligatoire)' : ''}` : ''}</p>}
+          {j.pret?.academie && j.pret.clubPreteur === monClubId && <PretJeune j={j} />}
+          {j.pret && !(j.pret.academie && j.pret.clubPreteur === monClubId) && <p class="muet">Prêt jusqu'au 30 juin{j.pret.optionAchat ? ` · option d'achat ${montant(j.pret.optionAchat)}${j.pret.obligationAchat ? ' (obligatoire)' : ''}` : ''}</p>}
         </Carte>
 
         <Carte titre={`Saison ${e.saison}-${(e.saison + 1) % 100}`}>
@@ -99,6 +100,10 @@ export function FicheJoueur({ id }: { id: string }) {
             {!j.pret && <button class="secondaire" onClick={() => commande({ type: 'mettreEnPret', joueur: j.id, enPret: !j.enPret })}>{j.enPret ? <><X size={16} class="ic" /> Ne plus proposer au prêt</> : <><Send size={16} class="ic" /> Proposer au prêt</>}</button>}
             {j.pret && j.clubId === monClub.id && j.pret.optionAchat !== null && !j.pret.obligationAchat && (
               <button onClick={() => commande({ type: 'leverOption', joueur: j.id, lever: !j.pret!.optionLevee })}>{j.pret.optionLevee ? "Annuler la levée d'option" : `Lever l'option (${montant(j.pret.optionAchat)})`}</button>
+            )}
+            {j.pret?.academie && j.pret.clubPreteur === monClub.id && (
+              <button class="secondaire" disabled={!mercatoOuvert(e.jour)} title={mercatoOuvert(e.jour) ? undefined : 'Rappel possible pendant le mercato (janvier, juillet-août)'}
+                onClick={() => { if (confirm(`Rappeler ${j.nom} dans ton effectif ? Son prêt s'arrête aussitôt.`)) commande({ type: 'rappelerPretJeune', joueur: j.id }); }}><Undo2 size={16} class="ic" /> Rappeler de prêt</button>
             )}
             {!j.pret && j.clubId === monClub.id && (
               <button class="danger" onClick={() => { if (confirm(`Libérer ${j.nom} ? Indemnité : ${montant(indemnite)}. Il partira immédiatement.`)) commande({ type: 'liberer', joueur: j.id }); }}>Libérer</button>
@@ -165,5 +170,20 @@ function ModaleVente({ j, fermer }: { j: Joueur; fermer: () => void }) {
         <button class="secondaire" onClick={fermer}>Annuler</button>
       </div>
     </Modale>
+  );
+}
+
+/** Jeune de l'académie prêté par mon club : club d'accueil, rôle promis et bilan depuis le début du prêt. */
+function PretJeune({ j }: { j: Joueur }) {
+  const { etat } = useJeu();
+  const e = etat!;
+  const b = bilanPretJeune(e, j);
+  const p = j.pret!;
+  return (
+    <div class="pret-jeune">
+      <p><strong>En prêt à {e.clubs[j.clubId!]?.nom}</strong> jusqu'au 30 juin · {LIBELLE_ROLE[p.academie!.role]} promis · {Math.round(p.partSalaire * 100)} % du salaire payé par le club d'accueil</p>
+      <p class="muet">Depuis le début du prêt : {b.matchs} match{b.matchs > 1 ? 's' : ''} sur {b.matchsClub}, {b.minutes} min, {b.buts} but{b.buts > 1 ? 's' : ''}, {b.passes} passe{b.passes > 1 ? 's' : ''} déc.{b.note !== null ? `, note moy. ${b.note.toFixed(1)}` : ''} · note {Math.round(p.noteDebut)} → {Math.round(j.note)}</p>
+      {!mercatoOuvert(e.jour) && <p class="muet">Rappel possible pendant le mercato (janvier, ou juillet-août).</p>}
+    </div>
   );
 }

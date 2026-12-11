@@ -56,6 +56,19 @@ export interface Pret {
   noteDebut: number;
   /** décision du club d'accueil humain de lever l'option d'achat */
   optionLevee?: boolean;
+  /** prêt d'un jeune du centre de formation (absent pour les prêts ordinaires) */
+  academie?: { debut: number; role: RolePret; dernierSuivi?: number };
+}
+
+/** temps de jeu promis par le club qui accueille un jeune prêté */
+export type RolePret = 'titulaire' | 'rotation' | 'remplacant';
+
+/** réponse d'un club à une recherche de prêt pour un jeune de l'académie */
+export interface PropositionPretJeune {
+  club: ClubId;
+  role: RolePret;
+  /** part du salaire payée par le club d'accueil (0-1) */
+  partSalaire: number;
 }
 
 export interface Blessure {
@@ -233,6 +246,8 @@ export interface JeuneAcademie {
   /** jour limite pour le promouvoir ou le libérer (à 19 ans) */
   echeance?: number;
   enPret?: boolean;
+  /** recherche d'un vrai prêt : réponses attendues le jour `reponse`, valables jusqu'à `expire` (fin du mercato) */
+  recherchePret?: { demande: number; reponse: number; propositions?: PropositionPretJeune[]; expire?: number; message?: string };
 }
 
 // ───────────────────────── Matchs et compétitions ─────────────────────────
