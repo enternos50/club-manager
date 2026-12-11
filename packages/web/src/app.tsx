@@ -26,6 +26,7 @@ import { EcranEntrainement } from './ecrans/entrainement';
 import { EcranAcademie } from './ecrans/academie';
 import { EcranStatistiques } from './ecrans/statistiques';
 import { EcranFinSaison } from './ecrans/fin-saison';
+import { EcranAvantMatch, RetourAvantMatch } from './ecrans/avant-match';
 import { finaleAMontrer, ResultatFinaleEnAttente } from './ui/finale';
 import { matchEnDirect } from './ui/direct-en-cours';
 import './bureau.css';
@@ -107,6 +108,7 @@ function Coque() {
     case 'entrainement': contenu = <EcranEntrainement />; break;
     case 'formation': contenu = <EcranAcademie />; break;
     case 'fin-saison': contenu = <EcranFinSaison />; break;
+    case 'avant-match': contenu = <EcranAvantMatch />; break;
     case 'stats':contenu = <EcranStatistiques key={route.params[0] ?? ''} vue={route.params[0]} />; break;
     default: contenu = <Tableau />;
   }
@@ -168,6 +170,7 @@ function Coque() {
             <button class="retour-haut" onClick={() => retour(parent)}><ChevronLeft size={22} class="ic" /> Retour</button>
           </div>
         )}
+        {ecran === 'tactique' && route.query.get('depuis') === 'avant-match' && <RetourAvantMatch />}
         {contenu}
       </main>
 

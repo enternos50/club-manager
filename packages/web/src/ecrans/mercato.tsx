@@ -1,13 +1,13 @@
 import { roleDans } from '../ui/aides';
 import { useState } from 'preact/hooks';
-import { Ambulance, Circle, CircleDot, FileText, Hourglass, MessagesSquare, Minus, Plus, RotateCcw } from 'lucide-preact';
+import { Ambulance, ChevronDown, ChevronUp, Circle, CircleDot, FileText, Hourglass, MessagesSquare, Minus, Plus, RotateCcw, SlidersHorizontal } from 'lucide-preact';
 import {
-  CHAMPIONNATS, finMercato, formaterDate, mercatoOuvert, offreActive,
+  CHAMPIONNATS, finMercato, formaterDate, mercatoOuvert, offreActive, prixDemande, salaireDemande,
   type EtatJeu, type Joueur, type Ligne, type Offre, type StatutOffre,
 } from '@club-manager/engine';
 import { MOI, useJeu } from '../jeu/session';
-import { Carte, Ecusson, montant, NomClub, Note, Onglets, Vide } from '../ui/commun';
-import { BandeauBudget, concurrents, delaiReponse, Negociation } from '../ui/negociation';
+import { Carte, Ecusson, Ligne as PastilleLigne, montant, NomClub, Note, Onglets, poste, Vide } from '../ui/commun';
+import { BandeauBudget, budgets, concurrents, delaiReponse, Negociation } from '../ui/negociation';
 import { TableJoueurs } from '../ui/table-joueurs';
 import { CarteJoueur } from '../ui/carte-joueur';
 import { aller, lien } from '../ui/routeur';
@@ -74,8 +74,41 @@ interface Filtres {
   /** 0 = sans limite */
   valeurMax: number;
   ligue: string; statut: 'marche' | 'vente' | 'pret' | 'libres'; texte: string;
+  /** seulement les joueurs que le club peut réellement se payer */
+  moyens: boolean;
 }
-const FILTRES_DEFAUT: Filtres = { ligne: 'tous', ageMax: 40, noteMin: 65, noteMax: 99, valeurMax: 0, ligue: 'toutes', statut: 'marche', texte: '' };
+const FILTRES_DEFAUT: Filtres = { ligne: 'tous', ageMax: 40, noteMin: 65, noteMax: 99, valeurMax: 0, ligue: 'toutes', statut: 'marche', texte: '', moyens: false };
+
+/** Nombre de filtres qui s'écartent des réglages par défaut (le nom recherché n'en fait pas partie). */
+function nbFiltresActifs(f: Filtres): number {
+  const d = FILTRES_DEFAUT;
+  return [f.ligne !== d.ligne, f.ageMax !== d.ageMax, f.noteMin !== d.noteMin || f.noteMax !== d.noteMax,
+    f.valeurMax !== d.valeurMax, f.ligue !== d.ligue, f.statut !== d.statut, f.moyens].filter(Boolean).length;
+}
+
+/**
+ * Ce que coûterait le joueur au club, avec les mêmes calculs que le moteur :
+ * indemnité demandée par le vendeur (selon la difficulté) et salaire réclamé par le joueur.
+ * Prêt seul : pas d'indemnité, le salaire actuel du joueur est à payer.
+ */
+function coutJoueur(etat: EtatJeu, j: Joueur, clubId: string): { indemnite: number; salaire: number; pret: boolean } {
+  const club = etat.clubs[clubId];
+  const vendeur = j.clubId ? etat.clubs[j.clubId] : null;
+  if (!vendeur) return { indemnite: 0, salaire: salaireDemande(etat, j, club), pret: false };
+  if (j.enPret && !j.enVente) return { indemnite: 0, salaire: j.contrat?.salaire ?? 0, pret: true };
+  return { indemnite: prixDemande(etat, j, vendeur, club), salaire: salaireDemande(etat, j, club), pret: false };
+}
+
+/** Le club peut-il se payer ce joueur (budget transferts et marge salariale affichés en haut) ? */
+function dansMesMoyens(etat: EtatJeu, j: Joueur, clubId: string): boolean {
+  // Une offre déjà en cours est comptée dans le budget engagé : on la retire pour ne pas la compter deux fois.
+  const offre = etat.offres.find((o) => o.acheteur === clubId && o.joueur === j.id && offreActive(o));
+  const b = budgets(etat, clubId, offre?.id);
+  const c = coutJoueur(etat, j, clubId);
+  // Joueur libre : la prime à la signature compte, si elle est déjà connue (offre en cours).
+  const prime = !j.clubId ? offre?.primeSignature ?? 0 : 0;
+  return c.indemnite + prime <= b.transferts && c.salaire <= b.salaires;
+}
 const CLE_FILTRES = 'cm-filtres-marche';
 
 function lireFiltres(): Filtres {
@@ -105,7 +138,10 @@ function CurseurValeur({ valeur, changer }: { valeur: number; changer: (v: numbe
 
 function Recherche({ etat, clubId }: { etat: EtatJeu; clubId: string }) {
   const [filtres, setFiltres] = useState(lireFiltres);
-  const { ligne, ageMax, noteMin, noteMax, valeurMax, ligue, statut, texte } = filtres;
+  // Sur téléphone, le panneau des filtres est replié par défaut.
+  const [panneau, setPanneau] = useState(false);
+  const { ligne, ageMax, noteMin, noteMax, valeurMax, ligue, statut, texte, moyens } = filtres;
+  const actifs = nbFiltresActifs(filtres);
   const regler = (partiel: Partial<Filtres>) => {
     const neufs = { ...filtres, ...partiel };
     setFiltres(neufs);
@@ -129,12 +165,25 @@ function Recherche({ etat, clubId }: { etat: EtatJeu; clubId: string }) {
       const c = j.clubId ? etat.clubs[j.clubId] : null;
       if (ligue === 'europe' ? c?.ligue !== null || !c : c?.ligue !== ligue) return false;
     }
+    // en dernier : c'est le calcul le plus coûteux
+    if (moyens && !dansMesMoyens(etat, j, clubId)) return false;
     return true;
   });
   return (
     <Carte>
-      <div class="filtres">
+      <div class="filtres-barre">
         <label class="champ"><span>Nom</span><input value={texte} placeholder="Rechercher…" onInput={(ev) => regler({ texte: (ev.target as HTMLInputElement).value })} /></label>
+        <button type="button" class={`secondaire bouton-filtres seul-tel ${panneau ? 'actif' : ''}`} aria-expanded={panneau} onClick={() => setPanneau(!panneau)}>
+          <SlidersHorizontal size={17} /> Filtres{actifs > 0 && <span class="compteur-filtres">{actifs}</span>}
+          {panneau ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        </button>
+      </div>
+      <label class={`bascule-moyens ${moyens ? 'actif' : ''}`}>
+        <input type="checkbox" checked={moyens} onChange={(ev) => regler({ moyens: (ev.target as HTMLInputElement).checked })} />
+        <span><b>Dans mes moyens</b><small class="muet"> : prix demandé et salaire réclamé couverts par mon budget</small></span>
+      </label>
+      <div class={`panneau-filtres ${panneau ? 'ouvert' : ''}`}>
+      <div class="filtres">
         <label class="champ"><span>Poste</span>
           <select value={ligne} onChange={(ev) => regler({ ligne: (ev.target as HTMLSelectElement).value as Ligne | 'tous' })}>
             <option value="tous">Tous</option><option value="G">Gardiens</option><option value="D">Défenseurs</option><option value="M">Milieux</option><option value="A">Attaquants</option>
@@ -159,9 +208,45 @@ function Recherche({ etat, clubId }: { etat: EtatJeu; clubId: string }) {
         </label>
       </div>
       <button type="button" class="secondaire petit" onClick={() => regler(FILTRES_DEFAUT)}><RotateCcw size={15} /> Réinitialiser</button>
+      </div>
       <p class="muet">{res.length} joueur(s) sur le marché. Un joueur qui n'y est pas se contacte depuis la page de son club (Compétitions → club → fiche du joueur).</p>
-      <TableJoueurs etat={etat} joueurs={res} options={{ monClub: clubId, club: true, limite: 150, triNote: true, demandePour: clubId }} />
+      <div class="cache-tel">
+        <TableJoueurs etat={etat} joueurs={res} options={{ monClub: clubId, club: true, limite: 150, triNote: true, demandePour: clubId }} />
+      </div>
+      <ListeMarcheTel etat={etat} joueurs={res} clubId={clubId} />
     </Carte>
+  );
+}
+
+/** Version téléphone de la recherche : une ligne compacte par joueur, sans défilement horizontal. */
+function ListeMarcheTel({ etat, joueurs, clubId }: { etat: EtatJeu; joueurs: Joueur[]; clubId: string }) {
+  const LIMITE = 100;
+  const tries = [...joueurs].sort((a, b) => b.note - a.note).slice(0, LIMITE);
+  return (
+    <div class="seul-tel">
+      <ul class="liste-marche">
+        {tries.map((j) => {
+          const c = coutJoueur(etat, j, clubId);
+          const club = j.clubId ? etat.clubs[j.clubId] : null;
+          return (
+            <li key={j.id}>
+              <a href={lien(`joueur/${j.id}`)}>
+                <Note n={j.note} petit />
+                <span class="lm-nom">
+                  <b>{j.nom}</b>
+                  <small class="muet"><PastilleLigne l={j.ligne} /> {poste(j)} · {j.age} ans{club ? <> · <Ecusson club={club} taille={14} /> {club.court}</> : ' · libre'}</small>
+                </span>
+                <span class="lm-prix">
+                  <b>{c.pret ? 'Prêt' : club ? montant(c.indemnite) : 'Libre'}</b>
+                  <small class="muet">{montant(c.salaire)}/an</small>
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+      {joueurs.length > tries.length && <p class="muet">… {joueurs.length - tries.length} autres joueurs (affine la recherche).</p>}
+    </div>
   );
 }
 

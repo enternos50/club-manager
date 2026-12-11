@@ -298,7 +298,7 @@ au doigt) · 4 fin de saison · 5 compos enregistrées · 6 mercato IA et agents
   Idée laissée pour plus tard : vrai prêt des jeunes dans un club identifié.
 - Tous les lots du plan du 2026-12-09 sont faits : 197 tests + test long 20 saisons OK. Rien de commité ; retour du joueur attendu.
 
-## Modes de difficulté (2026-12-11, non commité, pas encore vu à l'écran)
+## Modes de difficulté (2026-12-11, publié en 07cd6f2, pas encore vu à l'écran)
 - [x] Débutant / Moyen / Difficile choisi à la création, fixé ensuite (`config.difficulte`, absent = moyen = jeu actuel
   à l'identique). Bloc `DIFFICULTE` dans `reglages.ts`. Seulement pour les clubs humains. Effets : argent de départ et
   prime de classement ×1,5 / ×0,7 ; prix demandé ×0,85 / ×1,15 ; salaires ×0,9 / ×1,1 ; patience 5 / 4 / 3 ; objectif
@@ -306,3 +306,14 @@ au doigt) · 4 fin de saison · 5 compos enregistrées · 6 mercato IA et agents
   quand l'humain vend (à retirer si l'utilisateur ne veut pas). 216 tests OK, typecheck et build OK.
 - Ensuite, dans l'ordre demandé : conforts (filtre « dans mes moyens » au mercato, écran d'avant-match, mercato et
   classements sur téléphone), puis vrai prêt des jeunes, puis multijoueur (seulement avec son accord).
+
+## Conforts (2026-12-12, non commité)
+- [x] Écran d'avant-match à chaque match (`ecrans/avant-match.tsx` + `.css`, route `#/avant-match`) : `continuer`
+  s'arrête le matin du match (`avantMatch`), « Lancer le match » joue. Tactique ouverte depuis l'avant-match : barre
+  « ‹ Avant-match » + « Lancer le match » (`#/tactique?depuis=avant-match`).
+- [x] Mercato : filtre « Dans mes moyens » (prix demandé selon difficulté + salaire vs marge). Téléphone (≤ 480 px) :
+  bouton « Filtres » repliable avec compteur, liste compacte (prix demandé, salaire). Classements téléphone : #, club,
+  J, Diff, Pts seulement ; noms courts dans les résultats.
+- Délai des tests porté à 180 s (`vitest.config.ts`) : `bilan` et `archives` prenaient ~58 s. Le message
+  « Timeout calling onTaskUpdate » de vitest reste parfois : interne à vitest, pas un échec (216/216 OK).
+- Vérifié par les sous-agents dans le navigateur (PC et 375 px). Prochain : vrai prêt des jeunes.

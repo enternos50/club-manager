@@ -139,6 +139,8 @@ export interface ResultatAvancee {
   nouvelleSaison: boolean;
   /** le championnat vient de se terminer : bilan de fin de saison à montrer */
   finSaison?: boolean;
+  /** arrêté le jour de notre match, juste avant de le jouer : écran d'avant-match à montrer */
+  avantMatch?: MatchId;
 }
 
 const pause = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -147,8 +149,10 @@ const pause = () => new Promise<void>((r) => setTimeout(r, 0));
  * Avance jusqu'au prochain match du club (joué inclus). S'arrête plus tôt si une décision
  * nous attend (offre reçue, contre-proposition, offre d'emploi, réponse à une de nos offres).
  * `dureeMax` limite l'avancée en jours (choix « 1 jour » / « 1 semaine » pendant le mercato).
+ * Le jour de notre match, on s'arrête avant de le jouer (écran d'avant-match), sauf avec `jouer`
+ * (bouton « Lancer le match ») quand on en est déjà à ce jour au départ.
  */
-export async function continuer(dureeMax?: number): Promise<ResultatAvancee> {
+export async function continuer(dureeMax?: number, jouer = false): Promise<ResultatAvancee> {
   const e = partie();
   if (occupe) return { match: null, arret: null, nouvelleSaison: false };
   occupe = true;
@@ -179,6 +183,8 @@ export async function continuer(dureeMax?: number): Promise<ResultatAvancee> {
     const enReflexion = new Set(mesOffres.filter((o) => o.reflexion).map((o) => o.id));
     const finSaison = jourFinSaison(saison);
     for (let i = 0; i < maxJours; i++) {
+      // jour de notre match : l'avant-match d'abord (sauf s'il vient d'être validé)
+      if (cible && e.jour === cible.jour && !(jouer && i === 0)) { res.avantMatch = cible.id; break; }
       // la veille de notre match, on garde une copie pour pouvoir le rejouer avec nos changements en direct
       if (cible && e.jour === cible.jour) direct = { match: cible.id, avant: structuredClone(e), interventions: [], commandes: [] };
       const veille = e.jour;

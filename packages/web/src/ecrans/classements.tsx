@@ -56,6 +56,12 @@ export function Classements({ comp: compParam }: { comp?: string }) {
   );
 }
 
+/** Nom complet sur PC, nom court sur téléphone (≤ 480 px). */
+function NomAdapte({ etat, id }: { etat: EtatJeu; id: string }) {
+  const c = etat.clubs[id];
+  return <><span class="cache-tel">{c?.nom}</span><span class="seul-tel">{c?.court}</span></>;
+}
+
 /** Avant la première journée, le classement est affiché par ordre alphabétique. */
 function classementAffiche(etat: EtatJeu, comp: Competition) {
   if (comp.classement.some((l) => l.j > 0)) return comp.classement;
@@ -155,9 +161,9 @@ function Resultats({ etat, comp }: { etat: EtatJeu; comp: Competition }) {
         {liste.map((m) => (
           <li key={m.id}>
             <a href={lien(`match/${m.id}`)}>
-              <span class="dom">{etat.clubs[m.dom]?.nom} <Ecusson club={etat.clubs[m.dom]} taille={16} /></span>
+              <span class="dom"><NomAdapte etat={etat} id={m.dom} /> <Ecusson club={etat.clubs[m.dom]} taille={16} /></span>
               <span class="score">{m.joue ? scoreTexte(m) : '–'}</span>
-              <span class="ext"><Ecusson club={etat.clubs[m.ext]} taille={16} /> {etat.clubs[m.ext]?.nom}</span>
+              <span class="ext"><Ecusson club={etat.clubs[m.ext]} taille={16} /> <NomAdapte etat={etat} id={m.ext} /></span>
             </a>
           </li>
         ))}
@@ -200,11 +206,11 @@ function Tours({ etat, comp }: { etat: EtatJeu; comp: Competition }) {
               const ms = c.matchs.map((id) => etat.matchs[id]).filter(Boolean);
               return (
                 <li key={i}>
-                  <span class={`dom ${c.vainqueur === c.a ? 'gagnant' : ''}`}>{etat.clubs[c.a]?.nom} <Division etat={etat} comp={comp.id} club={c.a} /> <Ecusson club={etat.clubs[c.a]} taille={16} /></span>
+                  <span class={`dom ${c.vainqueur === c.a ? 'gagnant' : ''}`}><NomAdapte etat={etat} id={c.a} /> <Division etat={etat} comp={comp.id} club={c.a} /> <Ecusson club={etat.clubs[c.a]} taille={16} /></span>
                   <span class="score">
                     {ms.map((m) => <a key={m.id} href={lien(`match/${m.id}`)}>{m.joue ? scoreTexte(m) : '–'}</a>)}
                   </span>
-                  <span class={`ext ${c.vainqueur === c.b ? 'gagnant' : ''}`}><Ecusson club={etat.clubs[c.b]} taille={16} /> {etat.clubs[c.b]?.nom} <Division etat={etat} comp={comp.id} club={c.b} /></span>
+                  <span class={`ext ${c.vainqueur === c.b ? 'gagnant' : ''}`}><Ecusson club={etat.clubs[c.b]} taille={16} /> <NomAdapte etat={etat} id={c.b} /> <Division etat={etat} comp={comp.id} club={c.b} /></span>
                 </li>
               );
             })}

@@ -17,15 +17,21 @@ export function nouveautesVues(): void {
   rafraichir();
 }
 
-export async function lancerContinuer(ecranActuel: string, dureeMax?: number): Promise<void> {
+/**
+ * `jouer` : lance notre match du jour (« Lancer le match ») au lieu de s'arrêter sur l'avant-match.
+ * Depuis l'écran d'avant-match, continuer lance toujours le match.
+ */
+export async function lancerContinuer(ecranActuel: string, dureeMax?: number, jouer = false): Promise<void> {
   // un match en direct n'est pas fini : on y retourne au lieu d'avancer la saison
   const live = matchEnDirect();
   if (live) { aller(`match/${live}?direct=1`); return; }
   const avant = dejaConnus() ?? new Set(messagesPour(partie(), MOI).map((m) => m.id));
-  const res = await continuer(dureeMax);
+  const res = await continuer(dureeMax, jouer || ecranActuel === 'avant-match');
   // match en direct : on change de page d'abord, la fenêtre attendra qu'on en sorte
   if (res.match) { signalerDirect(res.match, true); aller(`match/${res.match}?direct=1`); }
   repere = { partie: idPartie(), avant };
+  // jour de notre match : l'avant-match s'affiche avant le direct
+  if (res.avantMatch) { aller('avant-match'); rafraichir(); return; }
   // fin du championnat : le bilan de la saison s'ouvre (après le match en direct s'il y en avait un)
   if (res.finSaison && !res.match) { aller('fin-saison'); rafraichir(); return; }
   if (!res.match) {
