@@ -11,6 +11,7 @@ import { lien } from '../ui/routeur';
 import { Trophee } from '../ui/trophees';
 import '../ui/finale.css';
 import { BadgePalier, BarreVND, NomEntraineur, pct } from './entraineur';
+import { classementAffiche } from './classements';
 
 const LIBELLES_DIFFICULTE = { debutant: 'Débutant', moyen: 'Moyen', difficile: 'Difficile' } as const;
 
@@ -28,7 +29,9 @@ export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
   const club = e.clubs[id];
   const comp = club.ligue ? e.competitions[club.ligue] : null;
   // pas de rang avant la première journée
-  const rang = comp && comp.classement.some((l) => l.j > 0) ? comp.classement.findIndex((l) => l.club === id) + 1 : 0;
+  // classement affiché : sans le match regardé en direct tant qu'il n'est pas fini
+  const lignes = comp ? classementAffiche(e, comp) : [];
+  const rang = lignes.some((l) => l.j > 0) ? lignes.findIndex((l) => l.club === id) + 1 : 0;
   const trophees = e.palmares.filter((p) => p.vainqueur === id);
   const man = e.managers[MOI];
 

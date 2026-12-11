@@ -11,7 +11,7 @@ import { delaiReponse } from '../ui/negociation';
 import { Carte, Ecusson, montant, NomClub, nomCompetition, Vide, Division } from '../ui/commun';
 import { matchsDe, pourcent, resultat, scoreTexte } from '../ui/aides';
 import { aller, lien, useRoute } from '../ui/routeur';
-import { MiniClassement } from './classements';
+import { classementAffiche, MiniClassement } from './classements';
 import { estFinale } from '../ui/finale';
 import { Trophee } from '../ui/trophees';
 
@@ -43,8 +43,10 @@ export function Tableau() {
   const joueurs = club ? club.effectif.map((id) => e.joueurs[id]).filter(Boolean) : [];
   const blesses = joueurs.filter((j) => j.blessure && j.blessure.jusqua > e.jour).length;
   const fatigues = joueurs.filter((j) => j.energie < 60).length;
-  const ligne = club?.ligue ? e.competitions[club.ligue]?.classement.find((l) => l.club === club.id) : null;
-  const rang = club?.ligue && ligne && ligne.j > 0 ? e.competitions[club.ligue].classement.indexOf(ligne) + 1 : null;
+  // classement affiché : sans le match regardé en direct tant qu'il n'est pas fini
+  const lignesLigue = club?.ligue && e.competitions[club.ligue] ? classementAffiche(e, e.competitions[club.ligue]) : [];
+  const ligne = lignesLigue.find((l) => l.club === club?.id) ?? null;
+  const rang = ligne && ligne.j > 0 ? lignesLigue.indexOf(ligne) + 1 : null;
   const decisions = attente.offresRecues.length + attente.contrePropositions.length;
 
   // match en cours : le bureau (résultats, classement, alertes) dévoilerait la fin
@@ -365,7 +367,7 @@ function ProchainMatch({ etat, m, club }: { etat: EtatJeu; m: Match; club: strin
   const [v, n, d] = coteAvantMatch(etat, m);
   const dom = m.dom === club;
   const comp = etat.competitions[m.comp];
-  const forme = (id: string) => comp?.classement.find((l) => l.club === id)?.forme.slice(-5) ?? [];
+  const forme = (id: string) => (comp ? classementAffiche(etat, comp) : []).find((l) => l.club === id)?.forme.slice(-5) ?? [];
   const h = habillageDe(etat, m.comp);
   const finale = estFinale(etat, m);
   return (

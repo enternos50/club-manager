@@ -68,7 +68,7 @@ function NomAdapte({ etat, id }: { etat: EtatJeu; id: string }) {
  * contribution tant que le direct n'est pas fini, pour ne pas dévoiler le résultat.
  * Avant la première journée, le classement est affiché par ordre alphabétique.
  */
-function classementAffiche(etat: EtatJeu, comp: Competition) {
+export function classementAffiche(etat: EtatJeu, comp: Competition) {
   const live = matchEnDirect();
   const m = live ? etat.matchs[live] : undefined;
   let lignes = comp.classement;
