@@ -1,0 +1,1682 @@
+[
+  {
+    "club": "aj-auxerre",
+    "nom": "Christophe Pélissier",
+    "nationalite": "France",
+    "naissance": 1965,
+    "stature": 3
+  },
+  {
+    "club": "as-monaco",
+    "nom": "Adi Hütter",
+    "nationalite": "Austria",
+    "naissance": 1970,
+    "stature": 4
+  },
+  {
+    "club": "angers-sco",
+    "nom": "Alexandre Dujeux",
+    "nationalite": "France",
+    "naissance": 1979,
+    "stature": 2
+  },
+  {
+    "club": "fc-lorient",
+    "nom": "Olivier Pantaloni",
+    "nationalite": "France",
+    "naissance": 1966,
+    "stature": 3
+  },
+  {
+    "club": "fc-metz",
+    "nom": "Stéphane Le Mignan",
+    "nationalite": "France",
+    "naissance": 1975,
+    "stature": 2
+  },
+  {
+    "club": "fc-nantes",
+    "nom": "Luís Castro",
+    "nationalite": "Portugal",
+    "naissance": 1961,
+    "stature": 3
+  },
+  {
+    "club": "le-havre-ac",
+    "nom": "Didier Digard",
+    "nationalite": "France",
+    "naissance": 1986,
+    "stature": 2
+  },
+  {
+    "club": "losc-lille",
+    "nom": "Bruno Génésio",
+    "nationalite": "France",
+    "naissance": 1966,
+    "stature": 3
+  },
+  {
+    "club": "ogc-nice",
+    "nom": "Franck Haise",
+    "nationalite": "France",
+    "naissance": 1971,
+    "stature": 3
+  },
+  {
+    "club": "olympique-lyonnais",
+    "nom": "Paulo Fonseca",
+    "nationalite": "Portugal",
+    "naissance": 1973,
+    "stature": 4
+  },
+  {
+    "club": "olympique-de-marseille",
+    "nom": "Roberto De Zerbi",
+    "nationalite": "Italy",
+    "naissance": 1979,
+    "stature": 4
+  },
+  {
+    "club": "paris-fc",
+    "nom": "Stéphane Gilli",
+    "nationalite": "France",
+    "naissance": 1975,
+    "stature": 2
+  },
+  {
+    "club": "paris-saint-germain",
+    "nom": "Luis Enrique",
+    "nationalite": "Spain",
+    "naissance": 1970,
+    "stature": 5
+  },
+  {
+    "club": "rc-lens",
+    "nom": "Pierre Sage",
+    "nationalite": "France",
+    "naissance": 1979,
+    "stature": 2
+  },
+  {
+    "club": "rc-strasbourg",
+    "nom": "Liam Rosenior",
+    "nationalite": "England",
+    "naissance": 1984,
+    "stature": 2
+  },
+  {
+    "club": "stade-brestois",
+    "nom": "Éric Roy",
+    "nationalite": "France",
+    "naissance": 1967,
+    "stature": 3
+  },
+  {
+    "club": "stade-rennais",
+    "nom": "Habib Beye",
+    "nationalite": "Senegal",
+    "naissance": 1977,
+    "stature": 2
+  },
+  {
+    "club": "toulouse-fc",
+    "nom": "Carles Martínez Novell",
+    "nationalite": "Spain",
+    "naissance": 1984,
+    "stature": 2
+  },
+  {
+    "club": "afc-bournemouth",
+    "nom": "Andoni Iraola",
+    "nationalite": "Spain",
+    "naissance": 1982,
+    "stature": 3
+  },
+  {
+    "club": "arsenal",
+    "nom": "Mikel Arteta",
+    "nationalite": "Spain",
+    "naissance": 1982,
+    "stature": 4
+  },
+  {
+    "club": "aston-villa",
+    "nom": "Unai Emery",
+    "nationalite": "Spain",
+    "naissance": 1971,
+    "stature": 4
+  },
+  {
+    "club": "brentford",
+    "nom": "Keith Andrews",
+    "nationalite": "Republic of Ireland",
+    "naissance": 1980,
+    "stature": 1
+  },
+  {
+    "club": "brighton",
+    "nom": "Fabian Hürzeler",
+    "nationalite": "Germany",
+    "naissance": 1993,
+    "stature": 2
+  },
+  {
+    "club": "burnley",
+    "nom": "Scott Parker",
+    "nationalite": "England",
+    "naissance": 1980,
+    "stature": 2
+  },
+  {
+    "club": "chelsea",
+    "nom": "Enzo Maresca",
+    "nationalite": "Italy",
+    "naissance": 1980,
+    "stature": 4
+  },
+  {
+    "club": "crystal-palace",
+    "nom": "Oliver Glasner",
+    "nationalite": "Austria",
+    "naissance": 1974,
+    "stature": 3
+  },
+  {
+    "club": "everton",
+    "nom": "David Moyes",
+    "nationalite": "Scotland",
+    "naissance": 1963,
+    "stature": 4
+  },
+  {
+    "club": "fulham",
+    "nom": "Marco Silva",
+    "nationalite": "Portugal",
+    "naissance": 1977,
+    "stature": 3
+  },
+  {
+    "club": "leeds-united",
+    "nom": "Daniel Farke",
+    "nationalite": "Germany",
+    "naissance": 1976,
+    "stature": 3
+  },
+  {
+    "club": "liverpool",
+    "nom": "Arne Slot",
+    "nationalite": "Netherlands",
+    "naissance": 1978,
+    "stature": 4
+  },
+  {
+    "club": "manchester-city",
+    "nom": "Pep Guardiola",
+    "nationalite": "Spain",
+    "naissance": 1971,
+    "stature": 5
+  },
+  {
+    "club": "manchester-united",
+    "nom": "Rúben Amorim",
+    "nationalite": "Portugal",
+    "naissance": 1985,
+    "stature": 4
+  },
+  {
+    "club": "newcastle-united",
+    "nom": "Eddie Howe",
+    "nationalite": "England",
+    "naissance": 1977,
+    "stature": 3
+  },
+  {
+    "club": "nottingham-forest",
+    "nom": "Nuno Espírito Santo",
+    "nationalite": "Portugal",
+    "naissance": 1974,
+    "stature": 3
+  },
+  {
+    "club": "sunderland",
+    "nom": "Régis Le Bris",
+    "nationalite": "France",
+    "naissance": 1975,
+    "stature": 2
+  },
+  {
+    "club": "tottenham-hotspur",
+    "nom": "Thomas Frank",
+    "nationalite": "Denmark",
+    "naissance": 1973,
+    "stature": 3
+  },
+  {
+    "club": "west-ham-united",
+    "nom": "Graham Potter",
+    "nationalite": "England",
+    "naissance": 1975,
+    "stature": 3
+  },
+  {
+    "club": "wolverhampton",
+    "nom": "Vítor Pereira",
+    "nationalite": "Portugal",
+    "naissance": 1968,
+    "stature": 3
+  },
+  {
+    "club": "athletic-club",
+    "nom": "Ernesto Valverde",
+    "nationalite": "Spain",
+    "naissance": 1964,
+    "stature": 4
+  },
+  {
+    "club": "atletico-madrid",
+    "nom": "Diego Simeone",
+    "nationalite": "Argentina",
+    "naissance": 1970,
+    "stature": 5
+  },
+  {
+    "club": "ca-osasuna",
+    "nom": "Alessio Lisci",
+    "nationalite": "Italy",
+    "naissance": 1985,
+    "stature": 1
+  },
+  {
+    "club": "deportivo-alaves",
+    "nom": "Eduardo Coudet",
+    "nationalite": "Argentina",
+    "naissance": 1974,
+    "stature": 3
+  },
+  {
+    "club": "elche-cf",
+    "nom": "Eder Sarabia",
+    "nationalite": "Spain",
+    "naissance": 1981,
+    "stature": 2
+  },
+  {
+    "club": "fc-barcelone",
+    "nom": "Hansi Flick",
+    "nationalite": "Germany",
+    "naissance": 1965,
+    "stature": 5
+  },
+  {
+    "club": "getafe-cf",
+    "nom": "José Bordalás",
+    "nationalite": "Spain",
+    "naissance": 1964,
+    "stature": 3
+  },
+  {
+    "club": "girona-fc",
+    "nom": "Míchel Sánchez",
+    "nationalite": "Spain",
+    "naissance": 1975,
+    "stature": 3
+  },
+  {
+    "club": "levante-ud",
+    "nom": "Julián Calero",
+    "nationalite": "Spain",
+    "naissance": 1970,
+    "stature": 2
+  },
+  {
+    "club": "celta-vigo",
+    "nom": "Claudio Giráldez",
+    "nationalite": "Spain",
+    "naissance": 1988,
+    "stature": 2
+  },
+  {
+    "club": "espanyol",
+    "nom": "Manolo González",
+    "nationalite": "Spain",
+    "naissance": 1979,
+    "stature": 2
+  },
+  {
+    "club": "rcd-majorque",
+    "nom": "Jagoba Arrasate",
+    "nationalite": "Spain",
+    "naissance": 1978,
+    "stature": 3
+  },
+  {
+    "club": "rayo-vallecano",
+    "nom": "Iñigo Pérez",
+    "nationalite": "Spain",
+    "naissance": 1988,
+    "stature": 2
+  },
+  {
+    "club": "real-betis",
+    "nom": "Manuel Pellegrini",
+    "nationalite": "Chile",
+    "naissance": 1953,
+    "stature": 4
+  },
+  {
+    "club": "real-madrid",
+    "nom": "Xabi Alonso",
+    "nationalite": "Spain",
+    "naissance": 1981,
+    "stature": 4
+  },
+  {
+    "club": "real-oviedo",
+    "nom": "Veljko Paunović",
+    "nationalite": "Serbia",
+    "naissance": 1977,
+    "stature": 2
+  },
+  {
+    "club": "real-sociedad",
+    "nom": "Sergio Francisco",
+    "nationalite": "Spain",
+    "naissance": 1979,
+    "stature": 1
+  },
+  {
+    "club": "fc-seville",
+    "nom": "Matías Almeyda",
+    "nationalite": "Argentina",
+    "naissance": 1973,
+    "stature": 3
+  },
+  {
+    "club": "valence-cf",
+    "nom": "Carlos Corberán",
+    "nationalite": "Spain",
+    "naissance": 1983,
+    "stature": 2
+  },
+  {
+    "club": "villarreal-cf",
+    "nom": "Marcelino García Toral",
+    "nationalite": "Spain",
+    "naissance": 1965,
+    "stature": 3
+  },
+  {
+    "club": "ac-milan",
+    "nom": "Massimiliano Allegri",
+    "nationalite": "Italy",
+    "naissance": 1967,
+    "stature": 4
+  },
+  {
+    "club": "atalanta",
+    "nom": "Ivan Jurić",
+    "nationalite": "Croatia",
+    "naissance": 1975,
+    "stature": 3
+  },
+  {
+    "club": "bologne",
+    "nom": "Vincenzo Italiano",
+    "nationalite": "Italy",
+    "naissance": 1977,
+    "stature": 3
+  },
+  {
+    "club": "cagliari",
+    "nom": "Fabio Pisacane",
+    "nationalite": "Italy",
+    "naissance": 1986,
+    "stature": 1
+  },
+  {
+    "club": "come",
+    "nom": "Cesc Fàbregas",
+    "nationalite": "Spain",
+    "naissance": 1987,
+    "stature": 3
+  },
+  {
+    "club": "cremonese",
+    "nom": "Davide Nicola",
+    "nationalite": "Italy",
+    "naissance": 1973,
+    "stature": 2
+  },
+  {
+    "club": "fiorentina",
+    "nom": "Stefano Pioli",
+    "nationalite": "Italy",
+    "naissance": 1965,
+    "stature": 4
+  },
+  {
+    "club": "genoa",
+    "nom": "Patrick Vieira",
+    "nationalite": "France",
+    "naissance": 1976,
+    "stature": 3
+  },
+  {
+    "club": "hellas-verone",
+    "nom": "Paolo Zanetti",
+    "nationalite": "Italy",
+    "naissance": 1982,
+    "stature": 2
+  },
+  {
+    "club": "inter-milan",
+    "nom": "Cristian Chivu",
+    "nationalite": "Romania",
+    "naissance": 1980,
+    "stature": 3
+  },
+  {
+    "club": "juventus",
+    "nom": "Igor Tudor",
+    "nationalite": "Croatia",
+    "naissance": 1978,
+    "stature": 3
+  },
+  {
+    "club": "lazio-rome",
+    "nom": "Maurizio Sarri",
+    "nationalite": "Italy",
+    "naissance": 1959,
+    "stature": 4
+  },
+  {
+    "club": "lecce",
+    "nom": "Eusebio Di Francesco",
+    "nationalite": "Italy",
+    "naissance": 1969,
+    "stature": 3
+  },
+  {
+    "club": "naples",
+    "nom": "Antonio Conte",
+    "nationalite": "Italy",
+    "naissance": 1969,
+    "stature": 5
+  },
+  {
+    "club": "parme",
+    "nom": "Carlos Cuesta",
+    "nationalite": "Spain",
+    "naissance": 1995,
+    "stature": 1
+  },
+  {
+    "club": "pise",
+    "nom": "Alberto Gilardino",
+    "nationalite": "Italy",
+    "naissance": 1982,
+    "stature": 2
+  },
+  {
+    "club": "as-rome",
+    "nom": "Gian Piero Gasperini",
+    "nationalite": "Italy",
+    "naissance": 1958,
+    "stature": 4
+  },
+  {
+    "club": "sassuolo",
+    "nom": "Fabio Grosso",
+    "nationalite": "Italy",
+    "naissance": 1977,
+    "stature": 2
+  },
+  {
+    "club": "torino",
+    "nom": "Marco Baroni",
+    "nationalite": "Italy",
+    "naissance": 1963,
+    "stature": 3
+  },
+  {
+    "club": "udinese",
+    "nom": "Kosta Runjaić",
+    "nationalite": "Germany",
+    "naissance": 1971,
+    "stature": 2
+  },
+  {
+    "club": "fc-heidenheim",
+    "nom": "Frank Schmidt",
+    "nationalite": "Germany",
+    "naissance": 1974,
+    "stature": 2
+  },
+  {
+    "club": "fc-cologne",
+    "nom": "Lukas Kwasniok",
+    "nationalite": "Germany",
+    "naissance": 1981,
+    "stature": 2
+  },
+  {
+    "club": "union-berlin",
+    "nom": "Steffen Baumgart",
+    "nationalite": "Germany",
+    "naissance": 1972,
+    "stature": 2
+  },
+  {
+    "club": "mayence-05",
+    "nom": "Bo Henriksen",
+    "nationalite": "Denmark",
+    "naissance": 1975,
+    "stature": 2
+  },
+  {
+    "club": "bayer-leverkusen",
+    "nom": "Erik ten Hag",
+    "nationalite": "Netherlands",
+    "naissance": 1970,
+    "stature": 4
+  },
+  {
+    "club": "borussia-dortmund",
+    "nom": "Niko Kovač",
+    "nationalite": "Croatia",
+    "naissance": 1971,
+    "stature": 3
+  },
+  {
+    "club": "monchengladbach",
+    "nom": "Gerardo Seoane",
+    "nationalite": "Switzerland",
+    "naissance": 1978,
+    "stature": 2
+  },
+  {
+    "club": "eintracht-francfort",
+    "nom": "Dino Toppmöller",
+    "nationalite": "Germany",
+    "naissance": 1980,
+    "stature": 3
+  },
+  {
+    "club": "fc-augsbourg",
+    "nom": "Sandro Wagner",
+    "nationalite": "Germany",
+    "naissance": 1987,
+    "stature": 1
+  },
+  {
+    "club": "bayern-munich",
+    "nom": "Vincent Kompany",
+    "nationalite": "Belgium",
+    "naissance": 1986,
+    "stature": 4
+  },
+  {
+    "club": "fc-st-pauli",
+    "nom": "Alexander Blessin",
+    "nationalite": "Germany",
+    "naissance": 1973,
+    "stature": 2
+  },
+  {
+    "club": "hambourg-sv",
+    "nom": "Merlin Polzin",
+    "nationalite": "Germany",
+    "naissance": 1990,
+    "stature": 1
+  },
+  {
+    "club": "rb-leipzig",
+    "nom": "Ole Werner",
+    "nationalite": "Germany",
+    "naissance": 1988,
+    "stature": 2
+  },
+  {
+    "club": "sc-fribourg",
+    "nom": "Julian Schuster",
+    "nationalite": "Germany",
+    "naissance": 1985,
+    "stature": 2
+  },
+  {
+    "club": "werder-breme",
+    "nom": "Horst Steffen",
+    "nationalite": "Germany",
+    "naissance": 1969,
+    "stature": 2
+  },
+  {
+    "club": "hoffenheim",
+    "nom": "Christian Ilzer",
+    "nationalite": "Austria",
+    "naissance": 1977,
+    "stature": 2
+  },
+  {
+    "club": "vfb-stuttgart",
+    "nom": "Sebastian Hoeneß",
+    "nationalite": "Germany",
+    "naissance": 1982,
+    "stature": 3
+  },
+  {
+    "club": "vfl-wolfsburg",
+    "nom": "Paul Simonis",
+    "nationalite": "Netherlands",
+    "naissance": 1985,
+    "stature": 2
+  },
+  {
+    "club": "as-nancy-lorraine",
+    "nom": "Pablo Correa",
+    "nationalite": "Uruguay",
+    "naissance": 1967,
+    "stature": 2
+  },
+  {
+    "club": "as-saint-etienne",
+    "nom": "Eirik Horneland",
+    "nationalite": "Norway",
+    "naissance": 1975,
+    "stature": 2
+  },
+  {
+    "club": "amiens-sc",
+    "nom": "Omar Daf",
+    "nationalite": "Senegal",
+    "naissance": 1977,
+    "stature": 2
+  },
+  {
+    "club": "estac-troyes",
+    "nom": "Stéphane Dumont",
+    "nationalite": "France",
+    "naissance": 1982,
+    "stature": 2
+  },
+  {
+    "club": "ea-guingamp",
+    "nom": "Sylvain Ripoll",
+    "nationalite": "France",
+    "naissance": 1971,
+    "stature": 2
+  },
+  {
+    "club": "fc-annecy",
+    "nom": "Laurent Guyot",
+    "nationalite": "France",
+    "naissance": 1969,
+    "stature": 2
+  },
+  {
+    "club": "montpellier-hsc",
+    "nom": "Zoumana Camara",
+    "nationalite": "France",
+    "naissance": 1979,
+    "stature": 2
+  },
+  {
+    "club": "pau-fc",
+    "nom": "Nicolas Usaï",
+    "nationalite": "France",
+    "naissance": 1974,
+    "stature": 2
+  },
+  {
+    "club": "rodez-af",
+    "nom": "Didier Santini",
+    "nationalite": "France",
+    "naissance": 1968,
+    "stature": 2
+  },
+  {
+    "club": "stade-lavallois",
+    "nom": "Olivier Frapolli",
+    "nationalite": "France",
+    "naissance": 1971,
+    "stature": 2
+  },
+  {
+    "club": "stade-de-reims",
+    "nom": "Karel Geraerts",
+    "nationalite": "Belgium",
+    "naissance": 1982,
+    "stature": 2
+  },
+  {
+    "club": "birmingham-city",
+    "nom": "Chris Davies",
+    "nationalite": "Wales",
+    "naissance": 1985,
+    "stature": 2
+  },
+  {
+    "club": "blackburn-rovers",
+    "nom": "Valérien Ismaël",
+    "nationalite": "France",
+    "naissance": 1975,
+    "stature": 2
+  },
+  {
+    "club": "bristol-city",
+    "nom": "Gerhard Struber",
+    "nationalite": "Austria",
+    "naissance": 1977,
+    "stature": 2
+  },
+  {
+    "club": "charlton-athletic",
+    "nom": "Nathan Jones",
+    "nationalite": "Wales",
+    "naissance": 1973,
+    "stature": 2
+  },
+  {
+    "club": "coventry-city",
+    "nom": "Frank Lampard",
+    "nationalite": "England",
+    "naissance": 1978,
+    "stature": 3
+  },
+  {
+    "club": "derby-county",
+    "nom": "John Eustace",
+    "nationalite": "England",
+    "naissance": 1979,
+    "stature": 2
+  },
+  {
+    "club": "hull-city",
+    "nom": "Sergej Jakirović",
+    "nationalite": "Croatia",
+    "naissance": 1976,
+    "stature": 2
+  },
+  {
+    "club": "ipswich-town",
+    "nom": "Kieran McKenna",
+    "nationalite": "Northern Ireland",
+    "naissance": 1986,
+    "stature": 3
+  },
+  {
+    "club": "leicester-city",
+    "nom": "Martí Cifuentes",
+    "nationalite": "Spain",
+    "naissance": 1982,
+    "stature": 2
+  },
+  {
+    "club": "middlesbrough",
+    "nom": "Rob Edwards",
+    "nationalite": "Wales",
+    "naissance": 1982,
+    "stature": 2
+  },
+  {
+    "club": "millwall",
+    "nom": "Alex Neil",
+    "nationalite": "Scotland",
+    "naissance": 1981,
+    "stature": 2
+  },
+  {
+    "club": "norwich-city",
+    "nom": "Liam Manning",
+    "nationalite": "England",
+    "naissance": 1985,
+    "stature": 2
+  },
+  {
+    "club": "oxford-united",
+    "nom": "Gary Rowett",
+    "nationalite": "England",
+    "naissance": 1974,
+    "stature": 2
+  },
+  {
+    "club": "portsmouth",
+    "nom": "John Mousinho",
+    "nationalite": "England",
+    "naissance": 1986,
+    "stature": 2
+  },
+  {
+    "club": "preston-north-end",
+    "nom": "Paul Heckingbottom",
+    "nationalite": "England",
+    "naissance": 1977,
+    "stature": 2
+  },
+  {
+    "club": "queens-park-rangers",
+    "nom": "Julien Stéphan",
+    "nationalite": "France",
+    "naissance": 1980,
+    "stature": 2
+  },
+  {
+    "club": "sheffield-united",
+    "nom": "Rubén Sellés",
+    "nationalite": "Spain",
+    "naissance": 1983,
+    "stature": 2
+  },
+  {
+    "club": "sheffield-wednesday",
+    "nom": "Henrik Pedersen",
+    "nationalite": "Denmark",
+    "naissance": 1975,
+    "stature": 1
+  },
+  {
+    "club": "southampton",
+    "nom": "Will Still",
+    "nationalite": "Belgium",
+    "naissance": 1992,
+    "stature": 2
+  },
+  {
+    "club": "stoke-city",
+    "nom": "Mark Robins",
+    "nationalite": "England",
+    "naissance": 1969,
+    "stature": 2
+  },
+  {
+    "club": "swansea-city",
+    "nom": "Alan Sheehan",
+    "nationalite": "Republic of Ireland",
+    "naissance": 1986,
+    "stature": 1
+  },
+  {
+    "club": "watford",
+    "nom": "Paulo Pezzolano",
+    "nationalite": "Uruguay",
+    "naissance": 1983,
+    "stature": 2
+  },
+  {
+    "club": "west-bromwich-albion",
+    "nom": "Ryan Mason",
+    "nationalite": "England",
+    "naissance": 1991,
+    "stature": 1
+  },
+  {
+    "club": "wrexham",
+    "nom": "Phil Parkinson",
+    "nationalite": "England",
+    "naissance": 1967,
+    "stature": 2
+  },
+  {
+    "club": "cd-leganes",
+    "nom": "Paco López",
+    "nationalite": "Spain",
+    "naissance": 1967,
+    "stature": 2
+  },
+  {
+    "club": "real-valladolid",
+    "nom": "Guillermo Almada",
+    "nationalite": "Uruguay",
+    "naissance": 1969,
+    "stature": 2
+  },
+  {
+    "club": "ud-las-palmas",
+    "nom": "Luis García Fernández",
+    "nationalite": "Spain",
+    "naissance": 1981,
+    "stature": 2
+  },
+  {
+    "club": "ud-almeria",
+    "nom": "Rubi",
+    "nationalite": "Spain",
+    "naissance": 1970,
+    "stature": 2
+  },
+  {
+    "club": "real-saragosse",
+    "nom": "Gabi Fernández",
+    "nationalite": "Spain",
+    "naissance": 1983,
+    "stature": 2
+  },
+  {
+    "club": "deportivo-la-corogne",
+    "nom": "Antonio Hidalgo",
+    "nationalite": "Spain",
+    "naissance": 1979,
+    "stature": 2
+  },
+  {
+    "club": "racing-santander",
+    "nom": "José Alberto López",
+    "nationalite": "Spain",
+    "naissance": 1982,
+    "stature": 2
+  },
+  {
+    "club": "sporting-gijon",
+    "nom": "Asier Garitano",
+    "nationalite": "Spain",
+    "naissance": 1969,
+    "stature": 2
+  },
+  {
+    "club": "malaga-cf",
+    "nom": "Sergio Pellicer",
+    "nationalite": "Spain",
+    "naissance": 1973,
+    "stature": 2
+  },
+  {
+    "club": "grenade-cf",
+    "nom": "Pacheta",
+    "nationalite": "Spain",
+    "naissance": 1968,
+    "stature": 2
+  },
+  {
+    "club": "sd-eibar",
+    "nom": "Beñat San José",
+    "nationalite": "Spain",
+    "naissance": 1979,
+    "stature": 2
+  },
+  {
+    "club": "cadix-cf",
+    "nom": "Gaizka Garitano",
+    "nationalite": "Spain",
+    "naissance": 1975,
+    "stature": 2
+  },
+  {
+    "club": "cordoba-cf",
+    "nom": "Iván Ania",
+    "nationalite": "Spain",
+    "naissance": 1977,
+    "stature": 2
+  },
+  {
+    "club": "burgos-cf",
+    "nom": "Luis Miguel Ramis",
+    "nationalite": "Spain",
+    "naissance": 1970,
+    "stature": 2
+  },
+  {
+    "club": "ad-ceuta",
+    "nom": "José Juan Romero",
+    "nationalite": "Spain",
+    "naissance": 1974,
+    "stature": 2
+  },
+  {
+    "club": "sampdoria",
+    "nom": "Massimo Donati",
+    "nationalite": "Italy",
+    "naissance": 1981,
+    "stature": 1
+  },
+  {
+    "club": "palerme",
+    "nom": "Filippo Inzaghi",
+    "nationalite": "Italy",
+    "naissance": 1973,
+    "stature": 3
+  },
+  {
+    "club": "monza",
+    "nom": "Paolo Bianco",
+    "nationalite": "Italy",
+    "naissance": 1977,
+    "stature": 1
+  },
+  {
+    "club": "venise",
+    "nom": "Giovanni Stroppa",
+    "nationalite": "Italy",
+    "naissance": 1968,
+    "stature": 2
+  },
+  {
+    "club": "empoli",
+    "nom": "Guido Pagliuca",
+    "nationalite": "Italy",
+    "naissance": 1976,
+    "stature": 2
+  },
+  {
+    "club": "frosinone",
+    "nom": "Massimiliano Alvini",
+    "nationalite": "Italy",
+    "naissance": 1970,
+    "stature": 2
+  },
+  {
+    "club": "modene",
+    "nom": "Andrea Sottil",
+    "nationalite": "Italy",
+    "naissance": 1974,
+    "stature": 2
+  },
+  {
+    "club": "la-spezia",
+    "nom": "Luca D'Angelo",
+    "nationalite": "Italy",
+    "naissance": 1971,
+    "stature": 2
+  },
+  {
+    "club": "bari",
+    "nom": "Fabio Caserta",
+    "nationalite": "Italy",
+    "naissance": 1978,
+    "stature": 2
+  },
+  {
+    "club": "catanzaro",
+    "nom": "Alberto Aquilani",
+    "nationalite": "Italy",
+    "naissance": 1984,
+    "stature": 2
+  },
+  {
+    "club": "cesena",
+    "nom": "Michele Mignani",
+    "nationalite": "Italy",
+    "naissance": 1972,
+    "stature": 2
+  },
+  {
+    "club": "juve-stabia",
+    "nom": "Ignazio Abate",
+    "nationalite": "Italy",
+    "naissance": 1986,
+    "stature": 1
+  },
+  {
+    "club": "sudtirol",
+    "nom": "Fabrizio Castori",
+    "nationalite": "Italy",
+    "naissance": 1954,
+    "stature": 2
+  },
+  {
+    "club": "reggiana",
+    "nom": "Davide Dionigi",
+    "nationalite": "Italy",
+    "naissance": 1974,
+    "stature": 2
+  },
+  {
+    "club": "carrarese",
+    "nom": "Antonio Calabro",
+    "nationalite": "Italy",
+    "naissance": 1972,
+    "stature": 2
+  },
+  {
+    "club": "pescara",
+    "nom": "Silvio Baldini",
+    "nationalite": "Italy",
+    "naissance": 1958,
+    "stature": 2
+  },
+  {
+    "club": "padoue",
+    "nom": "Matteo Andreoletti",
+    "nationalite": "Italy",
+    "naissance": 1989,
+    "stature": 1
+  },
+  {
+    "club": "mantoue",
+    "nom": "Davide Possanzini",
+    "nationalite": "Italy",
+    "naissance": 1976,
+    "stature": 2
+  },
+  {
+    "club": "avellino",
+    "nom": "Raffaele Biancolino",
+    "nationalite": "Italy",
+    "naissance": 1977,
+    "stature": 1
+  },
+  {
+    "club": "fc-kaiserslautern",
+    "nom": "Torsten Lieberknecht",
+    "nationalite": "Germany",
+    "naissance": 1973,
+    "stature": 2
+  },
+  {
+    "club": "fc-nuremberg",
+    "nom": "Miroslav Klose",
+    "nationalite": "Germany",
+    "naissance": 1978,
+    "stature": 3
+  },
+  {
+    "club": "arminia-bielefeld",
+    "nom": "Mitch Kniat",
+    "nationalite": "Germany",
+    "naissance": 1985,
+    "stature": 1
+  },
+  {
+    "club": "dynamo-dresde",
+    "nom": "Thomas Stamm",
+    "nationalite": "Switzerland",
+    "naissance": 1983,
+    "stature": 1
+  },
+  {
+    "club": "eintracht-brunswick",
+    "nom": "Heiner Backhaus",
+    "nationalite": "Germany",
+    "naissance": 1982,
+    "stature": 1
+  },
+  {
+    "club": "fortuna-dusseldorf",
+    "nom": "Daniel Thioune",
+    "nationalite": "Germany",
+    "naissance": 1974,
+    "stature": 2
+  },
+  {
+    "club": "hanovre-96",
+    "nom": "Christian Titz",
+    "nationalite": "Germany",
+    "naissance": 1971,
+    "stature": 2
+  },
+  {
+    "club": "hertha-berlin",
+    "nom": "Stefan Leitl",
+    "nationalite": "Germany",
+    "naissance": 1977,
+    "stature": 2
+  },
+  {
+    "club": "holstein-kiel",
+    "nom": "Marcel Rapp",
+    "nationalite": "Germany",
+    "naissance": 1979,
+    "stature": 2
+  },
+  {
+    "club": "karlsruher-sc",
+    "nom": "Christian Eichner",
+    "nationalite": "Germany",
+    "naissance": 1982,
+    "stature": 2
+  },
+  {
+    "club": "sc-paderborn",
+    "nom": "Ralf Kettemann",
+    "nationalite": "Germany",
+    "naissance": 1986,
+    "stature": 1
+  },
+  {
+    "club": "preu-en-munster",
+    "nom": "Alexander Ende",
+    "nationalite": "Germany",
+    "naissance": 1979,
+    "stature": 1
+  },
+  {
+    "club": "sv-darmstadt",
+    "nom": "Florian Kohfeldt",
+    "nationalite": "Germany",
+    "naissance": 1982,
+    "stature": 2
+  },
+  {
+    "club": "sv-elversberg",
+    "nom": "Vincent Wagner",
+    "nationalite": "Germany",
+    "naissance": 1985,
+    "stature": 1
+  },
+  {
+    "club": "greuther-furth",
+    "nom": "Thomas Kleine",
+    "nationalite": "Germany",
+    "naissance": 1977,
+    "stature": 1
+  },
+  {
+    "club": "vfl-bochum",
+    "nom": "Dieter Hecking",
+    "nationalite": "Germany",
+    "naissance": 1964,
+    "stature": 3
+  },
+  {
+    "club": "benfica",
+    "nom": "Bruno Lage",
+    "nationalite": "Portugal",
+    "naissance": 1976,
+    "stature": 3
+  },
+  {
+    "club": "sporting-cp",
+    "nom": "Rui Borges",
+    "nationalite": "Portugal",
+    "naissance": 1981,
+    "stature": 2
+  },
+  {
+    "club": "fc-porto",
+    "nom": "Francesco Farioli",
+    "nationalite": "Italy",
+    "naissance": 1989,
+    "stature": 2
+  },
+  {
+    "club": "sc-braga",
+    "nom": "Carlos Vicens",
+    "nationalite": "Spain",
+    "naissance": 1983,
+    "stature": 1
+  },
+  {
+    "club": "estoril-praia",
+    "nom": "Ian Cathro",
+    "nationalite": "Scotland",
+    "naissance": 1986,
+    "stature": 1
+  },
+  {
+    "club": "psv-eindhoven",
+    "nom": "Peter Bosz",
+    "nationalite": "Netherlands",
+    "naissance": 1963,
+    "stature": 3
+  },
+  {
+    "club": "ajax-amsterdam",
+    "nom": "John Heitinga",
+    "nationalite": "Netherlands",
+    "naissance": 1983,
+    "stature": 2
+  },
+  {
+    "club": "feyenoord",
+    "nom": "Robin van Persie",
+    "nationalite": "Netherlands",
+    "naissance": 1983,
+    "stature": 2
+  },
+  {
+    "club": "az-alkmaar",
+    "nom": "Maarten Martens",
+    "nationalite": "Belgium",
+    "naissance": 1984,
+    "stature": 1
+  },
+  {
+    "club": "fc-twente",
+    "nom": "Joseph Oosting",
+    "nationalite": "Netherlands",
+    "naissance": 1972,
+    "stature": 2
+  },
+  {
+    "club": "fc-utrecht",
+    "nom": "Ron Jans",
+    "nationalite": "Netherlands",
+    "naissance": 1958,
+    "stature": 2
+  },
+  {
+    "club": "nec-nimegue",
+    "nom": "Dick Schreuder",
+    "nationalite": "Netherlands",
+    "naissance": 1971,
+    "stature": 2
+  },
+  {
+    "club": "galatasaray",
+    "nom": "Okan Buruk",
+    "nationalite": "Türkiye",
+    "naissance": 1973,
+    "stature": 3
+  },
+  {
+    "club": "fenerbahce",
+    "nom": "José Mourinho",
+    "nationalite": "Portugal",
+    "naissance": 1963,
+    "stature": 5
+  },
+  {
+    "club": "besiktas",
+    "nom": "Ole Gunnar Solskjær",
+    "nationalite": "Norway",
+    "naissance": 1973,
+    "stature": 3
+  },
+  {
+    "club": "trabzonspor",
+    "nom": "Fatih Tekke",
+    "nationalite": "Türkiye",
+    "naissance": 1977,
+    "stature": 2
+  },
+  {
+    "club": "basaksehir",
+    "nom": "Çağdaş Atan",
+    "nationalite": "Türkiye",
+    "naissance": 1980,
+    "stature": 2
+  },
+  {
+    "club": "samsunspor",
+    "nom": "Thomas Reis",
+    "nationalite": "Germany",
+    "naissance": 1973,
+    "stature": 2
+  },
+  {
+    "club": "club-bruges",
+    "nom": "Nicky Hayen",
+    "nationalite": "Belgium",
+    "naissance": 1980,
+    "stature": 2
+  },
+  {
+    "club": "union-saint-gilloise",
+    "nom": "Sébastien Pocognoli",
+    "nationalite": "Belgium",
+    "naissance": 1987,
+    "stature": 1
+  },
+  {
+    "club": "krc-genk",
+    "nom": "Thorsten Fink",
+    "nationalite": "Germany",
+    "naissance": 1967,
+    "stature": 2
+  },
+  {
+    "club": "la-gantoise",
+    "nom": "Ivan Leko",
+    "nationalite": "Croatia",
+    "naissance": 1978,
+    "stature": 2
+  },
+  {
+    "club": "celtic",
+    "nom": "Brendan Rodgers",
+    "nationalite": "Northern Ireland",
+    "naissance": 1973,
+    "stature": 3
+  },
+  {
+    "club": "rangers",
+    "nom": "Russell Martin",
+    "nationalite": "Scotland",
+    "naissance": 1986,
+    "stature": 2
+  },
+  {
+    "club": "hearts",
+    "nom": "Derek McInnes",
+    "nationalite": "Scotland",
+    "naissance": 1971,
+    "stature": 2
+  },
+  {
+    "club": "aberdeen",
+    "nom": "Jimmy Thelin",
+    "nationalite": "Sweden",
+    "naissance": 1978,
+    "stature": 2
+  },
+  {
+    "club": "olympiakos",
+    "nom": "José Luis Mendilibar",
+    "nationalite": "Spain",
+    "naissance": 1961,
+    "stature": 3
+  },
+  {
+    "club": "aek-athenes",
+    "nom": "Marko Nikolić",
+    "nationalite": "Serbia",
+    "naissance": 1979,
+    "stature": 2
+  },
+  {
+    "club": "paok-salonique",
+    "nom": "Răzvan Lucescu",
+    "nationalite": "Romania",
+    "naissance": 1969,
+    "stature": 3
+  },
+  {
+    "club": "panathinaikos",
+    "nom": "Rui Vitória",
+    "nationalite": "Portugal",
+    "naissance": 1970,
+    "stature": 3
+  },
+  {
+    "club": "rb-salzbourg",
+    "nom": "Thomas Letsch",
+    "nationalite": "Germany",
+    "naissance": 1968,
+    "stature": 2
+  },
+  {
+    "club": "sturm-graz",
+    "nom": "Jürgen Säumel",
+    "nationalite": "Austria",
+    "naissance": 1984,
+    "stature": 1
+  },
+  {
+    "club": "rapid-vienne",
+    "nom": "Peter Stöger",
+    "nationalite": "Austria",
+    "naissance": 1966,
+    "stature": 2
+  },
+  {
+    "club": "austria-vienne",
+    "nom": "Stephan Helm",
+    "nationalite": "Austria",
+    "naissance": 1983,
+    "stature": 1
+  },
+  {
+    "club": "fc-bale",
+    "nom": "Ludovic Magnin",
+    "nationalite": "Switzerland",
+    "naissance": 1979,
+    "stature": 2
+  },
+  {
+    "club": "young-boys",
+    "nom": "Giorgio Contini",
+    "nationalite": "Switzerland",
+    "naissance": 1974,
+    "stature": 2
+  },
+  {
+    "club": "fc-lugano",
+    "nom": "Mattia Croci-Torti",
+    "nationalite": "Switzerland",
+    "naissance": 1982,
+    "stature": 1
+  },
+  {
+    "club": "servette-fc",
+    "nom": "Thomas Häberli",
+    "nationalite": "Switzerland",
+    "naissance": 1974,
+    "stature": 1
+  },
+  {
+    "club": "fc-saint-gall",
+    "nom": "Enrico Maassen",
+    "nationalite": "Germany",
+    "naissance": 1984,
+    "stature": 1
+  },
+  {
+    "club": "slavia-prague",
+    "nom": "Jindřich Trpišovský",
+    "nationalite": "Czechia",
+    "naissance": 1976,
+    "stature": 2
+  },
+  {
+    "club": "sparta-prague",
+    "nom": "Brian Priske",
+    "nationalite": "Denmark",
+    "naissance": 1977,
+    "stature": 2
+  },
+  {
+    "club": "viktoria-plzen",
+    "nom": "Miroslav Koubek",
+    "nationalite": "Czechia",
+    "naissance": 1951,
+    "stature": 2
+  },
+  {
+    "club": "fc-copenhague",
+    "nom": "Jacob Neestrup",
+    "nationalite": "Denmark",
+    "naissance": 1988,
+    "stature": 2
+  },
+  {
+    "club": "fc-midtjylland",
+    "nom": "Thomas Thomasberg",
+    "nationalite": "Denmark",
+    "naissance": 1974,
+    "stature": 2
+  },
+  {
+    "club": "agf-aarhus",
+    "nom": "Uwe Rösler",
+    "nationalite": "Germany",
+    "naissance": 1968,
+    "stature": 2
+  },
+  {
+    "club": "bodo-glimt",
+    "nom": "Kjetil Knutsen",
+    "nationalite": "Norway",
+    "naissance": 1968,
+    "stature": 2
+  },
+  {
+    "club": "lech-poznan",
+    "nom": "Niels Frederiksen",
+    "nationalite": "Denmark",
+    "naissance": 1970,
+    "stature": 2
+  },
+  {
+    "club": "legia-varsovie",
+    "nom": "Edward Iordănescu",
+    "nationalite": "Romania",
+    "naissance": 1978,
+    "stature": 2
+  },
+  {
+    "club": "rakow-czestochowa",
+    "nom": "Marek Papszun",
+    "nationalite": "Poland",
+    "naissance": 1974,
+    "stature": 2
+  },
+  {
+    "club": "jagiellonia",
+    "nom": "Adrian Siemieniec",
+    "nationalite": "Poland",
+    "naissance": 1992,
+    "stature": 1
+  },
+  {
+    "club": "dinamo-zagreb",
+    "nom": "Mario Kovačević",
+    "nationalite": "Croatia",
+    "naissance": 1975,
+    "stature": 1
+  },
+  {
+    "club": "hajduk-split",
+    "nom": "Gonzalo García",
+    "nationalite": "Spain",
+    "naissance": 1983,
+    "stature": 1
+  },
+  {
+    "club": "fcsb",
+    "nom": "Elias Charalambous",
+    "nationalite": "Cyprus",
+    "naissance": 1980,
+    "stature": 2
+  },
+  {
+    "club": "cfr-cluj",
+    "nom": "Dan Petrescu",
+    "nationalite": "Romania",
+    "naissance": 1967,
+    "stature": 2
+  },
+  {
+    "club": "chakhtar-donetsk",
+    "nom": "Arda Turan",
+    "nationalite": "Türkiye",
+    "naissance": 1987,
+    "stature": 2
+  },
+  {
+    "club": "dynamo-kiev",
+    "nom": "Oleksandr Shovkovskyi",
+    "nationalite": "Ukraine",
+    "naissance": 1975,
+    "stature": 2
+  },
+  {
+    "club": "ferencvaros",
+    "nom": "Robbie Keane",
+    "nationalite": "Republic of Ireland",
+    "naissance": 1980,
+    "stature": 2
+  },
+  {
+    "club": "qarabag",
+    "nom": "Gurban Gurbanov",
+    "nationalite": "Azerbaijan",
+    "naissance": 1972,
+    "stature": 2
+  },
+  {
+    "club": "shamrock-rovers",
+    "nom": "Stephen Bradley",
+    "nationalite": "Republic of Ireland",
+    "naissance": 1984,
+    "stature": 1
+  }
+]

@@ -3,13 +3,18 @@
  * blessures, prolongation et tirs au but, notes des joueurs, fatigue, forme, moral.
  */
 import { ajouterMessage } from '../boite';
+import { bonusEntraineur } from '../entraineurs/influence';
+import {
+  deciderCoach, matchImportant, noterClassementDuJour, POINTS_DECISION, POINTS_PROLONGATION, preparerCoach, styleAvantMatch,
+  type CoachMatch, type DecisionCoach, type MemoireCoach,
+} from '../entraineurs/tactique';
 import { compoAuto, forceEquipe, lignesDesTitulaires, noteEffective, validerCompo, type Force } from '../club/compo';
 import { attribut, attributsCarte } from '../joueurs/attributs';
 import { blesser, probaBlessureMatch } from '../joueurs/blessures';
 import { DISCIPLINE, ENERGIE, MATCH, STYLES, TEMPS_ADDITIONNEL } from '../reglages';
 import { borner, rng, type Rng } from '../rng';
 import { actualiteSiHumain, estHumain, moyenne } from '../util';
-import type { Club, EtatJeu, EvenementMatch, Formation, Intervention, Joueur, JoueurId, Ligne, Match, Style } from '../types';
+import type { Club, ClubId, EtatJeu, EvenementMatch, Formation, Intervention, Joueur, JoueurId, Ligne, Match, Style } from '../types';
 
 /** Instant du match, pour trier et comparer : 45+2 s'écrit 45,02 (après 45, avant 46). */
 export function instantMatch(minute: number, ajout = 0): number {
@@ -32,33 +37,9 @@ export function libelleInstant(instant: number): string {
   return libelleMinute({ minute, ajout: Math.round((instant - minute) * 100) });
 }
 
-export function lambdas(fd: Force, fe: Force, neutre: boolean): [number, number] {
-  const bd = neutre ? MATCH.baseNeutre : MATCH.baseDomicile;
-  const be = neutre ? MATCH.baseNeutre : MATCH.baseExterieur;
-  const ld = bd * Math.exp((fd.att - fe.def) / MATCH.diviseur);
-  const le = be * Math.exp((fe.att - fd.def) / MATCH.diviseur);
-  return [borner(ld, MATCH.lambdaMin, MATCH.lambdaMax), borner(le, MATCH.lambdaMin, MATCH.lambdaMax)];
-}
+import { cotes, lambdas } from './poisson';
 
-function poissonPmf(l: number, k: number): number {
-  let p = Math.exp(-l);
-  for (let i = 1; i <= k; i++) p *= l / i;
-  return p;
-}
-
-/** Probabilités exactes victoire / nul / défaite du club à domicile. */
-export function cotes(ld: number, le: number): [number, number, number] {
-  let v = 0, n = 0, d = 0;
-  for (let a = 0; a <= 12; a++) {
-    const pa = poissonPmf(ld, a);
-    for (let b = 0; b <= 12; b++) {
-      const p = pa * poissonPmf(le, b);
-      if (a > b) v += p; else if (a === b) n += p; else d += p;
-    }
-  }
-  const t = v + n + d;
-  return [v / t, n / t, d / t];
-}
+export { cotes, lambdas } from './poisson';
 
 interface Equipe {
   club: Club;
@@ -73,12 +54,29 @@ interface Equipe {
   style: Style;
   /** joueurs expulsés, non remplacés */
   exclus: number;
+  /** bonus (ou malus) de l'entraîneur, compris dans `force` et gardé après chaque changement */
+  bonus: number;
+  /** `force` correspond aux joueurs sur le terrain (pas de remplacement depuis le dernier calcul) */
+  aJour: boolean;
+}
+
+function avecBonus(f: Force, bonus: number): Force {
+  return bonus ? { att: f.att + bonus, def: f.def + bonus, moyenne: f.moyenne } : f;
+}
+
+/** Entraîneur de l'ordinateur qui dirige le club (null : club humain, poste vacant ou partie sans entraîneurs). */
+export function coachIA(etat: EtatJeu, club: Club): CoachMatch | null {
+  if (club.manager || !club.entraineur) return null;
+  return etat.entraineurs?.[club.entraineur] ?? null;
 }
 
 /** Prépare la composition d'un club pour le match (automatique pour l'ordinateur). */
 export function preparerEquipe(etat: EtatJeu, club: Club): Equipe {
-  if (!club.manager) Object.assign(club.tactique, compoAuto(etat, club));
-  else {
+  if (!club.manager) {
+    Object.assign(club.tactique, compoAuto(etat, club));
+    // sans entraîneur, l'ordinateur joue l'équilibre (le style choisi par un coach parti ne reste pas)
+    if (!coachIA(etat, club)) club.tactique.style = 'equilibre';
+  } else {
     const changements = validerCompo(etat, club);
     if (changements.length) {
       ajouterMessage(etat, {
@@ -94,10 +92,11 @@ export function preparerEquipe(etat: EtatJeu, club: Club): Equipe {
   t.titulaires.forEach((id, i) => { lignes[id] = lignesF[i] ?? etat.joueurs[id].ligne; });
   const entree: Record<JoueurId, number> = {};
   for (const id of t.titulaires) entree[id] = 0;
+  const bonus = bonusEntraineur(etat, club);
   return {
-    club, force: forceEquipe(etat, t.titulaires, t.formation, t.style), titulaires: [...t.titulaires], lignes,
+    club, force: avecBonus(forceEquipe(etat, t.titulaires, t.formation, t.style), bonus), titulaires: [...t.titulaires], lignes,
     remplacants: [...t.remplacants], entree, sortie: {}, changements: 0,
-    formation: t.formation, style: t.style, exclus: 0,
+    formation: t.formation, style: t.style, exclus: 0, bonus, aJour: true,
   };
 }
 
@@ -107,6 +106,7 @@ function surLeTerrain(e: Equipe, minute: number): JoueurId[] {
 
 function remplacer(etat: EtatJeu, e: Equipe, sortant: JoueurId, minute: number, evts: EvenementMatch[]): void {
   e.sortie[sortant] = minute;
+  e.aJour = false;
   if (e.changements >= 5) return;
   const l = e.lignes[sortant];
   const candidats = e.remplacants.filter((id) => !(id in e.entree));
@@ -120,9 +120,9 @@ function remplacer(etat: EtatJeu, e: Equipe, sortant: JoueurId, minute: number, 
 
 /** Force de l'équipe avec les joueurs donnés ; en infériorité numérique, chaque joueur compte à sa vraie ligne. */
 function forceActuelle(etat: EtatJeu, e: Equipe, ids: JoueurId[]): Force {
-  return e.exclus > 0
+  return avecBonus(e.exclus > 0
     ? forceEquipe(etat, ids, e.formation, e.style, ids.map((id) => e.lignes[id]), e.exclus)
-    : forceEquipe(etat, ids, e.formation, e.style);
+    : forceEquipe(etat, ids, e.formation, e.style), e.bonus);
 }
 
 /** Choix pondéré d'un joueur sur le terrain : ligne, puis moitié note globale, moitié attribut clé (TIR pour marquer, PAS pour la passe). */
@@ -176,15 +176,56 @@ function tempsAdditionnel(r: Rng, periode: number, evts: EvenementMatch[]): numb
   return Math.round(borner(perdu, T.min[periode], T.max[periode]));
 }
 
+export interface OptionsMatch {
+  /** garder les consignes des entraîneurs même sans club humain ni finale (tests, outils) */
+  consignes?: boolean;
+  /** journal des décisions des entraîneurs de l'ordinateur (minute 0 : style de départ) */
+  journal?: (DecisionCoach & { club: ClubId })[];
+  /** false : les entraîneurs ne prennent aucune décision (leur bonus reste) — mesures et tests */
+  decisions?: boolean;
+}
+
 /**
  * Simulation minute par minute, temps additionnel compris. Chaque minute a son propre tirage aléatoire : ce qui
  * se passe avant une intervention en direct (changement de tactique, remplacement) reste identique quand on
  * rejoue le match avec cette intervention ; seule la suite change.
  */
-export function simulerMatch(etat: EtatJeu, m: Match): void {
+export function simulerMatch(etat: EtatJeu, m: Match, options: OptionsMatch = {}): void {
+  noterClassementDuJour(etat, m);
   const dom = preparerEquipe(etat, etat.clubs[m.dom]);
   const ext = preparerEquipe(etat, etat.clubs[m.ext]);
   const equipes: [Equipe, Equipe] = [dom, ext];
+
+  // Entraîneurs de l'ordinateur : style de départ d'après le rapport de force perçu, puis décisions en match.
+  const coachs = equipes.map((e) => (options.decisions === false ? null : coachIA(etat, e.club)));
+  const memoires: (MemoireCoach | null)[] = [null, null];
+  const importances = [false, false];
+  const consignes: { minute: number; club: string; texte: string }[] = [];
+  const garderConsignes = !!options.consignes || m.tour === 'Finale' || !!dom.club.manager || !!ext.club.manager;
+  const sansStyle = equipes.map((e) => ({ att: e.force.att - STYLES[e.style].att, def: e.force.def - STYLES[e.style].def }));
+  const stylesDepart = equipes.map((e, k) => {
+    const coach = coachs[k];
+    if (!coach) return e.style;
+    const r0 = rng(etat.graine, 'match', m.id, 'coach-avant', e.club.id);
+    const memo = preparerCoach(coach, r0);
+    memoires[k] = memo;
+    const o = sansStyle[k], a = sansStyle[1 - k];
+    const rForce = ((o.att - a.def) - (a.att - o.def)) / 2;
+    importances[k] = matchImportant(etat, m, e.club.id);
+    const choix = styleAvantMatch(coach, memo, rForce, k === 0, m.neutre, importances[k], r0);
+    options.journal?.push({ club: e.club.id, minute: 0, formation: e.formation, style: choix.style, titulaires: null, remplacements: [], erreurs: choix.erreur ? ['style'] : [], texte: '' });
+    return choix.style;
+  });
+  equipes.forEach((e, k) => {
+    if (!coachs[k] || stylesDepart[k] === e.style) return;
+    const s = stylesDepart[k];
+    e.force = { att: sansStyle[k].att + STYLES[s].att, def: sansStyle[k].def + STYLES[s].def, moyenne: e.force.moyenne };
+    e.style = s;
+    e.club.tactique.style = s;
+    consignes.push({ minute: 0, club: e.club.id, texte: s === 'offensif' ? "Plan de jeu : attaquer d'entrée" : 'Plan de jeu : bloc bas et contres' });
+  });
+  equipes.forEach((e, k) => { if (coachs[k]) e.club.tactique.style = e.style; });
+
   let [ld, le] = lambdas(dom.force, ext.force, m.neutre);
   m.cotes = cotes(ld, le);
   const evts: EvenementMatch[] = [];
@@ -219,6 +260,7 @@ export function simulerMatch(etat: EtatJeu, m: Match): void {
     ordre.forEach((id, i) => { e.lignes[id] = lignesF[i] ?? etat.joueurs[id].ligne; });
     e.formation = iv.formation; e.style = iv.style;
     e.force = forceActuelle(etat, e, ordre);
+    e.aJour = e.exclus === 0;
     [ld, le] = lambdas(dom.force, ext.force, m.neutre);
   };
 
@@ -239,6 +281,7 @@ export function simulerMatch(etat: EtatJeu, m: Match): void {
     e.sortie[id] = minute;
     e.exclus++;
     e.force = forceActuelle(etat, e, surLeTerrain(e, minute));
+    e.aJour = false;
     [ld, le] = lambdas(dom.force, ext.force, m.neutre);
   };
 
@@ -285,6 +328,48 @@ export function simulerMatch(etat: EtatJeu, m: Match): void {
     });
   };
 
+  /** Applique la décision d'un coach : remplacements (poste pour poste), puis la nouvelle tactique comme une intervention. */
+  const appliquerDecision = (e: Equipe, d: DecisionCoach, instant: number) => {
+    for (const rp of d.remplacements) {
+      const present = rp.sort in e.entree && e.entree[rp.sort] <= instant && (e.sortie[rp.sort] ?? 999) > instant;
+      if (e.changements >= 5 || !present || rp.entre in e.entree || !e.remplacants.includes(rp.entre)) continue;
+      e.sortie[rp.sort] = instant;
+      e.entree[rp.entre] = instant;
+      e.lignes[rp.entre] = e.lignes[rp.sort];
+      e.changements++;
+      e.aJour = false;
+      evts.push({ minute: instant, type: 'remplacement', club: e.club.id, joueur: rp.entre, remplace: rp.sort });
+    }
+    // une simple rotation ne change pas la force, comme les changements automatiques ; une décision tactique
+    // passe par le mécanisme des interventions (lignes, force, buts attendus recalculés)
+    if (d.titulaires) appliquerIntervention({ minute: instant, club: e.club.id, formation: d.formation, style: d.style, titulaires: d.titulaires }, instant);
+  };
+
+  /** Points de décision d'un coach de l'ordinateur (et la minute qui suit un rouge). */
+  const decisionCoach = (e: Equipe, k: number, minute: number, instant: number) => {
+    const coach = coachs[k], memo = memoires[k];
+    if (!coach || !memo) return;
+    const point = minute <= 90 ? POINTS_DECISION.includes(minute) : POINTS_PROLONGATION.includes(minute);
+    if (!point && e.exclus <= memo.exclusVus) return;
+    const [ca, cb] = m.elimination ? cumulAller(etat, m) : [0, 0];
+    const total = [buts[0] + ca, buts[1] + cb];
+    const adv = equipes[1 - k];
+    const d = deciderCoach(etat, {
+      minute, fin: minute <= 90 ? 90 : 120, ecart: total[k] - total[1 - k], elimination: m.elimination,
+      neutre: m.neutre, domicile: k === 0, importance: importances[k],
+      equipe: {
+        club: e.club.id, formation: e.formation, style: e.style, surLeTerrain: surLeTerrain(e, instant), lignes: e.lignes,
+        banc: e.remplacants.filter((id) => !(id in e.entree)), entree: e.entree, changements: e.changements,
+        exclus: e.exclus, bonus: e.bonus, force: e.force, forceAJour: e.aJour,
+      },
+      adverse: adv.force,
+    }, coach, memo, rng(etat.graine, 'match', m.id, 'coach', e.club.id, minute));
+    if (!d) return;
+    appliquerDecision(e, d, instant);
+    options.journal?.push({ ...d, club: e.club.id });
+    if (d.texte) consignes.push({ minute: instant, club: e.club.id, texte: d.texte });
+  };
+
   // les taux d'un match entier, répartis sur sa durée moyenne (temps additionnel compris)
   const parMinute = 1 / MATCH.minutesMoyennes;
   /** dernier instant joué (45,03 pendant le temps additionnel de la 1re mi-temps) */
@@ -299,8 +384,10 @@ export function simulerMatch(etat: EtatJeu, m: Match): void {
     dernier = instant;
     const debut = evts.length;
     for (const iv of interventions) if (iv.minute === instant) appliquerIntervention(iv, instant);
+    if (!ajout) equipes.forEach((e, k) => decisionCoach(e, k, minute, instant));
     equipes.forEach((e, k) => {
-      if (ajout || instant >= (priseEnMain[e.club.id] ?? 999)) return;
+      // un club de l'ordinateur avec entraîneur : c'est le coach qui fait tourner (voir decisionCoach)
+      if (ajout || coachs[k] || instant >= (priseEnMain[e.club.id] ?? 999)) return;
       if (e.club.tactique.changementsAuto === false && estHumain(etat, e.club.id)) return;
       for (const mp of prevus[k]) {
         if (mp !== minute || e.changements >= 5) continue;
@@ -367,6 +454,8 @@ export function simulerMatch(etat: EtatJeu, m: Match): void {
   m.score = [bd, be];
   m.evenements = evts.sort((a, b) => instantEvenement(a) - instantEvenement(b));
   m.joue = true;
+  if (garderConsignes && consignes.length) m.consignes = consignes.sort((a, b) => a.minute - b.minute);
+  else delete m.consignes;
 
   // Notes, statistiques et état des joueurs.
   const r = rng(etat.graine, 'match', m.id, 'notes');

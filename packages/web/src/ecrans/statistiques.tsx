@@ -1,26 +1,27 @@
-/** Statistiques de la saison en cours (buteurs, passeurs, notes) et historique des saisons du manager. */
+/** Statistiques de la saison en cours (buteurs, passeurs, notes), entraîneurs (classement historique, Panthéon, records) et historique des saisons du manager. */
 import { useState } from 'preact/hooks';
-import { CircleCheck, CircleX } from 'lucide-preact';
+import { CircleCheck, CircleX, UserRound } from 'lucide-preact';
 import { classementsJoueurs, libelleSaison, saisonsDuManager, type EtatJeu, type SaisonManager, type StatJoueur } from '@club-manager/engine';
 import { MOI, useJeu } from '../jeu/session';
 import { Carte, Ecusson, NomClub, nomCompetition, NoteMatch, Onglets, Vide } from '../ui/commun';
 import { Trophee } from '../ui/trophees';
+import { Entraineurs } from './stats-entraineurs';
 import { lien } from '../ui/routeur';
 import './statistiques.css';
 
-type Vue = 'joueurs' | 'saisons';
+type Vue = 'joueurs' | 'entraineurs' | 'saisons';
 
 export function EcranStatistiques({ vue: vueParam }: { vue?: string }) {
   const { etat } = useJeu();
   const e = etat!;
-  const [vue, setVue] = useState<Vue>(vueParam === 'saisons' ? 'saisons' : 'joueurs');
+  const [vue, setVue] = useState<Vue>(vueParam === 'saisons' || vueParam === 'entraineurs' ? vueParam : 'joueurs');
   return (
     <div class="pile">
       <div>
         <h1>Statistiques</h1>
-        <Onglets valeur={vue} changer={setVue} choix={[['joueurs', 'Meilleurs joueurs'], ['saisons', 'Mes saisons']]} />
+        <Onglets valeur={vue} changer={setVue} choix={[['joueurs', 'Joueurs'], ['entraineurs', 'Entraîneurs'], ['saisons', 'Mes saisons']]} />
       </div>
-      {vue === 'joueurs' ? <Joueurs etat={e} /> : <Saisons etat={e} />}
+      {vue === 'joueurs' ? <Joueurs etat={e} /> : vue === 'entraineurs' ? <Entraineurs etat={e} /> : <Saisons etat={e} />}
     </div>
   );
 }
@@ -98,8 +99,10 @@ function Table({ etat, liste, mesure, avecClub }: { etat: EtatJeu; liste: StatJo
 
 function Saisons({ etat }: { etat: EtatJeu }) {
   const saisons = saisonsDuManager(etat, MOI);
-  if (!saisons.length) return <Vide>Aucune saison à afficher.</Vide>;
-  return <>{saisons.map((s) => <Saison key={s.saison} etat={etat} s={s} />)}</>;
+  const fiche = etat.managers[MOI].entraineur;
+  const lienFiche = fiche && etat.entraineurs?.[fiche] ? <a class="bouton secondaire st-lien" href={lien(`entraineur/${fiche}`)}><UserRound size={18} class="ic" /> Ma fiche d'entraîneur ›</a> : null;
+  if (!saisons.length) return <>{lienFiche}<Vide>Aucune saison à afficher.</Vide></>;
+  return <>{lienFiche}{saisons.map((s) => <Saison key={s.saison} etat={etat} s={s} />)}</>;
 }
 
 function Saison({ etat, s }: { etat: EtatJeu; s: SaisonManager }) {

@@ -1,7 +1,7 @@
-import { Building2, ChartColumn, CircleCheck, CircleX, Search, Sprout, Star, Stethoscope, TriangleAlert } from 'lucide-preact';
+import { Building2, ChartColumn, CircleCheck, CircleX, Search, Sprout, Star, Stethoscope, TriangleAlert, UserRound } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
 import {
-  coutAmelioration, joueursDuClub, libelleSaison, resumeFinances,
+  anciensEntraineurs, coachDuClub, coutAmelioration, formaterDate, joueursDuClub, LIBELLE_PALIER, libelleSaison, palier, pctVictoires, posteVacant, resumeFinances,
   type EtatJeu, type Installations, type Palmares,
 } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
@@ -10,6 +10,7 @@ import { TableJoueurs } from '../ui/table-joueurs';
 import { lien } from '../ui/routeur';
 import { Trophee } from '../ui/trophees';
 import '../ui/finale.css';
+import { BadgePalier, BarreVND, NomEntraineur, pct } from './entraineur';
 
 const LIBELLES_DIFFICULTE = { debutant: 'Débutant', moyen: 'Moyen', difficile: 'Difficile' } as const;
 
@@ -41,6 +42,8 @@ export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
           <p class="muet">{club.ligue ? `${nomCompetition(e, club.ligue)}${rang ? ` · ${rang}e` : ''}` : 'Club européen invité'} · réputation {Math.round(club.reputation)}/100{club.manager && club.manager !== MOI ? ' · entraîné par un humain' : ''}</p>
         </div>
       </section>
+
+      {e.entraineurs && <CoachDuClub etat={e} id={id} moi={moi} />}
 
       {moi && <Finances etat={e} id={id} />}
 
@@ -155,6 +158,45 @@ function Finances({ etat, id }: { etat: EtatJeu; id: string }) {
         </div>
       </div>
       {f.margeSalariale < 0 && <p class="rouge"><TriangleAlert size={16} class="ic" /> La masse salariale dépasse le budget : la direction n'apprécie pas.</p>}
+    </Carte>
+  );
+}
+
+/** Entraîneur actuel (ou poste vacant) et derniers entraîneurs du club. */
+function CoachDuClub({ etat, id, moi }: { etat: EtatJeu; id: string; moi: boolean }) {
+  const c = coachDuClub(etat, id);
+  const vacant = posteVacant(etat, id);
+  const anciens = anciensEntraineurs(etat, id, 5);
+  const p = c?.periodes.findLast((x) => x.club === id && x.fin === null);
+  return (
+    <Carte titre={<><UserRound size={18} class="ic" /> Entraîneur</>}>
+      {c ? (
+        <div class="cl-coach">
+          <NomEntraineur id={c.id} nom={c.nomComplet} />
+          {c.manager ? <span class="badge-palier p-humain">{moi ? 'Toi' : 'Manager humain'}</span> : <BadgePalier palier={palier(c)} libelle={LIBELLE_PALIER[palier(c)]} />}
+          {p && <small class="muet">depuis {libelleSaison(p.saisonDebut)}{p.bilan.j > 0 ? ` · ${p.bilan.j} M · ${pct(pctVictoires(p.bilan))} de victoires` : ''}</small>}
+          {p && p.bilan.j > 0 && <span style={{ flex: '1 1 120px', maxWidth: '220px' }}><BarreVND v={p.bilan.v} n={p.bilan.n} d={p.bilan.d} /></span>}
+        </div>
+      ) : vacant ? (
+        <p class="rouge"><TriangleAlert size={16} class="ic" /> Poste vacant{vacant.depuis !== null ? ` depuis le ${formaterDate(vacant.depuis)}` : ''}</p>
+      ) : <p class="muet">—</p>}
+      {anciens.length > 0 && (
+        <>
+          <h4>Anciens entraîneurs</h4>
+          <table class="table fe-table">
+            <tbody>
+              {anciens.map((a, i) => (
+                <tr key={i}>
+                  <td><NomEntraineur id={a.entraineur} nom={a.nomComplet} /></td>
+                  <td class="muet">{a.periode.saisonDebut === a.periode.saisonFin ? libelleSaison(a.periode.saisonDebut) : `${libelleSaison(a.periode.saisonDebut)} → ${libelleSaison(a.periode.saisonFin ?? a.periode.saisonDebut)}`}</td>
+                  <td class="num">{a.periode.bilan.j} M</td>
+                  <td class="num cache-etroit">{a.periode.bilan.j ? pct(pctVictoires(a.periode.bilan)) : '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
     </Carte>
   );
 }

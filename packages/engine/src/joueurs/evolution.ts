@@ -4,6 +4,7 @@
  */
 import { PROGRAMMES } from '../club/entrainement';
 import { facteurPretJeune } from '../club/pret-jeunes';
+import { facteurProgression } from '../entraineurs/influence';
 import { ENERGIE, PROGRESSION } from '../reglages';
 import { borner, rng } from '../rng';
 import type { Club, EtatJeu, Joueur } from '../types';
@@ -53,7 +54,9 @@ export function progressionHebdo(etat: EtatJeu): void {
       const fTJ = j.pret?.academie ? facteurPretJeune(j.tempsJeu) : j.age <= 21 ? 0.55 + 0.45 * j.tempsJeu : 0.35 + 0.65 * j.tempsJeu;
       const fForm = j.age <= 21 && club && !j.pret?.academie ? 0.9 + 0.05 * club.installations.formation : 1;
       const fNiv = !j.pret?.academie && club && club.ligue && ['L2', 'CH', 'LIGA2', 'SB', 'BL2'].includes(club.ligue) && j.plafond > 76 ? 0.92 : 1;
-      const gain = (k * (j.plafond - j.note) / 52) * fTJ * fForm * fNiv * facteurEntrainement(club) * j.traits.pro * r.reel(0.5, 1.5);
+      // entraîneur d'un club de l'ordinateur : ± 6 % (± 12 % pour les jeunes chez un formateur) ; rien pour un club humain
+      const fCoach = facteurProgression(etat, club, j);
+      const gain = (k * (j.plafond - j.note) / 52) * fTJ * fForm * fNiv * facteurEntrainement(club) * fCoach * j.traits.pro * r.reel(0.5, 1.5);
       j.note = Math.min(j.plafond, j.note + gain);
     }
     const declin = PROGRESSION.declin(j.age, j.ligne);

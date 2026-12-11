@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-preact';
 import { actualitesPour, formaterDate } from '@club-manager/engine';
 import { MOI, useJeu } from '../jeu/session';
 import { Carte, Onglets, Vide } from '../ui/commun';
+import { lien } from '../ui/routeur';
 
 const ICONES: Record<string, LucideIcon> = {
   transfert: Banknote, pret: Repeat, offre: FilePen, contrat: PenLine, blessure: Ambulance, board: Landmark, emploi: Briefcase, licenciement: LogOut,
@@ -20,12 +21,35 @@ export function Actualites() {
     <Carte>
       <Onglets valeur={filtre} changer={setFiltre} choix={[['miennes', 'Mon club'], ['toutes', 'Tout le football']]} />
       {liste.length === 0 ? <Vide>Aucune actualité.</Vide> : (
-        <ul class="liste-actus">
-          {liste.map((a, i) => (
-            <li key={i}><span class="ico">{(() => { const I = ICONES[a.type] ?? Circle; return <I size={16} />; })()}</span><small class="muet">{formaterDate(a.jour)}</small> {a.texte}</li>
+        <div class="fil-actus">
+          {grouper(liste).map(([jour, items]) => (
+            <section key={jour}>
+              <h3 class="fil-date">{formaterDate(jour)}</h3>
+              <ul>
+                {items.map((a, i) => {
+                  const I = ICONES[a.type] ?? Circle;
+                  return (
+                    <li key={i}>
+                      <span class="fil-ico"><I size={18} /></span>
+                      <p>{a.texte}{a.entraineur && e.entraineurs?.[a.entraineur] ? <> <a href={lien(`entraineur/${a.entraineur}`)}>Fiche ›</a></> : null}</p>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </Carte>
   );
+}
+
+/** Regroupe les actualités (déjà triées) par jour, dans l'ordre. */
+function grouper<T extends { jour: number }>(liste: T[]): [number, T[]][] {
+  const groupes: [number, T[]][] = [];
+  for (const a of liste) {
+    const dernier = groupes[groupes.length - 1];
+    if (dernier && dernier[0] === a.jour) dernier[1].push(a); else groupes.push([a.jour, [a]]);
+  }
+  return groupes;
 }

@@ -45,8 +45,12 @@ export function probaRetraite(j: Joueur): number {
   return p;
 }
 
-/** Retraites de fin de saison. */
-export function retraites(etat: EtatJeu): void {
+/**
+ * Retraites de fin de saison. Renvoie les joueurs retraités (objets intacts, retirés de `etat.joueurs`) :
+ * certains deviennent entraîneurs (entraineurs/generation.ts).
+ */
+export function retraites(etat: EtatJeu): Joueur[] {
+  const partis: Joueur[] = [];
   for (const j of Object.values(etat.joueurs)) {
     const r = rng(etat.graine, 'retraite', etat.saison, j.id);
     if (!r.chance(probaRetraite(j))) continue;
@@ -63,5 +67,7 @@ export function retraites(etat: EtatJeu): void {
     for (const o of etat.offres) if (o.joueur === j.id && ['attente_club', 'contre_club', 'attente_joueur', 'contre_joueur'].includes(o.statut)) o.statut = 'expiree';
     delete etat.joueurs[j.id];
     etat.stats.retraites++;
+    partis.push(j);
   }
+  return partis;
 }

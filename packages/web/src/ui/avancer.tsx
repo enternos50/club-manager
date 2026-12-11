@@ -18,7 +18,7 @@ export function AvancerBarre({ ecran }: { ecran: string }) {
     <div class="avancer">
       <small>{restant(e.jour)}</small>
       {occupe ? <button class="continuer" disabled><span class="roue" /> Simulation…</button>
-        : jourDeMatch ? <button class="continuer" onClick={() => lancerContinuer(ecran, 1)}>Jouer le match <Play size={14} class="ic" fill="currentColor" /></button>
+        : jourDeMatch ? <button class="continuer" onClick={() => lancerContinuer(ecran, 1)}>Préparer le match <Play size={14} class="ic" fill="currentColor" /></button>
           : (
             <>
               <button class="continuer secondaire" onClick={() => lancerContinuer(ecran, 1)}>1 jour <Play size={14} class="ic" fill="currentColor" /></button>
@@ -37,7 +37,7 @@ export function AvancerBureau({ ecran, match }: { ecran: string; match?: number 
   return (
     <div class="avancer-bureau">
       {occupe ? <button class="jaune gros" disabled><Hourglass size={18} class="ic" /> Simulation…</button>
-        : dans !== null && dans <= 0 ? <button class="jaune gros" onClick={() => lancerContinuer(ecran, 1)}><Play size={16} class="ic" fill="currentColor" /> Jouer le match</button>
+        : dans !== null && dans <= 0 ? <button class="jaune gros" onClick={() => lancerContinuer(ecran, 1)}><Play size={16} class="ic" fill="currentColor" /> Préparer le match</button>
           : (
             <div>
               <button class="secondaire gros" onClick={() => lancerContinuer(ecran, 1)}><Play size={16} class="ic" fill="currentColor" /> 1 jour</button>

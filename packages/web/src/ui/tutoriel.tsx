@@ -1,11 +1,15 @@
 /**
- * Premiers pas : quelques bulles qui ouvrent chaque écran et entourent ce qu'il faut toucher.
+ * Premiers pas : quelques bulles qui entourent les onglets et boutons à toucher.
+ * Le tutoriel ne change jamais de page : il reste sur celle que le joueur a ouverte.
+ * Chaque texte cite le libellé réellement affiché (il dépend du mercato, du jour de match, du direct).
  * Montré une fois (mémorisé dans le navigateur), relançable depuis le menu.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ArrowLeftRight, ChevronLeft, ChevronRight, ClipboardList, House, Play, Users } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
-import { aller } from './routeur';
+import { mercatoOuvert, prochainMatch } from '@club-manager/engine';
+import { MOI, useJeu } from '../jeu/session';
+import { matchEnDirect } from './direct-en-cours';
 import './tutoriel.css';
 
 const CLE = 'cm-tutoriel-vu';
@@ -20,30 +24,39 @@ function marquerVu(): void {
   try { localStorage.setItem(CLE, '1'); } catch { /* navigation privée */ }
 }
 
+/** Ce qui est affiché à l'écran, pour citer les bons libellés. */
+interface Contexte { mercato: boolean; jourDeMatch: boolean; direct: boolean }
+
 interface Etape {
-  ecran: string;
   Icone: LucideIcon;
   titre: string;
-  texte: string;
+  texte: (c: Contexte) => string;
   /** précision ajoutée sur téléphone */
   mobile?: string;
   /** éléments à entourer : le premier visible gagne (ordinateur puis téléphone) */
   cibles: string[];
 }
 
-const onglet = (id: string) => [`.nav-haut a[href="#/${id}"]`, `.nav-bas a[href="#/${id}"]`, '.nav-bas button'];
+const onglet = (id: string) => [`.nav-haut a[href="#/${id}"]`, `.nav-bas a[href="#/${id}"]`];
+
+/** Libellés exacts des boutons du haut (voir app.tsx et ui/avancer.tsx). */
+function texteAvancer(c: Contexte): string {
+  if (c.direct) return 'Un match est en cours : « Reprendre le match » t\'y ramène. Tu pourras avancer le temps une fois le match terminé.';
+  if (c.jourDeMatch) return 'C\'est jour de match : « Préparer le match » ouvre l\'avant-match. Là, « Lancer le match » le joue en direct.';
+  if (c.mercato) return 'Pendant le mercato, « 1 jour » avance d\'une journée et « 1 semaine » de sept jours. Le jeu s\'arrête plus tôt si une décision t\'attend, et le matin de chaque match.';
+  return '« Continuer » avance jusqu\'au matin de ton prochain match (écran d\'avant-match), ou s\'arrête plus tôt si une décision t\'attend.';
+}
 
 const ETAPES: Etape[] = [
-  { ecran: 'tableau', Icone: House, titre: 'Ton bureau', cibles: ['.tuile-match', '.apm'],
-    texte: 'Tout part d\'ici. Quand quelque chose t\'attend (offre, blessure, contrat…), le bloc « À ne pas manquer » apparaît près du prochain match : touche une carte pour t\'en occuper.' },
-  { ecran: 'effectif', Icone: Users, titre: 'Ton effectif', cibles: onglet('effectif'),
-    texte: 'Tes joueurs, leur forme et leur contrat. Touche un joueur pour ouvrir sa fiche.' },
-  { ecran: 'tactique', Icone: ClipboardList, titre: 'La tactique', cibles: onglet('tactique'), mobile: ' Tu la retrouves dans « Plus ».',
-    texte: 'Choisis ta formation, ton style et tes titulaires. Tu pourras aussi changer pendant le match.' },
-  { ecran: 'mercato', Icone: ArrowLeftRight, titre: 'Le mercato', cibles: onglet('mercato'),
-    texte: 'Cherche des joueurs, fais une offre et négocie en direct. Les offres reçues pour les tiens arrivent ici aussi.' },
-  { ecran: 'tableau', Icone: Play, titre: 'Avancer le temps', cibles: ['.barre-haut .avancer', '.barre-haut .continuer'],
-    texte: '« Continuer » va jusqu\'au prochain match. Pendant le mercato, choisis « 1 jour » ou « 1 semaine ». Le jeu s\'arrête quand on a besoin de toi.' },
+  { Icone: House, titre: 'Ton bureau', cibles: ['.tuile-match', ...onglet('tableau')],
+    texte: () => 'Tout part de l\'onglet « Accueil ». Quand quelque chose t\'attend (offre, blessure, contrat…), le bloc « À ne pas manquer » y apparaît : touche une carte pour t\'en occuper.' },
+  { Icone: Users, titre: 'Ton effectif', cibles: onglet('effectif'),
+    texte: () => 'L\'onglet « Effectif » montre tes joueurs, leur forme et leur contrat. Touche un joueur pour ouvrir sa fiche.' },
+  { Icone: ClipboardList, titre: 'La tactique', cibles: [...onglet('tactique'), '.nav-bas button'], mobile: ' Sur téléphone, il est dans « Plus ».',
+    texte: () => 'L\'onglet « Tactique » sert à choisir ta formation, ton style et tes titulaires. Tu pourras aussi changer pendant le match.' },
+  { Icone: ArrowLeftRight, titre: 'Le mercato', cibles: onglet('mercato'),
+    texte: () => 'L\'onglet « Mercato » sert à chercher des joueurs, faire une offre et négocier en direct. Les offres reçues pour les tiens arrivent ici aussi.' },
+  { Icone: Play, titre: 'Avancer le temps', cibles: ['.barre-haut .avancer', '.barre-haut .continuer'], texte: texteAvancer },
 ];
 
 interface Zone { haut: number; gauche: number; largeur: number; hauteur: number }
@@ -79,17 +92,23 @@ export function Tutoriel({ onFin }: { onFin: () => void }) {
   const bulle = useRef<HTMLDivElement>(null);
   const etape = ETAPES[n];
   const dernier = n === ETAPES.length - 1;
+  const { etat } = useJeu();
+  const club = etat?.managers[MOI]?.club ?? null;
+  const contexte: Contexte = {
+    mercato: !!etat && mercatoOuvert(etat.jour) !== null,
+    jourDeMatch: !!etat && !!club && (prochainMatch(etat, club)?.jour ?? Infinity) <= etat.jour,
+    direct: !!matchEnDirect(),
+  };
 
   function finir() {
     marquerVu();
-    aller('tableau', true);
     onFin();
   }
 
   useEffect(() => {
-    aller(etape.ecran, true);
+    // pas de changement de page : on mesure la cible sur l'écran actuel
     const mesurer = () => setZone(trouver(etape.cibles));
-    // l'écran demandé doit d'abord s'afficher
+    // (deux mesures : la bulle et la page finissent parfois de s'afficher)
     const minuteries = [setTimeout(mesurer, 30), setTimeout(mesurer, 300)];
     window.addEventListener('resize', mesurer);
     window.addEventListener('scroll', mesurer);
@@ -116,7 +135,7 @@ export function Tutoriel({ onFin }: { onFin: () => void }) {
           <span class="tuto-icone"><etape.Icone size={22} /></span>
           <h2 id="tuto-titre">{etape.titre}</h2>
         </header>
-        <p aria-live="polite">{etape.texte}{etape.mobile && <span class="seul-mobile">{etape.mobile}</span>}</p>
+        <p aria-live="polite">{etape.texte(contexte)}{etape.mobile && <span class="seul-mobile">{etape.mobile}</span>}</p>
         <span class="tuto-points" aria-label={`Étape ${n + 1} sur ${ETAPES.length}`}>
           {ETAPES.map((_, i) => <i key={i} class={i === n ? 'actif' : ''} />)}
         </span>

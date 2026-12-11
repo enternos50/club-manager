@@ -5,6 +5,7 @@ import { ENERGIE, FORMATIONS, MATCH, STYLES } from '../reglages';
 import { bonusProfil } from '../joueurs/attributs';
 import { bonusTactiqueDesTitulaires } from './entrainement';
 import { disponible, joueursDuClub, moyenne } from '../util';
+import { borner, rng } from '../rng';
 import type { Club, CompoEnregistree, EtatJeu, Formation, Joueur, JoueurId, Ligne, Style } from '../types';
 
 export const ORDRE_LIGNES: Ligne[] = ['G', 'D', 'M', 'A'];
@@ -260,16 +261,25 @@ export function forceReference(etat: EtatJeu, club: Club): number {
   return 0.85 * top + 0.15 * (profondeur || top - 5);
 }
 
-/** Choisit la formation qui maximise la force pour l'effectif d'un club géré par l'ordinateur. */
+/**
+ * Choisit la formation qui maximise la force pour l'effectif d'un club géré par l'ordinateur. Avec un entraîneur,
+ * son style penche le choix (attaque ou défense) et un coach peu compétent prend parfois la 2e formation,
+ * si elle n'est pas beaucoup moins bonne. Sans entraîneur : la formation la plus forte.
+ */
 export function meilleureFormation(etat: EtatJeu, club: Club): Formation {
-  let meilleure: Formation = '4-4-2', score = -Infinity;
+  const coach = !club.manager && club.entraineur ? etat.entraineurs?.[club.entraineur] : undefined;
+  const pref = coach?.style === 'offensif' ? 1 : coach?.style === 'defensif' ? -1 : 0;
+  const scores: { f: Formation; s: number }[] = [];
   for (const f of Object.keys(FORMATIONS) as Formation[]) {
     const { titulaires } = compoAuto(etat, club, f);
     const force = forceEquipe(etat, titulaires, f, 'equilibre');
-    const s = force.att + force.def;
-    if (s > score) { score = s; meilleure = f; }
+    scores.push({ f, s: force.att + force.def + 0.3 * pref * (force.att - force.def) });
   }
-  return meilleure;
+  // tri stable : à égalité, l'ordre des formations
+  scores.sort((a, b) => b.s - a.s);
+  if (coach && scores.length > 1 && scores[0].s - scores[1].s <= 3
+    && rng(etat.graine, 'formation-coach', etat.jour, club.id).chance(borner((65 - coach.competence) / 100, 0, 0.3))) return scores[1].f;
+  return scores[0]?.f ?? '4-4-2';
 }
 
 // ───────────────────────── Compositions enregistrées ─────────────────────────

@@ -327,3 +327,24 @@ au doigt) · 4 fin de saison · 5 compos enregistrées · 6 mercato IA et agents
 - Progression selon `tempsJeu` (`facteurPretJeune`) : saison 60→pot 80 : titulaire +7,5, partagé +5,6, remplaçant +1,8 ;
   réserve +6,0, centre +5,2. Rapport mensuel du club d'accueil, retour au 1er juillet avec message, rappel pendant un mercato.
 - Section « Jeunes en prêt » à l'académie, bloc « En prêt à X » + « Rappeler de prêt » sur la fiche. Test `pret-jeunes.test.ts`.
+
+## Système d'entraîneurs IA (2026-12-11, non commité)
+- Fichiers clés : `engine/src/entraineurs/` (`generation.ts` coachs réels 2025-26 de `data/entraineurs-2025-26.json` puis
+  inventés, `carriere.ts` périodes/bilans/titres/retraites, `marche.ts` licenciements mensuels, carrousel du 15 juin et
+  du 15 juillet, recrutement hebdo, `influence.ts` bonus de force et progression, `tactique.ts` décisions en match,
+  `pantheon.ts` distinctions/score/Panthéon/compaction, `vues.ts`). Web : `ecrans/entraineur.tsx` (fiche
+  `#/entraineur/:id`), `stats-entraineurs.tsx` (classement, Panthéon, records), carte club, avant-match, carte
+  « Choix des entraîneurs » de `match.tsx` (`Match.consignes`, stockées pour les matchs d'un humain et les finales).
+- Match : ±1,5 pt att/déf selon la compétence (vacant −2, humain 0) ; plan d'avant-match et décisions à 46/58/68/76/84'
+  (+ prolongation, après un rouge) ; coach faible = réactions tardives et erreurs. Coach 90 vs 35 à effectif égal :
+  +0,33 pt/match. Progression des joueurs ±6 % (±12 % jeunes chez un formateur).
+- Panthéon très sélectif : 300 matchs et score ≥ 130, ou ≥ 80 avec 3 exploits ; actifs après 15 saisons seulement.
+  Test long (graine long-20) : 0 après 10 saisons, 2 après 15 (premières entrées), 7 après 20 (14 avec 90 / 65+2).
+- Une nomination après le 3 juin (intersaison) compte pour la saison suivante (`saisonDeNomination`) ; la règle
+  anti-débauchage et l’indicateur « doubles » restent sur la date de nomination (`saisonDe(p.debut)`), simulation inchangée.
+- Test long à 10/15/20 saisons : libres 67/63/62, changements 44/59/58, licenciements 22/26/35, retraites 15/28/19,
+  anciens joueurs 17/31/49 %, population 343/337/337, compétence D1 63,9/65,4/68,4, sauvegarde 518/639/765 ko.
+- Limites : coach évalué en fin de saison = celui en poste à ce moment ; « Saison par saison » donne le rang final du
+  club même pour un coach arrivé ou parti en cours de saison (ligne annotée) ; matchs de joueur d'un ancien joueur
+  réel = ceux joués dans la partie ; consigne de repli parfois vague (« Réorganise son équipe ») ; 35 clubs sans vrai
+  coach au départ (coach inventé).

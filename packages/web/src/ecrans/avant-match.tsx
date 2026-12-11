@@ -4,7 +4,7 @@
  */
 import { Ambulance, Ban, BatteryLow, Building2, ChevronLeft, ClipboardList, Hourglass, MapPin, Play, Plane, TrendingDown, TriangleAlert } from 'lucide-preact';
 import {
-  classementsJoueurs, compoAuto, coteAvantMatch, disponible, formaterDate, joueursDuClub, lignesDesTitulaires, prochainMatch,
+  classementsJoueurs, coachDuClub, compoAuto, LIBELLE_PALIER, palier, coteAvantMatch, disponible, formaterDate, joueursDuClub, lignesDesTitulaires, prochainMatch,
   type Club, type EtatJeu, type Joueur, type Ligne, type Match,
 } from '@club-manager/engine';
 import { MOI, useJeu } from '../jeu/session';
@@ -13,6 +13,7 @@ import { matchsDe, pourcent, resultat } from '../ui/aides';
 import { aller, lien } from '../ui/routeur';
 import { lancerContinuer } from '../ui/continuer';
 import './avant-match.css';
+import { NomEntraineur } from './entraineur';
 
 /** Notre match du jour (pas encore joué), ou null. */
 function matchDuJour(e: EtatJeu): Match | null {
@@ -58,6 +59,7 @@ export function EcranAvantMatch() {
           <span class="am-vs">VS</span>
           <Equipe etat={e} m={m} club={e.clubs[m.ext]} />
         </div>
+        {e.entraineurs && <p class="am-coachs"><Coach etat={e} club={m.dom} /><Coach etat={e} club={m.ext} /></p>}
         <div class="tm-chances am-chances" title="Chances avant le match">
           <div class="barre-cotes">
             <i class={dom ? 'c-v' : 'c-d'} style={{ width: `${v * 100}%` }} />
@@ -208,4 +210,11 @@ export function RetourAvantMatch() {
       <button class="jaune" disabled={occupe} onClick={() => lancerContinuer('tactique', undefined, true)}><Play size={14} class="ic" fill="currentColor" /> Lancer le match</button>
     </div>
   );
+}
+
+/** Entraîneur d'une équipe (lien vers sa fiche), ou poste vacant. */
+function Coach({ etat, club }: { etat: EtatJeu; club: string }) {
+  const c = coachDuClub(etat, club);
+  if (!c) return <small class="muet">Sans entraîneur</small>;
+  return <small><NomEntraineur id={c.id} nom={c.nomComplet} />{c.manager ? '' : ` · ${LIBELLE_PALIER[palier(c)]}`}</small>;
 }

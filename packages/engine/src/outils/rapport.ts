@@ -1,6 +1,7 @@
 /**
  * Indicateurs d'équilibre d'une partie (utilisés par la simulation longue et ses tests).
  */
+import { saisonDe } from '../dates';
 import { CHAMPIONNATS } from '../competitions/creation';
 import { joueursDuClub, moyenne } from '../util';
 import type { EtatJeu } from '../types';
@@ -77,4 +78,85 @@ export function indicateurs(etat: EtatJeu, precedents?: { blessures: number; jou
 export function instantane(etat: EtatJeu) {
   const s = etat.stats;
   return { blessures: s.blessures, jours: s.joursBlessure, retraites: s.retraites, jeunes: s.jeunes, transferts: s.transferts, prets: s.prets, libres: s.libres };
+}
+
+// ───────────────────────── Entraîneurs ─────────────────────────
+
+export interface IndicateursEntraineurs {
+  saison: number;
+  /** coachs de l'ordinateur libres */
+  libres: number;
+  /** clubs de l'ordinateur sans entraîneur */
+  vacants: number;
+  /** durée moyenne (jours) des vacances pourvues depuis le relevé précédent */
+  dureeVacance: number;
+  changements: number;
+  licenciements: number;
+  retraites: number;
+  reconversions: number;
+  inventes: number;
+  adjoints: number;
+  refus: number;
+  /** part des coachs en poste issus d'anciens joueurs */
+  partAnciensJoueurs: number;
+  /** coachs de l'ordinateur en poste ou libres */
+  population: number;
+  competenceMoyenneD1: number;
+  competence85: number;
+  reputation85: number;
+  reputationMax: number;
+  /** coachs ayant pris deux postes dans la saison écoulée */
+  doubleChangement: number;
+  actualites: number;
+  pantheon: number;
+  /** taille JSON de etat.entraineurs (octets) */
+  taille: number;
+  /** invariant : clubs à la fois humains et dotés d'un coach de l'ordinateur */
+  conflitsHumain: number;
+}
+
+type StatsE = NonNullable<EtatJeu['stats']['entraineurs']>;
+
+export function instantaneEntraineurs(etat: EtatJeu): StatsE {
+  return { ...(etat.stats.entraineurs ?? { changements: 0, licenciements: 0, retraites: 0, nouveaux: 0, refus: 0, joursVacance: 0, pourvus: 0, reconversions: 0, adjoints: 0, inventes: 0, actualites: 0 }) };
+}
+
+/** Indicateurs du marché des entraîneurs (à relever le 1er juillet, comme `indicateurs`). */
+export function indicateursEntraineurs(etat: EtatJeu, avant: StatsE): IndicateursEntraineurs {
+  const tous = Object.values(etat.entraineurs ?? {});
+  const ia = tous.filter((e) => !e.manager && e.statut !== 'retraite');
+  const enPoste = ia.filter((e) => e.statut === 'poste');
+  const s = instantaneEntraineurs(etat);
+  const d = (k: keyof StatsE) => s[k] - avant[k];
+  const d1 = enPoste.filter((e) => e.club && etat.clubs[e.club]?.ligue && CHAMPIONNATS[etat.clubs[e.club].ligue!].division === 1);
+  // relevé le 30 juin : la saison écoulée est encore etat.saison
+  const ecoulee = etat.saison;
+  return {
+    saison: etat.saison,
+    libres: ia.length - enPoste.length,
+    vacants: Object.values(etat.clubs).filter((c) => !c.manager && !c.entraineur).length,
+    dureeVacance: d('pourvus') ? d('joursVacance') / d('pourvus') : 0,
+    changements: d('changements'),
+    licenciements: d('licenciements'),
+    retraites: d('retraites'),
+    reconversions: d('reconversions'),
+    inventes: d('inventes'),
+    adjoints: d('adjoints'),
+    refus: d('refus'),
+    partAnciensJoueurs: enPoste.length ? enPoste.filter((e) => e.origine === 'ancien-joueur').length / enPoste.length : 0,
+    population: ia.length,
+    competenceMoyenneD1: moyenne(d1.map((e) => e.competence)),
+    competence85: ia.filter((e) => e.competence >= 85).length,
+    reputation85: ia.filter((e) => e.reputation >= 85).length,
+    reputationMax: Math.max(0, ...tous.map((e) => e.reputation)),
+    doubleChangement: tous.filter((e) => !e.manager && e.periodes.filter((p) => p.debut > 0 && saisonDe(p.debut) === ecoulee).length >= 2).length,
+    actualites: d('actualites'),
+    pantheon: etat.pantheon?.length ?? 0,
+    taille: JSON.stringify(etat.entraineurs ?? {}).length,
+    conflitsHumain: Object.values(etat.clubs).filter((c) => c.manager && c.entraineur).length,
+  };
+}
+
+export function ligneEntraineurs(i: IndicateursEntraineurs): string {
+  return `${i.saison} entraîneurs : libres ${i.libres} | vacants ${i.vacants} (vacance moy. ${i.dureeVacance.toFixed(0)} j) | changements ${i.changements} | licenciements ${i.licenciements} | retraites ${i.retraites} | reconversions ${i.reconversions} | inventés ${i.inventes} | adjoints ${i.adjoints} | refus ${i.refus} | anciens joueurs ${(i.partAnciensJoueurs * 100).toFixed(0)} % | population ${i.population} | compétence D1 ${i.competenceMoyenneD1.toFixed(1)} | comp ≥ 85 ${i.competence85} | rép ≥ 85 ${i.reputation85} (max ${i.reputationMax.toFixed(0)}) | doubles ${i.doubleChangement} | actus ${i.actualites} | Panthéon ${i.pantheon} | ${(i.taille / 1024).toFixed(0)} ko`;
 }

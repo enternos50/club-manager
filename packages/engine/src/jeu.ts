@@ -20,6 +20,7 @@ import { traiterOffres } from './marche/offres';
 import { mettreAJourValeurs } from './marche/valeur';
 import { simulerMatch } from './match/simulation';
 import { apresMatch, finDeSaison, nouvelleSaison, verifierBarrages } from './saison';
+import { jourEntraineurs } from './entraineurs/marche';
 import type { ClubId, EtatJeu, Match } from './types';
 
 export function matchsDuJour(etat: EtatJeu, jour = etat.jour): Match[] {
@@ -81,6 +82,7 @@ export function avancerJour(etat: EtatJeu): RapportJour {
     suivreClubsHumains(etat, true);
     for (const c of Object.values(etat.clubs)) if (!c.manager) c.tactique.formation = meilleureFormation(etat, c);
   }
+  jourEntraineurs(etat);
   academieJour(etat);
   pretsJeunesJour(etat);
   boiteJour(etat);

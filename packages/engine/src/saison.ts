@@ -17,6 +17,8 @@ import { facteurEconomique, mettreAJourValeurs } from './marche/valeur';
 import { borner, rng } from './rng';
 import { difficulteClub } from './reglages';
 import { actualite, enregistrerMouvement, nouvellesStats } from './util';
+import { crediterTitre, enregistrerMatchEntraineurs, mentionEntraineur } from './entraineurs/carriere';
+import { finSaisonEntraineurs, intersaisonEntraineurs, nouvelleSaisonEntraineurs } from './entraineurs/marche';
 import type { ClubId, Competition, EtatJeu, Match, TourCoupe } from './types';
 
 const D1 = ['L1', 'PL', 'LIGA', 'SA', 'BL'];
@@ -25,6 +27,7 @@ export function apresMatch(etat: EtatJeu, m: Match): void {
   const comp = etat.competitions[m.comp];
   recettesMatch(etat, m);
   confianceApresMatch(etat, m);
+  enregistrerMatchEntraineurs(etat, m);
   if (!comp) return;
   if (comp.type === 'championnat') { majClassement(comp, m); return; }
   if (comp.type === 'europe' && comp.tourActuel === -1) {
@@ -58,8 +61,10 @@ function progressionCoupe(etat: EtatJeu, comp: Competition): void {
       enregistrerMouvement(etat, etat.clubs[comp.vainqueur], 'recettes', 'primes', 4e6 * Math.max(0.3, facteurEconomique(etat.clubs[comp.vainqueur]).prime));
     }
     if (comp.type !== 'barrage') {
-      actualite(etat, 'trophee', `${etat.clubs[comp.vainqueur].nom} remporte la ${comp.nom} ${libelleSaison(comp.saison)} face à ${etat.clubs[perdant].nom} !`, [comp.vainqueur, perdant]);
+      const coach = comp.id === 'LDC' ? mentionEntraineur(etat, comp.vainqueur) : '';
+      actualite(etat, 'trophee', `${etat.clubs[comp.vainqueur].nom} remporte la ${comp.nom} ${libelleSaison(comp.saison)} face à ${etat.clubs[perdant].nom} !${coach}`, [comp.vainqueur, perdant]);
       etat.palmares.push({ saison: comp.saison, comp: comp.id, nom: comp.nom, vainqueur: comp.vainqueur, finaliste: perdant });
+      crediterTitre(etat, etat.palmares[etat.palmares.length - 1]);
     }
   }
 }
@@ -232,13 +237,17 @@ export function finDeSaison(etat: EtatJeu): void {
     const rang = classementFinal(etat, id);
     rang.forEach((club, i) => etat.clubs[club].historique.push({ saison: etat.saison, comp: id, rang: i + 1 }));
     etat.palmares.push({ saison: etat.saison, comp: id, nom: c.nom, vainqueur: rang[0], finaliste: rang[1] });
-    actualite(etat, 'trophee', `${etat.clubs[rang[0]].nom} est champion (${c.nom} ${libelleSaison(etat.saison)}).`, [rang[0]]);
+    crediterTitre(etat, etat.palmares[etat.palmares.length - 1]);
+    const coach = CHAMPIONNATS[id].division === 1 ? mentionEntraineur(etat, rang[0]) : '';
+    actualite(etat, 'trophee', `${etat.clubs[rang[0]].nom} est champion (${c.nom} ${libelleSaison(etat.saison)}).${coach}`, [rang[0]]);
   }
   bilanSaison(etat);
   etat.qualifiesEurope = qualificationsEurope(etat);
 
   // Primes de classement, droits TV et réputation pour la saison suivante.
   const { montent, descendent } = montees(etat);
+  // entraîneurs : évolution, distinctions, licenciements et contrats (championnats encore ceux de la saison)
+  finSaisonEntraineurs(etat, descendent);
   for (const id of Object.keys(CHAMPIONNATS)) {
     const rang = classementFinal(etat, id);
     rang.forEach((clubId, i) => {
@@ -274,7 +283,9 @@ export function finDeSaison(etat: EtatJeu): void {
   }
   // photo de la saison, avant que les retraités ne quittent la partie
   creerArchive(etat, humains, montent, descendent);
-  retraites(etat);
+  const retraites_ = retraites(etat);
+  // retraites des entraîneurs, reconversions des joueurs, Panthéon, carrousel
+  intersaisonEntraineurs(etat, retraites_);
 }
 
 /** 1er juillet : nouvelle saison. */
@@ -300,6 +311,7 @@ export function nouvelleSaison(etat: EtatJeu): void {
   creerCompetitionsSaison(etat, etat.saison);
   for (const id of ['LDC', 'LE', 'LC'] as const) for (const c of etat.competitions[id].clubs) primeParticipationEurope(etat, id, c);
   fixerObjectifs(etat);
+  nouvelleSaisonEntraineurs(etat);
   actualite(etat, 'saison', `La saison ${libelleSaison(etat.saison)} commence. Le mercato d'été est ouvert jusqu'au 31 août.`);
   // Les offres terminées de la saison passée sont oubliées.
   etat.offres = etat.offres.filter((o) => ['attente_club', 'contre_club', 'attente_joueur', 'contre_joueur'].includes(o.statut));

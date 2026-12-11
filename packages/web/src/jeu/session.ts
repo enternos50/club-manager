@@ -5,9 +5,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import {
   actionsEnAttente, appliquerCommande, avancerJour, creerPartie, jourFinSaison, mercatoOuvert, mettreAJourPartie, offreActive, prochainMatch,
-  deserialiser, serialiser, type Commande, type ConfigPartie, type DonneesBase, type EtatJeu, type Intervention, type MatchId, type ResultatCommande,
+  deserialiser, serialiser, type Commande, type ConfigPartie, type DonneesBase, type EntraineurReel, type EtatJeu, type Intervention, type MatchId, type ResultatCommande,
 } from '@club-manager/engine';
 import baseUrl from '../../../../data/base-2025-26.json?url';
+// Vrais entraîneurs 2025-26 (≈ 30 ko) : inclus dans le code pour que ouvrir() reste synchrone.
+import entraineursReels from '../../../../data/entraineurs-2025-26.json';
 import { compresser, decompresser, enregistrer, garderAvantMatch, lireAvantMatch } from './sauvegarde';
 
 export const MOI = 'moi';
@@ -68,11 +70,14 @@ export async function chargerBase(): Promise<DonneesBase> {
   return JSON.parse(await basePromesse) as DonneesBase;
 }
 
+/** Vrais entraîneurs en poste en 2025-26 (sans eux, tous les coachs seraient inventés). */
+const REELS = entraineursReels as unknown as EntraineurReel[];
+
 // ───────────────────────── Ouverture / fermeture ─────────────────────────
 
 export async function nouvellePartie(config: Partial<ConfigPartie>): Promise<void> {
   const base = await chargerBase();
-  etat = creerPartie(base, { mode: 'solo', ...config });
+  etat = creerPartie(base, { mode: 'solo', ...config }, REELS);
   direct = null;
   partieId = `partie-${Date.now()}`;
   notifier();
@@ -80,7 +85,7 @@ export async function nouvellePartie(config: Partial<ConfigPartie>): Promise<voi
 }
 
 export function ouvrir(id: string, e: EtatJeu): void {
-  mettreAJourPartie(e);
+  mettreAJourPartie(e, REELS);
   etat = e;
   partieId = id;
   direct = null;

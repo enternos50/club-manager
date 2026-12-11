@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ArrowLeftRight, Building2, CalendarDays, ClipboardList, Download, House, ChevronLeft, CircleHelp, LogOut, Mail, Menu, Newspaper, Play, Save, Trophy, Users } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
-import { actionsEnAttente, formaterDate, messagesPour, nbNonLus, libelleSaison, mercatoOuvert, nbActionsEnAttente } from '@club-manager/engine';
+import { actionsEnAttente, formaterDate, messagesPour, nbNonLus, libelleSaison, mercatoOuvert, nbActionsEnAttente, prochainMatch } from '@club-manager/engine';
 import { afficherMessage, fermer, MOI, sauvegarderMaintenant, useJeu } from './jeu/session';
 import { exporter } from './jeu/sauvegarde';
 import { Ecusson, montant, nomCompetition } from './ui/commun';
@@ -14,6 +14,7 @@ import { NouvellePartie } from './ecrans/nouvelle-partie';
 import { ouvrirEtLire, presenter, Tableau } from './ecrans/tableau';
 import { Effectif } from './ecrans/effectif';
 import { FicheJoueur } from './ecrans/joueur';
+import { FicheEntraineurEcran } from './ecrans/entraineur';
 import { Tactique } from './ecrans/tactique';
 import { Calendrier } from './ecrans/calendrier';
 import { EcranMatch } from './ecrans/match';
@@ -71,6 +72,8 @@ function Coque() {
   const mercato = mercatoOuvert(e.jour);
   const nonLus = nbNonLus(e, MOI);
   const live = matchEnDirect();
+  // jour de notre match : le bouton ouvre l'avant-match (où « Lancer le match » joue)
+  const jourDeMatch = !!club && (prochainMatch(e, club.id)?.jour ?? Infinity) <= e.jour;
 
   // hauteur réelle de la barre du haut (une ou deux rangées) : le bouton Retour se colle dessous
   const entete = useRef<HTMLElement>(null);
@@ -96,6 +99,7 @@ function Coque() {
   switch (ecran) {
     case 'effectif': contenu = <Effectif key={route.params[0] ?? ''} onglet={route.params[0]} />; break;
     case 'joueur': contenu = <FicheJoueur id={route.params[0]} />; break;
+    case 'entraineur': contenu = <FicheEntraineurEcran key={route.params[0]} id={route.params[0]} />; break;
     case 'tactique': contenu = <Tactique />; break;
     case 'calendrier': contenu = <Calendrier />; break;
     case 'match': contenu = <EcranMatch id={route.params[0]} direct={route.query.get('direct') === '1'} />; break;
@@ -114,9 +118,9 @@ function Coque() {
   }
 
   // pages de détail : un bouton « Retour » (page précédente, sinon page parente)
-  const PARENTS: Record<string, string> = { entrainement: 'tactique', formation: 'monclub', stats: 'classements', joueur: 'effectif', club: 'classements', match: 'calendrier', boite: 'boite', classements: 'classements', mercato: 'mercato' };
+  const PARENTS: Record<string, string> = { entrainement: 'tactique', formation: 'monclub', stats: 'classements', joueur: 'effectif', entraineur: 'stats/entraineurs', club: 'classements', match: 'calendrier', boite: 'boite', classements: 'classements', mercato: 'mercato' };
   const enDirect = ecran === 'match' && route.query.get('direct') === '1';
-  const detail = ecran === 'joueur' || ecran === 'club' || ecran === 'entrainement' || ecran === 'formation' || ecran === 'stats' || (ecran === 'match' && !enDirect);
+  const detail = ecran === 'joueur' || ecran === 'entraineur' || ecran === 'club' || ecran === 'entrainement' || ecran === 'formation' || ecran === 'stats' || (ecran === 'match' && !enDirect);
   const parent = detail ? PARENTS[ecran] : null;
   // finale passée ou simulée : l'écran de résultat apparaît ici (pendant le direct, c'est la page du match qui s'en charge)
   const finale = occupe || tuto || live ? null : finaleAMontrer(e);
@@ -159,7 +163,7 @@ function Coque() {
           <button class="continuer" onClick={onContinuer}>Reprendre le match <Play size={14} class="ic" fill="currentColor" /></button>
         )) : mercato ? <AvancerBarre ecran={ecran} /> : (
           <button class="continuer" onClick={onContinuer} disabled={occupe}>
-            {occupe ? <span class="roue" /> : null}{occupe ? 'Simulation…' : <>Continuer <Play size={14} class="ic" fill="currentColor" /></>}
+            {occupe ? <span class="roue" /> : null}{occupe ? 'Simulation…' : <>{jourDeMatch ? 'Préparer le match' : 'Continuer'} <Play size={14} class="ic" fill="currentColor" /></>}
           </button>
         )}
       </header>

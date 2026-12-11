@@ -43,3 +43,12 @@ export { DIFFICULTE, difficulte, difficulteClub, type CoefsDifficulte } from './
 export { decrireBlessure } from './joueurs/blessures';
 export { archiveDe, avancerCeremonie, ceremonieAVoir, mercatoDeLaSaison } from './archive';
 export { statsDeLaSaison } from './util';
+// Entraîneurs (lot 1) : vues pour l'interface, influence (branchée au lot 2)
+export {
+  ficheEntraineur, classementHistorique, pantheon, recordsEntraineurs, entraineurDuClub, anciensEntraineurs, posteVacant, palier, etoiles, LIBELLE_PALIER,
+  type FicheEntraineur, type EntraineurPublic, type LigneClubEntraineur, type LigneClassementEntraineur, type MembrePantheon, type RecordEntraineur, type RecordsGlobauxEntraineurs,
+} from './entraineurs/vues';
+export { scoreCarriere, distinctionsDeLaSaison, nbExploits } from './entraineurs/pantheon';
+export { coachDuClub, pctVictoires } from './entraineurs/carriere';
+export { bonusEntraineur, facteurProgression, BONUS_VACANT, PROGRESSION_VACANT } from './entraineurs/influence';
+export { validerReels, type EntraineurReel } from './entraineurs/generation';

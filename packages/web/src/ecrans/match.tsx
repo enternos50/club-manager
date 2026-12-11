@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Ambulance, CircleCheck, CircleDot, CircleX, Clapperboard, Goal, RefreshCw, Star } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
-import { coteAvantMatch, decrireBlessure, formaterDate, instantEvenement, libelleMinute, type EtatJeu, type EvenementMatch, type Match } from '@club-manager/engine';
+import { coteAvantMatch, decrireBlessure, formaterDate, instantEvenement, libelleMinute, prochainMatch, type EtatJeu, type EvenementMatch, type Match } from '@club-manager/engine';
 import { intervenir, matchModifiable, MOI, useJeu } from '../jeu/session';
+import { lancerContinuer } from '../ui/continuer';
 import { Carte, Ecusson, NoteMatch, nomCompetition, Vide, Division } from '../ui/commun';
 import { pourcent } from '../ui/aides';
 import { aller, lien } from '../ui/routeur';
 import { Match2D } from '../match2d/Match2D';
 import { Relecture } from '../match2d/Relecture';
 import { ResultatFinale } from '../ui/finale';
-import { useSuiviDirect } from '../ui/direct-en-cours';
+import { matchEnDirect, useSuiviDirect } from '../ui/direct-en-cours';
 
 export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
   const { etat } = useJeu();
@@ -58,6 +59,8 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
         {!m.joue && <Pronostic etat={e} m={m} />}
       </section>
 
+      {!m.joue && <ActionMatchAVenir etat={e} m={m} monClub={monClub} />}
+
       {m.joue && (
         <div class="grille-2">
           <Carte titre="Faits du match">
@@ -69,6 +72,12 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
             </Carte>
           )}
         </div>
+      )}
+
+      {m.joue && !enCours && (m.consignes?.length ?? 0) > 0 && (
+        <Carte titre="Choix des entraîneurs">
+          <Consignes etat={e} m={m} />
+        </Carte>
       )}
 
       {m.joue && !enCours && m.compos && (
@@ -187,5 +196,53 @@ function Compo({ etat, m, cote }: { etat: EtatJeu; m: Match; cote: 'dom' | 'ext'
         );
       })}
     </ul>
+  );
+}
+
+/** Plan d'avant-match et décisions des entraîneurs (clubs IA), dans l'ordre du match. */
+function Consignes({ etat, m }: { etat: EtatJeu; m: Match }) {
+  return (
+    <ul class="chronologie consignes">
+      {m.consignes!.map((c, i) => {
+        const club = etat.clubs[c.club];
+        return (
+          <li key={i}>
+            <span class="min">{c.minute === 0 ? 'Avant' : `${c.minute}'`}</span>
+            <span>{club && <Ecusson club={club} taille={16} />} <strong>{club?.court ?? c.club}</strong> <span class="muet">·</span> {c.texte}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Match à venir de notre club : un bouton qui dit exactement ce qu'il fait.
+ * Le jour J il lance le match ; avant, il avance jusqu'au matin du match (écran d'avant-match).
+ */
+function ActionMatchAVenir({ etat: e, m, monClub }: { etat: EtatJeu; m: Match; monClub: string | null }) {
+  const { occupe } = useJeu();
+  if (!monClub || (m.dom !== monClub && m.ext !== monClub) || matchEnDirect()) return null;
+  const prochain = prochainMatch(e, monClub);
+  if (prochain?.id !== m.id) {
+    return <p class="muet action-a-venir">Ce match se jouera après {prochain ? <a href={lien(`match/${prochain.id}`)}>ton prochain match</a> : 'les matchs précédents'}.</p>;
+  }
+  const dans = m.jour - e.jour;
+  return (
+    <div class="barre-action action-a-venir">
+      {dans <= 0 ? (
+        <>
+          <a href={lien('avant-match')}>Voir l'avant-match</a>
+          <button class="jaune" disabled={occupe} onClick={() => lancerContinuer('avant-match', undefined, true)}>Lancer le match</button>
+        </>
+      ) : (
+        <>
+          <small class="muet">Le jeu s'arrête plus tôt si une décision t'attend.</small>
+          <button class="jaune" disabled={occupe} onClick={() => lancerContinuer('match', dans)}>
+            {occupe ? 'Simulation…' : `Avancer jusqu'au jour du match · ${dans} j`}
+          </button>
+        </>
+      )}
+    </div>
   );
 }

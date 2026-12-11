@@ -7,9 +7,10 @@ import { rangDans } from '../competitions/competition';
 import { formaterDate } from '../dates';
 import { borner, rng } from '../rng';
 import { boiteObjectif } from '../boite';
-import { actualite } from '../util';
+import { actualite, actuEntraineur } from '../util';
 import { difficulte, perteConfiance } from '../reglages';
 import { forceReference } from './compo';
+import { ficheHumain, humainArrive, humainPart, quitterClub } from '../entraineurs/carriere';
 import type { Club, ClubId, EtatJeu, Manager, Match, Objectif } from '../types';
 
 export function rangAttendu(etat: EtatJeu, club: Club): { rang: number; taille: number } {
@@ -27,9 +28,10 @@ export function rangAttendu(etat: EtatJeu, club: Club): { rang: number; taille: 
 /**
  * Objectif de saison. Pour un club humain, la difficulté le décale d'un cran (plus facile en Débutant,
  * plus dur en Difficile) ; `decalage` permet de forcer ce décalage (aperçu avant la création de la partie).
+ * `attendu` : rang attendu déjà calculé (passe groupée sur tous les clubs, voir entraineurs/marche.ts).
  */
-export function objectifPour(etat: EtatJeu, club: Club, decalage?: number): Objectif {
-  const { rang, taille } = rangAttendu(etat, club);
+export function objectifPour(etat: EtatJeu, club: Club, decalage?: number, attendu?: { rang: number; taille: number }): Objectif {
+  const { rang, taille } = attendu ?? rangAttendu(etat, club);
   const div = club.ligue ? CHAMPIONNATS[club.ligue].division : 1;
   let echelle: Objectif[];
   let niveau: number;
@@ -100,8 +102,11 @@ export function licencier(etat: EtatJeu, man: Manager, raison: string): void {
   if (!man.club) return;
   const club = etat.clubs[man.club];
   actualite(etat, 'licenciement', `${man.nom} est licencié par ${club.nom}. ${raison}`, [club.id]);
+  humainPart(etat, man, 'licencie');
   club.manager = null;
   club.tactique.auto = true;
+  // poste vacant : le marché des entraîneurs le pourvoit (club.entraineur reste null)
+  if (etat.entraineurs) club.vacantDepuis = etat.jour;
   man.club = null;
   man.licencie = true;
   man.objectif = null;
@@ -168,7 +173,8 @@ export function genererOffresEmploi(etat: EtatJeu, hebdo: boolean): void {
     const candidats = Object.values(etat.clubs).filter((c) => !c.manager && c.ligue && !c.cree
       && c.reputation >= min && c.reputation <= max && !etat.offresEmploi.some((o) => o.club === c.id && o.manager === man.id));
     if (!candidats.length) continue;
-    const club = r.choisir(candidats);
+    // les clubs sans entraîneur, ou dont le coach est fragilisé ou moins réputé que nous, appellent plus souvent
+    const club = r.choisirPondere(candidats, (c) => poidsOffreEmploi(etat, man, c));
     const expire = etat.jour + 10;
     etat.offresEmploi.push({
       id: `emploi-${etat.jour}-${man.id}-${club.id}`, manager: man.id, club: club.id, expire,
@@ -178,14 +184,35 @@ export function genererOffresEmploi(etat: EtatJeu, hebdo: boolean): void {
   }
 }
 
+/** Poids d'un club dans le tirage des offres d'emploi. */
+export function poidsOffreEmploi(etat: EtatJeu, man: Manager, c: Club): number {
+  if (!etat.entraineurs) return 1;
+  const e = c.entraineur ? etat.entraineurs[c.entraineur] : null;
+  if (!e) return 4;
+  if (e.poste && e.poste.confiance < 40) return 3;
+  if (e.reputation < man.reputation) return 2;
+  return 0.5;
+}
+
 export function accepterEmploi(etat: EtatJeu, man: Manager, clubId: ClubId): void {
   if (man.club) {
     const ancien = etat.clubs[man.club];
+    humainPart(etat, man, 'depart');
     ancien.manager = null;
     ancien.tactique.auto = true;
+    if (etat.entraineurs) ancien.vacantDepuis = etat.jour;
     actualite(etat, 'emploi', `${man.nom} quitte ${ancien.nom}.`, [ancien.id]);
   }
   const club = etat.clubs[clubId];
+  // le coach de l'ordinateur en place laisse sa place au manager humain et devient libre
+  const coach = club.entraineur ? etat.entraineurs?.[club.entraineur] : null;
+  if (coach) {
+    quitterClub(etat, coach, 'remplace-humain');
+    if (club.reputation >= 75 || coach.reputation >= 80) actuEntraineur(etat, 'entraineur', `${coach.nomComplet} quitte ${club.nom}, qui confie l'équipe à ${man.nom}.`, [club.id], coach);
+  }
+  club.entraineur = null;
+  delete club.vacantDepuis;
+  if (etat.entraineurs) { ficheHumain(etat, man); humainArrive(etat, man, clubId); }
   club.manager = man.id;
   man.club = clubId;
   man.licencie = false;

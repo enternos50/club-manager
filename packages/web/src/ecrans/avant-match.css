@@ -66,3 +66,5 @@
 /* barre sur la Tactique ouverte depuis l'avant-match */
 .am-retour { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
 .am-retour button.jaune { display: inline-flex; align-items: center; gap: .4rem; border-radius: 999px; min-height: 44px; }
+.am-coachs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.5rem; text-align: center; margin: -.2rem 0 .4rem; color: var(--muet); }
+.am-coachs .nom-coach { color: var(--texte); }

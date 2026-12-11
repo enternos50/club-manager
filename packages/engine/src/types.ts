@@ -223,6 +223,13 @@ export interface Club {
   historique: { saison: number; comp: CompId; rang: number }[];
   /** jeunes du centre de formation (clubs gérés par un humain) */
   academie?: JeuneAcademie[];
+  /**
+   * Entraîneur de l'ordinateur (club IA). Toujours null pour un club humain (`manager` renseigné) ;
+   * null sur un club IA = poste vacant. Absent dans les anciennes sauvegardes.
+   */
+  entraineur?: EntraineurId | null;
+  /** jour depuis lequel le poste d'entraîneur est vacant (club IA sans entraîneur) */
+  vacantDepuis?: number;
 }
 
 /** Jeune du centre de formation : pas encore un joueur de l'effectif professionnel. */
@@ -299,6 +306,8 @@ export interface Match {
   interventions?: Intervention[];
   /** minutes de temps additionnel de chaque période (2, ou 4 avec la prolongation) ; absent sur les anciens matchs */
   tempsAdditionnel?: number[];
+  /** décisions des entraîneurs de l'ordinateur (stockées seulement si un club humain joue le match ou en finale) */
+  consignes?: { minute: number; club: ClubId; texte: string }[];
 }
 
 /** Changement fait en direct : à partir de `minute`, le club joue avec ces onze, cette formation et ce style. */
@@ -407,6 +416,8 @@ export interface Manager {
   objectif: Objectif | null;
   licencie: boolean;
   historique: { saison: number; club: ClubId; comp: CompId | null; rang: number | null; objectif: string; atteint: boolean | null }[];
+  /** fiche de carrière d'entraîneur (classement historique, Panthéon) ; absente dans les anciennes sauvegardes */
+  entraineur?: EntraineurId;
 }
 
 export interface Objectif {
@@ -422,6 +433,8 @@ export interface Actualite {
   clubs: ClubId[];
   /** visible seulement par ce manager (null = public) */
   prive: ManagerId | null;
+  /** entraîneur concerné (lien vers sa fiche) */
+  entraineur?: EntraineurId;
 }
 
 // ───────────────────────── Boîte mail ─────────────────────────
@@ -506,7 +519,7 @@ export interface EtatJeu {
   presse?: Record<ManagerId, { derniere: number; pression: number; vues: string[] }>;
   palmares: Palmares[];
   /** compteurs pour générer des identifiants uniques */
-  compteurs: { joueur: number; offre: number; match: number };
+  compteurs: { joueur: number; offre: number; match: number; entraineur?: number };
   /** statistiques globales (utilisées par les tests d'équilibre) */
   stats: StatsGlobales;
   /** qualifiés européens pour la saison suivante */
@@ -517,6 +530,10 @@ export interface EtatJeu {
   archives?: ArchiveSaison[];
   /** effectif et finances des clubs humains au début de la saison (pour l'archive) */
   suivis?: Record<ClubId, SuiviSaison>;
+  /** tous les entraîneurs (ordinateur, humains, libres, retraités) ; absent dans les anciennes sauvegardes */
+  entraineurs?: Record<EntraineurId, Entraineur>;
+  /** membres du Panthéon des entraîneurs, dans l'ordre d'intronisation */
+  pantheon?: EntraineurId[];
 }
 
 // ───────────────────────── Archives de saison ─────────────────────────
@@ -671,6 +688,30 @@ export interface StatsGlobales {
   prets: number;
   libres: number;
   depuisSaison: number;
+  /** marché des entraîneurs (indicateurs d'équilibre) ; absent dans les anciennes sauvegardes */
+  entraineurs?: StatsEntraineurs;
+}
+
+export interface StatsEntraineurs {
+  /** arrivées d'un entraîneur dans un club (nominations) */
+  changements: number;
+  licenciements: number;
+  retraites: number;
+  /** entraîneurs créés (noms inventés, anciens joueurs, adjoints) */
+  nouveaux: number;
+  refus: number;
+  /** jours de vacance cumulés des postes pourvus */
+  joursVacance: number;
+  /** postes vacants pourvus (dénominateur de la durée moyenne de vacance) */
+  pourvus: number;
+  /** anciens joueurs devenus entraîneurs */
+  reconversions: number;
+  /** adjoints promus */
+  adjoints: number;
+  /** coachs à nom inventé créés (nouvelles générations) */
+  inventes: number;
+  /** actualités publiques « entraîneur » publiées */
+  actualites: number;
 }
 
 // ───────────────────────── Scouting ─────────────────────────
@@ -714,4 +755,106 @@ export interface EtatScouting {
   /** joueurs suivis (shortlist) */
   suivis: JoueurId[];
   compteur: number;
+}
+
+// ───────────────────────── Entraîneurs ─────────────────────────
+
+/** 'e123' (ordinateur), 'eh-<managerId>' (humain), 'r-<clubId>' (vrai entraîneur 2025-26) */
+export type EntraineurId = string;
+export type StatutEntraineur = 'poste' | 'libre' | 'retraite';
+export type ProfilAmbition = 'carrieriste' | 'equilibre' | 'fidele';
+export type PalierEntraineur = 'prometteur' | 'moyen' | 'experimente' | 'reconnu' | 'mondial';
+
+export interface BilanVND { j: number; v: number; n: number; d: number; bp: number; bc: number }
+
+export interface PeriodeEntraineur {
+  club: ClubId;
+  /** jours */
+  debut: number;
+  fin: number | null;
+  saisonDebut: number;
+  saisonFin: number | null;
+  /** matchs officiels avec ce club */
+  bilan: BilanVND;
+  titres: number;
+  motifFin?: 'licencie' | 'depart' | 'fin-contrat' | 'remplace-humain' | 'retraite';
+}
+
+export interface TitreEntraineur { saison: number; comp: CompId; nom: string; club: ClubId; age: number; exploit?: boolean }
+export interface DistinctionEntraineur { saison: number; type: 'annee-championnat' | 'annee-europe'; comp?: CompId; club: ClubId }
+
+export interface RecordsEntraineur {
+  /** meilleure série sans défaite (tous matchs officiels) */
+  serieSansDefaite: number;
+  /** interne, non affiché */
+  serieEnCours: number;
+  plusLargeVictoire: { ecart: number; score: [number, number]; adversaire: ClubId; saison: number } | null;
+  /** saisons dans un même club */
+  plusLonguePeriode: number;
+}
+
+export interface PosteEntraineur {
+  club: ClubId;
+  /** jour d'arrivée */
+  depuis: number;
+  /** saison de fin de contrat */
+  finContrat: number;
+  /** €/an, indicatif (compris dans le « fonctionnement » du club, jamais débité en plus) */
+  salaire: number;
+  /** 0-100, direction (ordinateur seulement) */
+  confiance: number;
+  objectif: Objectif | null;
+  /** matchs dirigés au club (période de grâce) */
+  matchsAuClub: number;
+}
+
+export interface Entraineur {
+  id: EntraineurId;
+  nom: string;
+  nomComplet: string;
+  /** même format que les joueurs (nom anglais du pays) */
+  nationalite: string;
+  age: number;
+  /** 1-99 */
+  reputation: number;
+  /** 20-95 (humain : 0, ignorée) */
+  competence: number;
+  /** plafond de compétence (caché) */
+  potentiel: number;
+  ambition: ProfilAmbition;
+  /** style préféré */
+  style: Style;
+  /** double l'effet sur la progression des 23 ans et moins */
+  formateur: boolean;
+  statut: StatutEntraineur;
+  club: ClubId | null;
+  poste: PosteEntraineur | null;
+  /** jour */
+  libreDepuis?: number;
+  /** saison du dernier changement de club (un seul par saison) */
+  dernierMouvement?: number;
+  /** saison du dernier licenciement */
+  licencieSaison?: number;
+  /** carrière d'un manager humain */
+  manager?: ManagerId;
+  /** issu du fichier des vrais entraîneurs 2025-26 */
+  reel?: boolean;
+  /** instantané pris à la retraite du joueur (le joueur n'existe plus dans `etat.joueurs`) */
+  ancienJoueur?: {
+    joueur: JoueurId; dernierClub: ClubId | null; matchs: number; buts: number;
+    noteMax: number; ligne: Ligne; saisonRetraite: number;
+  };
+  origine: 'initial' | 'reel' | 'nouveau' | 'ancien-joueur' | 'adjoint' | 'humain';
+  /** total (= somme des périodes) */
+  carriere: BilanVND;
+  periodes: PeriodeEntraineur[];
+  titres: TitreEntraineur[];
+  distinctions: DistinctionEntraineur[];
+  records: RecordsEntraineur;
+  /** matchs dirigés pendant la saison en cours avec le club actuel (évolution annuelle, distinctions) */
+  saisonEnCours?: { saison: number; club: ClubId; j: number };
+  /** carrière antérieure à la partie : affichage seul, jamais comptée */
+  avant?: { matchs: number; titres: number };
+  retraite?: { saison: number; age: number };
+  pantheon?: { saison: number; score: number };
 }

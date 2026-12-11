@@ -15,6 +15,8 @@ const F = (att: number, def: number): Force => ({ att, def, moyenne: (att + def)
 function laboratoire(noteA: number, noteB: number) {
   const etat = cloner(etatBase);
   const A = etat.clubs['paris-saint-germain'], B = etat.clubs['olympique-de-marseille'];
+  // moteur seul : pas d'entraîneur de part et d'autre (même malus des deux côtés, il s'annule ; changements automatiques)
+  A.entraineur = null; B.entraineur = null;
   for (const [club, note] of [[A, noteA], [B, noteB]] as const) {
     club.tactique.formation = '4-4-2'; club.tactique.style = 'equilibre';
   }

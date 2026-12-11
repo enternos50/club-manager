@@ -14,6 +14,9 @@ import { difficulte } from './reglages';
 import { borner, rng } from './rng';
 import { actualite, joueursDuClub, nouvellesStats } from './util';
 import type { Club, ClubCreeConfig, ConfigPartie, EtatJeu, Ligne, NiveauClubCree } from './types';
+import { genererEntraineursInitiaux, migrerHumains, type EntraineurReel } from './entraineurs/generation';
+import { fixerObjectifsIA } from './entraineurs/marche';
+import { statsVides } from './entraineurs/constantes';
 
 export interface DonneesBase {
   meta: { source: string; avertissement: string; saison: number };
@@ -41,7 +44,10 @@ export function configParDefaut(partiel: Partial<ConfigPartie> = {}): ConfigPart
   };
 }
 
-export function creerPartie(base: DonneesBase, configPartielle: Partial<ConfigPartie> = {}): EtatJeu {
+/**
+ * `reels` : contenu de data/entraineurs-2025-26.json (vrais entraîneurs) ; absent, tous les coachs sont inventés.
+ */
+export function creerPartie(base: DonneesBase, configPartielle: Partial<ConfigPartie> = {}, reels?: EntraineurReel[]): EtatJeu {
   const config = configParDefaut(configPartielle);
   const graine = String(config.graine);
   const saison = base.meta.saison;
@@ -160,7 +166,11 @@ export function creerPartie(base: DonneesBase, configPartielle: Partial<ConfigPa
       if (club.manager && club.finances.solde > 0) club.finances.solde = Math.round(club.finances.solde * argent / 1e5) * 1e5;
     }
   }
+  // entraîneurs : humains, vrais coachs 2025-26, coachs inventés, vivier de libres
+  genererEntraineursInitiaux(etat, reels);
+  etat.pantheon = [];
   fixerObjectifs(etat);
+  fixerObjectifsIA(etat);
   arriveeJeunes(etat, true, true);
   // Dès le 1er juillet, les clubs de l'ordinateur ont déjà mis leurs joueurs en trop sur le marché.
   for (const club of Object.values(etat.clubs)) if (!club.manager) actionVente(etat, club);
@@ -243,14 +253,25 @@ export { joueursDuClub, objectifPour };
  * Mise à niveau d'une partie sauvegardée avec une version plus ancienne du jeu.
  * Parties d'avant la mise en vente initiale : si aucun club de l'ordinateur n'a de joueur sur le marché, on le remplit.
  */
-export function mettreAJourPartie(etat: EtatJeu): void {
+export function mettreAJourPartie(etat: EtatJeu, reels?: EntraineurReel[]): void {
   etat.boite ??= [];
+  // entraîneurs (parties d'avant leur ajout) : générés comme au début d'une partie, humains repris de leur historique
+  if (!etat.entraineurs) {
+    genererEntraineursInitiaux(etat, reels);
+    migrerHumains(etat);
+    etat.pantheon = [];
+    fixerObjectifsIA(etat);
+  }
+  etat.pantheon ??= [];
+  etat.compteurs.entraineur ??= 0;
+  etat.stats.entraineurs ??= statsVides();
   etat.scouting ??= {};
   etat.presse ??= {};
   etat.archives ??= [];
   // anciennes parties : le suivi commence en cours de saison (arrivées et départs incomplets)
   suivreClubsHumains(etat, true);
   for (const c of Object.values(etat.clubs)) {
+    c.entraineur ??= null;
     c.academie ??= [];
     c.tactique.programme ??= 'equilibre';
     c.tactique.bonusTactique ??= 0;

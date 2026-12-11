@@ -90,7 +90,7 @@ export function Tableau() {
           {prochain ? <ProchainMatch etat={e} m={prochain} club={club.id} /> : <p class="muet">Pas de match prévu pour le moment.</p>}
           {mercato ? <AvancerBureau ecran={route.ecran || 'tableau'} match={prochain?.jour} /> : (
             <button class="jaune gros" disabled={occupe} onClick={() => lancerContinuer(route.ecran || 'tableau')}>
-              {occupe ? <><Hourglass size={18} class="ic" /> Simulation…</> : <><Play size={16} class="ic" fill="currentColor" /> {!prochain ? 'Continuer' : prochain.jour <= e.jour ? 'Jouer le match' : `Continuer · match dans ${prochain.jour - e.jour} j`}</>}
+              {occupe ? <><Hourglass size={18} class="ic" /> Simulation…</> : <><Play size={16} class="ic" fill="currentColor" /> {!prochain ? 'Continuer' : prochain.jour <= e.jour ? 'Préparer le match' : `Continuer · match dans ${prochain.jour - e.jour} j`}</>}
             </button>
           )}
         </section>

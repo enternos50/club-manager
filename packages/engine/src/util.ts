@@ -1,4 +1,4 @@
-import type { Actualite, Club, ClubId, EtatJeu, Joueur, Ligne, ManagerId, StatsSaison } from './types';
+import type { Actualite, Club, ClubId, EtatJeu, Entraineur, Joueur, Ligne, ManagerId, StatsSaison } from './types';
 
 export function joueursDuClub(etat: EtatJeu, clubId: ClubId): Joueur[] {
   const c = etat.clubs[clubId];
@@ -52,6 +52,16 @@ export function actualite(etat: EtatJeu, type: string, texte: string, clubs: Clu
   const a: Actualite = { jour: etat.jour, type, texte, clubs, prive };
   etat.actualites.push(a);
   if (etat.actualites.length > 600) etat.actualites.splice(0, etat.actualites.length - 500);
+}
+
+/**
+ * Actualité publique liée à un entraîneur (lien vers sa fiche). L'appelant décide si l'événement est assez
+ * important pour être publié (voir entraineurs/carriere.ts).
+ */
+export function actuEntraineur(etat: EtatJeu, type: string, texte: string, clubs: ClubId[], e: Entraineur): void {
+  actualite(etat, type, texte, clubs);
+  etat.actualites[etat.actualites.length - 1].entraineur = e.id;
+  if (etat.stats.entraineurs) etat.stats.entraineurs.actualites++;
 }
 
 /** Actualité visible seulement si un club humain est concerné (évite de remplir la mémoire). */

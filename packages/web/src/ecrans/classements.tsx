@@ -35,7 +35,7 @@ export function Classements({ comp: compParam }: { comp?: string }) {
 
   return (
     <div class="pile">
-      <a class="bouton secondaire st-lien" href={lien('stats')}><ChartColumn size={18} class="ic" /> Buteurs, passeurs et historique</a>
+      <a class="bouton secondaire st-lien" href={lien('stats')}><ChartColumn size={18} class="ic" /> Buteurs, entraîneurs et historique</a>
       <div class="selecteur-comp">
         {groupes.map(([titre, ids]) => (
           <div key={titre}>
