@@ -430,6 +430,8 @@ export function deciderCoach(etat: EtatJeu, ctx: ContexteCoach, coach: CoachMatc
       if (note > meilleur) { meilleur = note; choix = o; }
     }
     if (choix && r.chance(probaErreur(comp))) choix = degrader(etat, ctx, choix, x.options, uRien, r, erreurs);
+    // une « décision » qui ne change rien de visible (formation, style, remplacement ou poste) n'en est pas une
+    if (choix && !texteDecision(etat, e, choix)) choix = null;
   }
 
   // ── rotation (remplacements de fatigue, poste pour poste) ──
@@ -527,12 +529,31 @@ function remplacerDansOption(etat: EtatJeu, e: EquipeCoach, o: Option, entreAvan
 
 const LIBELLE_STYLE: Record<Style, string> = { offensif: "joue l'attaque", equilibre: "revient à l'équilibre", defensif: 'ferme le jeu' };
 
+const NOMBRES: Record<number, string> = { 9: 'neuf', 10: 'dix', 8: 'huit' };
+const LIBELLE_POSTE: Record<Ligne, string> = { G: 'dans les buts', D: 'en défense', M: 'au milieu', A: 'en attaque' };
+
+/**
+ * Résumé précis de ce qui change : formation, style, remplacements, et à formation inchangée les joueurs qui
+ * changent de ligne (par exemple après un rouge). Chaîne vide si rien ne change.
+ */
 function texteDecision(etat: EtatJeu, e: EquipeCoach, o: Option): string {
   const parts: string[] = [];
   if (o.formation !== e.formation) parts.push(`passe en ${o.formation}`);
   if (o.style !== e.style) parts.push(LIBELLE_STYLE[o.style]);
   for (const rp of o.remplacements) parts.push(`${etat.joueurs[rp.entre]?.nom ?? '?'} remplace ${etat.joueurs[rp.sort]?.nom ?? '?'}`);
-  if (!parts.length) parts.push('réorganise son équipe');
+  if (o.formation === e.formation) {
+    const lf = lignesFormation(o.formation);
+    const entrants = new Set(o.remplacements.map((rp) => rp.entre));
+    const forme = (ls: Ligne[]) => (['D', 'M', 'A'] as Ligne[]).map((l) => ls.filter((x) => x === l).length).join('-');
+    const avant = forme(e.surLeTerrain.map((id) => e.lignes[id]));
+    const apres = forme(lf.slice(0, o.ordre.length));
+    // à formation inchangée, un onze réduit (rouge) se replace : le dessin change
+    if (avant !== apres) parts.push(`se replace en ${apres}${o.ordre.length < 11 ? ` à ${NOMBRES[o.ordre.length] ?? o.ordre.length}` : ''}`);
+    const deplaces = avant !== apres ? [] : o.ordre.filter((id, i) => !entrants.has(id) && e.lignes[id] !== undefined && e.lignes[id] !== lf[i]);
+    const poste = (id: JoueurId) => `${etat.joueurs[id]?.nom ?? '?'} passe ${LIBELLE_POSTE[lf[o.ordre.indexOf(id)]]}`;
+    if (deplaces.length === 1 || deplaces.length === 2) for (const id of deplaces) parts.push(poste(id));
+    else if (deplaces.length > 2) parts.push(`${deplaces.length} joueurs changent de poste`);
+  }
   const t = parts.join(', ');
   return t.charAt(0).toUpperCase() + t.slice(1);
 }

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Ambulance, Ban, Check, ChevronLeft, FolderOpen, Pencil, RefreshCw, Save, Trash2, TriangleAlert, X } from 'lucide-preact';
 import {
-  compoAuto, disponible, forceEquipe, joueursDuClub, lignesDesTitulaires, meilleureFormation, noteEffective,
-  type CompoEnregistree, type Entrainement, type EtatJeu, type Formation, type Joueur, type Ligne, type Style,
+  compoAuto, disponible, forceEquipe, joueursDuClub, lignesDesTitulaires, meilleureFormation, noteEffective, placesDuOnze,
+  type CompoEnregistree, type Entrainement, type EtatJeu, type Formation, type Joueur, type Ligne, type PlaceOnze, type Style,
 } from '@club-manager/engine';
 import { afficherMessage, commande, MOI, useJeu } from '../jeu/session';
 import { cote, poste, Vide } from '../ui/commun';
 import { aller, lien, retour } from '../ui/routeur';
 import { matchEnDirect } from '../ui/direct-en-cours';
+import { coutPlace, horsPoste, raisonHorsPoste } from '../ui/postes';
 import './tactique.css';
 
 const FORMATIONS: Formation[] = ['4-4-2', '4-3-3', '3-5-2', '5-3-2', '4-5-1'];
@@ -81,6 +82,8 @@ export function Tactique() {
   const clubId = e.managers[MOI].club;
   const [choisi, setChoisi] = useState<string | null>(null);
   const [compos, setCompos] = useState(false);
+  // onze d'avant le dernier changement de système, pour expliquer l'écart de note
+  const [avant, setAvant] = useState<{ formation: Formation; titulaires: string[] } | null>(null);
   const { glisse, appuyer, ignorerClic } = useGlisser(echanger);
   const tactile = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
   if (!clubId) return <Vide>Tu n'as pas de club.</Vide>;
@@ -105,6 +108,16 @@ export function Tactique() {
   const conseil = meilleureFormation(e, club);
   const onze = feuille.titulaires.map((id) => e.joueurs[id]).filter(Boolean);
   const condition = Math.round(onze.reduce((s, j) => s + j.energie, 0) / Math.max(1, onze.length));
+
+  const horsPlace = placesDuOnze(e, feuille.titulaires, t.formation).filter(horsPoste);
+  const gene = new Set(horsPlace.map((p) => p.id));
+  const compare = avant && avant.formation !== t.formation ? avant : null;
+
+  function changerFormation(f: Formation) {
+    // en revenant au système de départ, la comparaison disparaît
+    setAvant(avant?.formation === f ? null : avant ?? { formation: t.formation, titulaires: [...feuille.titulaires] });
+    commande({ type: 'tactique', formation: f }, true);
+  }
 
   function echanger(a: string, b: string) {
     setChoisi(null);
@@ -134,7 +147,7 @@ export function Tactique() {
 
   const pion = (id: string, ligne?: Ligne) => (
     <Pion etat={e} j={e.joueurs[id]} ligne={ligne} choisi={choisi === id} cible={glisse?.cible === id} source={glisse?.id === id}
-      toucher={toucher} appuyer={appuyer} />
+      toucher={toucher} appuyer={appuyer} gene={!!ligne && gene.has(id)} />
   );
   const porte = glisse ? e.joueurs[glisse.id] : null;
 
@@ -146,7 +159,7 @@ export function Tactique() {
           <h2>Tactique</h2>
           <label class="tac-pilule" title={`Formation conseillée : ${conseil}`}>
             <span>Formation</span>
-            <select value={t.formation} onChange={(ev) => commande({ type: 'tactique', formation: (ev.target as HTMLSelectElement).value as Formation }, true)}>
+            <select value={t.formation} onChange={(ev) => changerFormation((ev.target as HTMLSelectElement).value as Formation)}>
               {FORMATIONS.map((f) => <option key={f} value={f}>{f}{f === conseil ? ' (conseil)' : ''}</option>)}
             </select>
           </label>
@@ -183,6 +196,15 @@ export function Tactique() {
 
         {compos && <PanneauCompos compos={t.compos ?? []} fermer={() => setCompos(false)} />}
 
+        {compare ? (
+          <EcartSysteme etat={e} clubId={clubId} avant={compare} titulaires={feuille.titulaires} fermer={() => setAvant(null)} />
+        ) : horsPlace.length > 0 && (
+          <details class="tac-ecart">
+            <summary>{horsPlace.length} joueur{horsPlace.length > 1 ? 's' : ''} hors poste ou moins à l'aise</summary>
+            <ListeHorsPoste etat={e} clubId={clubId} titulaires={feuille.titulaires} places={horsPlace} />
+          </details>
+        )}
+
         <div class="tac-terrain">
           <div class="tac-lignes" aria-hidden="true"><i class="tac-mediane" /><i class="tac-rond" /><i class="tac-surface notre" /><i class="tac-surface leur" /></div>
           {places.map(({ id, l, p, q }) => (
@@ -217,18 +239,55 @@ export function Tactique() {
   );
 }
 
-function Pion({ etat, j, ligne, choisi, cible, source, toucher, appuyer }: {
-  etat: EtatJeu; j: Joueur | undefined; ligne?: Ligne; choisi: boolean; cible: boolean; source: boolean;
+function ListeHorsPoste({ etat, clubId, titulaires, places }: { etat: EtatJeu; clubId: string; titulaires: string[]; places: PlaceOnze[] }) {
+  return (
+    <ul>
+      {places.map((p) => (
+        <li key={p.id}><b>{etat.joueurs[p.id].nom}</b> ({poste(etat.joueurs[p.id])}) {coutPlace(p)} <em>· {raisonHorsPoste(etat, clubId, p, titulaires)}</em></li>
+      ))}
+    </ul>
+  );
+}
+
+/** Après un changement de système : ce qui fait bouger les chiffres. */
+function EcartSysteme({ etat, clubId, avant, titulaires, fermer }: {
+  etat: EtatJeu; clubId: string; avant: { formation: Formation; titulaires: string[] }; titulaires: string[]; fermer: () => void;
+}) {
+  const t = etat.clubs[clubId].tactique;
+  const a = forceEquipe(etat, avant.titulaires, avant.formation, t.style);
+  const b = forceEquipe(etat, titulaires, t.formation, t.style);
+  const n = (x: number) => x.toFixed(1).replace('.', ',');
+  const noms = (ids: string[]) => ids.map((id) => `${etat.joueurs[id]?.nom} (${Math.round(etat.joueurs[id]?.note ?? 0)})`).join(', ');
+  const sortent = avant.titulaires.filter((id) => !titulaires.includes(id));
+  const entrent = titulaires.filter((id) => !avant.titulaires.includes(id));
+  const places = placesDuOnze(etat, titulaires, t.formation).filter(horsPoste);
+  return (
+    <section class="tac-ecart" role="status">
+      <header>
+        <strong>{avant.formation} → {t.formation}</strong>
+        <button type="button" onClick={fermer} aria-label="Fermer l'explication"><X size={16} /></button>
+      </header>
+      <p>Moyenne {n(a.moyenne)} → <b>{n(b.moyenne)}</b> · Attaque {n(a.att)} → <b>{n(b.att)}</b> · Défense {n(a.def)} → <b>{n(b.def)}</b></p>
+      {sortent.length > 0 && <p>Sortent : {noms(sortent)}. Entrent : {noms(entrent)}.</p>}
+      {places.length > 0
+        ? <ListeHorsPoste etat={etat} clubId={clubId} titulaires={titulaires} places={places} />
+        : <p>Personne n'est hors poste : l'écart vient des joueurs alignés et de l'équilibre propre au {t.formation}.</p>}
+    </section>
+  );
+}
+
+function Pion({ etat, j, ligne, choisi, cible, source, toucher, appuyer, gene }: {
+  etat: EtatJeu; j: Joueur | undefined; ligne?: Ligne; gene?: boolean; choisi: boolean; cible: boolean; source: boolean;
   toucher: (id: string) => void; appuyer: (ev: PointerEvent, id: string) => void;
 }) {
   if (!j) return null;
   const absent = !disponible(j, etat.jour);
   const suspendu = !!j.suspension && j.suspension > 0;
-  const horsPoste = !!ligne && ligne !== j.ligne;
+  const malPlace = !!gene;
   const eff = noteEffective(j, ligne ?? j.ligne);
   const note = Math.round(j.note);
   const energie = Math.round(j.energie);
-  const infos = `${j.nom} : note ${note}, en match ${eff.toFixed(1)}, forme ${energie} %${horsPoste ? ' (hors poste)' : ''}${absent ? (suspendu ? ', suspendu' : ', blessé') : ''}`;
+  const infos = `${j.nom} : note ${note}, en match ${eff.toFixed(1)}, forme ${energie} %${malPlace ? ' (hors poste)' : ''}${absent ? (suspendu ? ', suspendu' : ', blessé') : ''}`;
   return (
     <button type="button" data-joueur={j.id} title={infos} aria-label={infos} aria-pressed={choisi}
       class={`tac-j ${choisi ? 'choisi' : ''} ${cible ? 'cible' : ''} ${source ? 'source' : ''} ${absent ? 'absent' : ''}`}
@@ -237,7 +296,7 @@ function Pion({ etat, j, ligne, choisi, cible, source, toucher, appuyer }: {
         {initiales(j.nom)}
         <b class={`tac-note ${note >= 84 ? 'or' : note >= 78 ? 'turquoise' : ''}`}>{note}</b>
         {absent && <i class="tac-alerte">{suspendu ? <Ban size={12} /> : <Ambulance size={12} />}</i>}
-        {!absent && horsPoste && <i class="tac-alerte orange"><TriangleAlert size={12} /></i>}
+        {!absent && malPlace && <i class="tac-alerte orange"><TriangleAlert size={12} /></i>}
       </span>
       <span class="tac-nom">{j.nom}</span>
       <span class="tac-bas">

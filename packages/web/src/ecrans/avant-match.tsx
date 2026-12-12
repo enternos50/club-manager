@@ -4,7 +4,7 @@
  */
 import { Ambulance, Ban, BatteryLow, Building2, ChevronLeft, ClipboardList, Hourglass, MapPin, Play, Plane, TrendingDown, TriangleAlert } from 'lucide-preact';
 import {
-  classementsJoueurs, coachDuClub, compoAuto, LIBELLE_PALIER, palier, coteAvantMatch, disponible, formaterDate, joueursDuClub, lignesDesTitulaires, prochainMatch,
+  classementsJoueurs, coachDuClub, LIBELLE_PALIER, palier, coteAvantMatch, disponible, feuilleDuMatch, formaterDate, joueursDuClub, lignesDesTitulaires, offreActive, placesDuOnze, prochainMatch,
   type Club, type EtatJeu, type Joueur, type Ligne, type Match,
 } from '@club-manager/engine';
 import { MOI, useJeu } from '../jeu/session';
@@ -12,6 +12,7 @@ import { cote, Division, Ecusson, Note, nomCompetition, poste, Vide } from '../u
 import { matchsDe, pourcent, resultat } from '../ui/aides';
 import { aller, lien } from '../ui/routeur';
 import { lancerContinuer } from '../ui/continuer';
+import { coutPlace, horsPoste, raisonHorsPoste } from '../ui/postes';
 import './avant-match.css';
 import { NomEntraineur } from './entraineur';
 
@@ -105,24 +106,21 @@ function Equipe({ etat, m, club }: { etat: EtatJeu; m: Match; club: Club }) {
   );
 }
 
-/** Onze prévu (celui que le match utilisera), dans l'ordre de la formation. */
-function onzePrevu(etat: EtatJeu, club: Club): string[] {
-  const t = club.tactique;
-  const valide = !t.auto && t.titulaires.length === 11 && t.titulaires.every((id) => etat.joueurs[id]?.clubId === club.id);
-  return valide ? t.titulaires : compoAuto(etat, club).titulaires;
-}
-
 const ORDRE: Ligne[] = ['A', 'M', 'D', 'G'];
 
 function MonEquipe({ etat, club }: { etat: EtatJeu; club: Club }) {
   const t = club.tactique;
-  const ids = onzePrevu(etat, club);
+  // le onze exact que le match utilisera : absents déjà remplacés
+  const { titulaires: ids, changements } = feuilleDuMatch(etat, club);
   const lignes = lignesDesTitulaires(t.formation);
   const parLigne = (l: Ligne) => ids.map((id, i) => ({ j: etat.joueurs[id], l: lignes[i] })).filter((x) => x.j && x.l === l)
     .map((x) => x.j).sort((a, b) => cote(a) - cote(b));
   const tous = joueursDuClub(etat, club.id);
   const absents = tous.filter((j) => !disponible(j, etat.jour)).sort((a, b) => b.note - a.note);
-  const dansOnze = new Set(ids);
+  const horsPlace = placesDuOnze(etat, ids, t.formation).filter(horsPoste);
+  const gene = new Set(horsPlace.map((p) => p.id));
+  // une signature (arrivée ou départ) peut tomber ce matin, avant le coup d'envoi
+  const enAttente = etat.offres.filter((o) => offreActive(o) && o.statut === 'attente_joueur' && o.decision <= etat.jour && (o.acheteur === club.id || o.vendeur === club.id));
   const fatigues = ids.map((id) => etat.joueurs[id]).filter((j) => j && disponible(j, etat.jour) && j.energie < FATIGUE);
   const meforme = ids.map((id) => etat.joueurs[id]).filter((j) => j && disponible(j, etat.jour) && j.energie >= FATIGUE && j.forme <= MEFORME);
   const style = t.style === 'offensif' ? 'Offensif' : t.style === 'defensif' ? 'Défensif' : 'Équilibré';
@@ -133,7 +131,7 @@ function MonEquipe({ etat, club }: { etat: EtatJeu; club: Club }) {
         {ORDRE.map((l) => (
           <div class="am-rang-terrain" key={l}>
             {parLigne(l).map((j) => {
-              const etatJ = !disponible(j, etat.jour) ? 'absent' : j.energie < FATIGUE ? 'fatigue' : '';
+              const etatJ = `${!disponible(j, etat.jour) ? 'absent' : j.energie < FATIGUE ? 'fatigue' : ''} ${gene.has(j.id) ? 'hors-poste' : ''}`;
               return (
                 <a key={j.id} class={`am-pion ${etatJ}`} href={lien(`joueur/${j.id}`)} title={`${j.nom} · ${poste(j)}`}>
                   <span class="am-rond">{Math.round(j.note)}</span>
@@ -144,13 +142,25 @@ function MonEquipe({ etat, club }: { etat: EtatJeu; club: Club }) {
           </div>
         ))}
       </div>
-      {(absents.length > 0 || fatigues.length > 0 || meforme.length > 0) ? (
+      {(absents.length > 0 || fatigues.length > 0 || meforme.length > 0 || horsPlace.length > 0 || changements.length > 0 || enAttente.length > 0) ? (
         <ul class="am-alertes">
+          {enAttente.map((o) => (
+            <li key={o.id} class="orange-l"><Hourglass size={16} class="ic" /><span>Réponse de <a href={lien(`joueur/${o.joueur}`)}>{etat.joueurs[o.joueur]?.nom}</a> attendue ce matin : un transfert conclu peut changer le onze.</span></li>
+          ))}
+          {changements.map((c) => (
+            <li key={c} class="rouge-l"><TriangleAlert size={16} class="ic" /><span>{c}</span></li>
+          ))}
+          {horsPlace.map((p) => (
+            <li key={`hp-${p.id}`} class="orange-l">
+              <TriangleAlert size={16} class="ic" />
+              <span><a href={lien(`joueur/${p.id}`)}>{etat.joueurs[p.id].nom}</a> ({poste(etat.joueurs[p.id])}) {p.aisance === 'secondaire' ? 'moins à l\'aise' : 'hors poste'} {coutPlace(p)}. <em>{raisonHorsPoste(etat, club.id, p, ids)}.</em></span>
+            </li>
+          ))}
           {absents.map((j) => (
             <li key={j.id} class="rouge-l">
               {j.blessure && j.blessure.jusqua > etat.jour ? <Ambulance size={16} class="ic" /> : <Ban size={16} class="ic" />}
               <a href={lien(`joueur/${j.id}`)}>{j.nom}</a>
-              <small>{j.blessure && j.blessure.jusqua > etat.jour ? `blessé, ${j.blessure.jusqua - etat.jour} j` : j.suspension ? 'suspendu' : 'indisponible'}{dansOnze.has(j.id) ? ' · sera remplacé' : ''}</small>
+              <small>{j.blessure && j.blessure.jusqua > etat.jour ? `blessé, ${j.blessure.jusqua - etat.jour} j` : j.suspension ? 'suspendu' : 'indisponible'}</small>
             </li>
           ))}
           {fatigues.map((j) => (

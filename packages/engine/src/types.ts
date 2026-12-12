@@ -808,6 +808,18 @@ export interface PosteEntraineur {
   matchsAuClub: number;
 }
 
+/** Carrière d'un entraîneur avant 2025-26 (voir `Entraineur.avant`). */
+export interface CarriereAvant {
+  matchs: number;
+  /** ancien format : total des titres (affichage seul) */
+  titres?: number;
+  championnats?: number;
+  coupes?: number;
+  ldc?: number;
+  /** autres titres européens (Ligue Europa, Conférence, Coupe des coupes) */
+  europe?: number;
+}
+
 export interface Entraineur {
   id: EntraineurId;
   nom: string;
@@ -853,8 +865,12 @@ export interface Entraineur {
   records: RecordsEntraineur;
   /** matchs dirigés pendant la saison en cours avec le club actuel (évolution annuelle, distinctions) */
   saisonEnCours?: { saison: number; club: ClubId; j: number };
-  /** carrière antérieure à la partie : affichage seul, jamais comptée */
-  avant?: { matchs: number; titres: number };
+  /**
+   * carrière d'entraîneur principal avant 2025-26. Ancien format (`matchs` et `titres` seuls, valeurs fabriquées) :
+   * affichage seul. Nouveau format (`championnats` renseigné, vraie carrière du fichier des entraîneurs réels) :
+   * compte en partie dans le score de carrière et pour la longévité (voir pantheon.ts).
+   */
+  avant?: CarriereAvant;
   retraite?: { saison: number; age: number };
   pantheon?: { saison: number; score: number };
 }

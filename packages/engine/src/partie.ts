@@ -14,7 +14,7 @@ import { difficulte } from './reglages';
 import { borner, rng } from './rng';
 import { actualite, joueursDuClub, nouvellesStats } from './util';
 import type { Club, ClubCreeConfig, ConfigPartie, EtatJeu, Ligne, NiveauClubCree } from './types';
-import { genererEntraineursInitiaux, migrerHumains, type EntraineurReel } from './entraineurs/generation';
+import { completerAvantReels, genererEntraineursInitiaux, migrerHumains, type EntraineurReel } from './entraineurs/generation';
 import { fixerObjectifsIA } from './entraineurs/marche';
 import { statsVides } from './entraineurs/constantes';
 
@@ -261,6 +261,9 @@ export function mettreAJourPartie(etat: EtatJeu, reels?: EntraineurReel[]): void
     migrerHumains(etat);
     etat.pantheon = [];
     fixerObjectifsIA(etat);
+  } else {
+    // carrière d'avant 2025 des vrais entraîneurs, si le fichier la fournit maintenant (idempotent)
+    completerAvantReels(etat, reels);
   }
   etat.pantheon ??= [];
   etat.compteurs.entraineur ??= 0;

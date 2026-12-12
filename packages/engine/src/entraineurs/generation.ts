@@ -6,14 +6,34 @@ import { debutSaison } from '../dates';
 import { attribut } from '../joueurs/attributs';
 import { genererNom, nationaliteJeune } from '../joueurs/generation';
 import { borner, rng, type Rng } from '../rng';
-import type { Club, ClubId, EtatJeu, Entraineur, Joueur, ProfilAmbition, Style } from '../types';
+import type { CarriereAvant, Club, ClubId, EtatJeu, Entraineur, Joueur, ProfilAmbition, Style } from '../types';
 import {
   arrondi1, bilanVide, comparerIds, entraineursIAActifs, ficheHumain, nommer, recordsVides, statsEntraineurs,
 } from './carriere';
 import { AGE_MAX, FACTEUR_RECONVERSION, MAX_INVENTES, MAX_RECONVERSIONS, PART_LIBRES, demandeSalariale } from './constantes';
 
+/**
+ * Carrière d'entraîneur principal avant 2025-26 (champ optionnel du fichier) : matchs dirigés et titres remportés
+ * (championnats nationaux, coupes nationales, Ligue des champions, autres titres européens).
+ */
+export interface AvantReel { matchs: number; championnats: number; coupes: number; ldc: number; europe: number }
+
 /** Entrée du fichier des vrais entraîneurs. */
-export interface EntraineurReel { club: string; nom: string; nationalite: string; naissance: number; stature: 1 | 2 | 3 | 4 | 5 }
+export interface EntraineurReel { club: string; nom: string; nationalite: string; naissance: number; stature: 1 | 2 | 3 | 4 | 5; avant?: AvantReel }
+
+/** `avant` du fichier s'il est complet (cinq entiers positifs ou nuls), sinon undefined (l'entrée reste valide). */
+function avantValide(a: unknown): AvantReel | undefined {
+  if (!a || typeof a !== 'object') return undefined;
+  const x = a as Record<string, unknown>;
+  const champs = ['matchs', 'championnats', 'coupes', 'ldc', 'europe'] as const;
+  if (!champs.every((k) => Number.isInteger(x[k]) && (x[k] as number) >= 0 && (x[k] as number) <= 5000)) return undefined;
+  return { matchs: x.matchs as number, championnats: x.championnats as number, coupes: x.coupes as number, ldc: x.ldc as number, europe: x.europe as number };
+}
+
+/** Carrière antérieure à stocker sur la fiche : le `avant` du fichier (nouveau format), sinon celle fabriquée. */
+function carriereAvant(entree: EntraineurReel, fabriquee: CarriereAvant): CarriereAvant {
+  return entree.avant ? { ...entree.avant, titres: entree.avant.championnats + entree.avant.coupes + entree.avant.ldc + entree.avant.europe } : fabriquee;
+}
 
 /**
  * Entrées valides du fichier (les autres sont ignorées sans message) : club connu (ou remplacé par un club créé)
@@ -31,7 +51,7 @@ export function validerReels(etat: EtatJeu, reels: unknown): EntraineurReel[] {
     if (!Number.isInteger(x.stature) || x.stature! < 1 || x.stature! > 5) continue;
     if (typeof x.naissance !== 'number' || x.naissance < 1940 || x.naissance > 2000) continue;
     vus.add(x.club);
-    res.push(x as EntraineurReel);
+    res.push({ ...(x as EntraineurReel), avant: avantValide(x.avant) });
   }
   return res;
 }
@@ -130,6 +150,22 @@ export function depuisStature(entree: EntraineurReel, club: Club | null, r: Rng,
   return { reputation, competence, potentiel, age, avant };
 }
 
+/**
+ * Partie déjà commencée : le fichier fournit maintenant la carrière antérieure (`avant`) de vrais entraîneurs dont la
+ * fiche porte encore l'ancien format. Idempotent ; renvoie le nombre de fiches mises à jour.
+ */
+export function completerAvantReels(etat: EtatJeu, reels: unknown): number {
+  if (!etat.entraineurs) return 0;
+  let n = 0;
+  for (const entree of validerReels(etat, reels)) {
+    const e = etat.entraineurs[`r-${entree.club}`];
+    if (!entree.avant || !e?.reel || e.avant?.championnats !== undefined) continue;
+    e.avant = carriereAvant(entree, e.avant ?? { matchs: 0 });
+    n++;
+  }
+  return n;
+}
+
 // ───────────────────────── Création de la partie ─────────────────────────
 
 /**
@@ -162,7 +198,7 @@ export function genererEntraineursInitiaux(etat: EtatJeu, reels?: unknown): void
     if (v.age > AGE_MAX) continue;
     const e = ajouterEntraineur(etat, r, {
       id, nom: nomCourt(entree.nom), nomComplet: entree.nom.trim(), nationalite: entree.nationalite, age: v.age,
-      reputation: v.reputation, competence: v.competence, potentiel: v.potentiel, origine: 'reel', reel: true, avant: v.avant,
+      reputation: v.reputation, competence: v.competence, potentiel: v.potentiel, origine: 'reel', reel: true, avant: carriereAvant(entree, v.avant),
     }, club?.reserve ? 0.35 : 0.2);
     // club humain ou remplacé par un club créé : il est libre et pourra être recruté ailleurs
     if (club && !club.manager && !club.entraineur) nommer(etat, e, club, { ...contratInitial(etat, r, e), initial: true });

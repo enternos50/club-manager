@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { simulerSaisons } from '../../src/index';
+import { partDuPasse } from '../../src/entraineurs/pantheon';
 import { indicateurs, indicateursEntraineurs, instantane, instantaneEntraineurs, ligneEntraineurs, type IndicateursEntraineurs, type IndicateursSaison } from '../../src/outils/rapport';
 import { nouvellePartie } from '../aide';
 
@@ -27,6 +28,11 @@ describe('simulation longue (20 saisons)', () => {
       durees.push(Date.now() - t0);
       // journal : une ligne par saison, rapport détaillé à 10, 15 et 20 saisons
       console.log(`${ligneEntraineurs(coachs[i])} | ${(durees[i] / 1000).toFixed(1)} s`);
+      if (i === 4 || i === 9 || i === 14 || i === 19) {
+        const membres = (etat.pantheon ?? []).map((id) => etat.entraineurs![id]).map((e) =>
+          `${e.nomComplet} (${e.reel ? 'réel' : e.origine}, entré ${e.pantheon!.saison}, score ${e.pantheon!.score}, passé ${Math.round(partDuPasse(e))}, ${e.titres.length} titres en jeu)`);
+        console.log(`── Panthéon après ${i + 1} saisons : ${membres.length} ──\n${membres.join('\n')}`);
+      }
       if (i === 9 || i === 14 || i === 19) console.log(`── Entraîneurs après ${i + 1} saisons ──\n${JSON.stringify(coachs[i], null, 1)}\ndurée moyenne par saison : ${(durees.reduce((a, b) => a + b, 0) / durees.length / 1000).toFixed(1)} s`);
       await new Promise((r) => setImmediate(r));
     }
@@ -89,9 +95,10 @@ describe('simulation longue (20 saisons)', () => {
     });
     const fin = coachs[19];
     expect(fin.pantheon).toBeGreaterThanOrEqual(1);
-    // Panthéon très sélectif (seuils resserrés à la passe finale : score ≥ 130, ou ≥ 80 avec 3 exploits) : 2 entrées
-    // après 15 saisons et 7 après 20 (14 avec les anciens seuils).
-    expect(fin.pantheon).toBeLessThanOrEqual(10);
+    // Panthéon très sélectif (score ≥ 130, ou ≥ 80 avec 3 exploits). La vraie carrière d'avant 2025 compte à 50 %
+    // (data/entraineurs-2025-26.json, champ « avant ») : les plus grands réels entrent à leur retraite, d'où des
+    // entrées plus tôt qu'avant (0 après 10 saisons, 7 après 20 sans le passé). Borne : 12 après 20 saisons.
+    expect(fin.pantheon).toBeLessThanOrEqual(12);
     // les anciens joueurs prennent peu à peu les postes
     expect(fin.partAnciensJoueurs).toBeGreaterThan(coachs[4].partAnciensJoueurs);
     expect(fin.partAnciensJoueurs).toBeGreaterThanOrEqual(0.15);

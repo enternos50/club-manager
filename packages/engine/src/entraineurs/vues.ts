@@ -5,7 +5,7 @@
 import type { BilanVND, ClubId, CompId, EtatJeu, Entraineur, EntraineurId, PalierEntraineur, PeriodeEntraineur, StatutEntraineur } from '../types';
 import { coachDuClub, comparerIds, entraineursTries, etoiles, palier, pctVictoires } from './carriere';
 import { LIBELLE_PALIER } from './constantes';
-import { nbExploits, saisonsDeCarriere, scoreCarriere } from './pantheon';
+import { nbExploits, partDuPasse, saisonsDeCarriere, scoreCarriere } from './pantheon';
 
 export { palier, etoiles, LIBELLE_PALIER };
 
@@ -37,6 +37,8 @@ export interface FicheEntraineur {
   /** compétence en étoiles (1-5), null pour un humain */
   etoiles: number | null;
   score: number;
+  /** part du score venant de la carrière d'avant 2025 (0 si elle n'est pas comptée) */
+  scorePasse: number;
   pctV: number;
   exploits: number;
   /** saisons de carrière dans la partie */
@@ -81,6 +83,7 @@ export function ficheEntraineur(etat: EtatJeu, id: EntraineurId): FicheEntraineu
     libellePalier: LIBELLE_PALIER[palier(e)],
     etoiles: etoiles(e),
     score: scoreCarriere(e),
+    scorePasse: Math.round(partDuPasse(e) * 10) / 10,
     pctV: pctVictoires(e.carriere),
     exploits: nbExploits(e),
     saisons: saisonsDeCarriere(etat, e),
@@ -109,6 +112,8 @@ export interface LigneClassementEntraineur {
   titres: number;
   distinctions: number;
   score: number;
+  /** le score inclut une part de la carrière d'avant 2025 */
+  passe: boolean;
   pantheon: boolean;
 }
 
@@ -123,7 +128,7 @@ export function classementHistorique(etat: EtatJeu, opts: { actifs?: boolean; li
     .map(({ e, score }, i) => ({
       rang: i + 1, id: e.id, nom: e.nom, nomComplet: e.nomComplet, nationalite: e.nationalite, palier: palier(e), statut: e.statut,
       club: e.club, humain: !!e.manager, matchs: e.carriere.j, pctV: pctVictoires(e.carriere), titres: e.titres.length,
-      distinctions: e.distinctions.length, score, pantheon: !!e.pantheon,
+      distinctions: e.distinctions.length, score, passe: partDuPasse(e) > 0, pantheon: !!e.pantheon,
     }));
 }
 
@@ -140,6 +145,8 @@ export interface MembrePantheon {
   pctV: number;
   statut: StatutEntraineur;
   humain: boolean;
+  /** le score inclut une part de la carrière d'avant 2025 */
+  passe: boolean;
 }
 
 /** Membres du Panthéon, dans l'ordre d'intronisation. */
@@ -147,6 +154,7 @@ export function pantheon(etat: EtatJeu): MembrePantheon[] {
   return (etat.pantheon ?? []).map((id) => etat.entraineurs?.[id]).filter((e): e is Entraineur => !!e).map((e) => ({
     id: e.id, nomComplet: e.nomComplet, nationalite: e.nationalite, saison: e.pantheon?.saison ?? 0, score: e.pantheon?.score ?? scoreCarriere(e),
     titres: e.titres.length, exploits: nbExploits(e), matchs: e.carriere.j, pctV: pctVictoires(e.carriere), statut: e.statut, humain: !!e.manager,
+    passe: partDuPasse(e) > 0,
   }));
 }
 

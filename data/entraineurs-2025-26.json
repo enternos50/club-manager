@@ -11,7 +11,14 @@
     "nom": "Adi Hütter",
     "nationalite": "Austria",
     "naissance": 1970,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 520,
+      "championnats": 2,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "angers-sco",
@@ -39,7 +46,14 @@
     "nom": "Luís Castro",
     "nationalite": "Portugal",
     "naissance": 1961,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 600,
+      "championnats": 1,
+      "coupes": 0,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "le-havre-ac",
@@ -67,14 +81,28 @@
     "nom": "Paulo Fonseca",
     "nationalite": "Portugal",
     "naissance": 1973,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 650,
+      "championnats": 3,
+      "coupes": 4,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "olympique-de-marseille",
     "nom": "Roberto De Zerbi",
     "nationalite": "Italy",
     "naissance": 1979,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 430,
+      "championnats": 0,
+      "coupes": 0,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "paris-fc",
@@ -88,7 +116,14 @@
     "nom": "Luis Enrique",
     "nationalite": "Spain",
     "naissance": 1970,
-    "stature": 5
+    "stature": 5,
+    "avant": {
+      "matchs": 600,
+      "championnats": 4,
+      "coupes": 5,
+      "ldc": 2,
+      "europe": 0
+    }
   },
   {
     "club": "rc-lens",
@@ -137,14 +172,28 @@
     "nom": "Mikel Arteta",
     "nationalite": "Spain",
     "naissance": 1982,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 290,
+      "championnats": 0,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "aston-villa",
     "nom": "Unai Emery",
     "nationalite": "Spain",
     "naissance": 1971,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 1100,
+      "championnats": 1,
+      "coupes": 2,
+      "ldc": 0,
+      "europe": 4
+    }
   },
   {
     "club": "brentford",
@@ -172,28 +221,56 @@
     "nom": "Enzo Maresca",
     "nationalite": "Italy",
     "naissance": 1980,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 120,
+      "championnats": 0,
+      "coupes": 0,
+      "ldc": 0,
+      "europe": 1
+    }
   },
   {
     "club": "crystal-palace",
     "nom": "Oliver Glasner",
     "nationalite": "Austria",
     "naissance": 1974,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 450,
+      "championnats": 0,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 1
+    }
   },
   {
     "club": "everton",
     "nom": "David Moyes",
     "nationalite": "Scotland",
     "naissance": 1963,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 1100,
+      "championnats": 0,
+      "coupes": 0,
+      "ldc": 0,
+      "europe": 1
+    }
   },
   {
     "club": "fulham",
     "nom": "Marco Silva",
     "nationalite": "Portugal",
     "naissance": 1977,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 550,
+      "championnats": 1,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "leeds-united",
@@ -207,21 +284,42 @@
     "nom": "Arne Slot",
     "nationalite": "Netherlands",
     "naissance": 1978,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 300,
+      "championnats": 2,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "manchester-city",
     "nom": "Pep Guardiola",
     "nationalite": "Spain",
     "naissance": 1971,
-    "stature": 5
+    "stature": 5,
+    "avant": {
+      "matchs": 1050,
+      "championnats": 12,
+      "coupes": 6,
+      "ldc": 3,
+      "europe": 0
+    }
   },
   {
     "club": "manchester-united",
     "nom": "Rúben Amorim",
     "nationalite": "Portugal",
     "naissance": 1985,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 330,
+      "championnats": 2,
+      "coupes": 0,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "newcastle-united",
@@ -235,7 +333,14 @@
     "nom": "Nuno Espírito Santo",
     "nationalite": "Portugal",
     "naissance": 1974,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 600,
+      "championnats": 1,
+      "coupes": 0,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "sunderland",
@@ -263,21 +368,42 @@
     "nom": "Vítor Pereira",
     "nationalite": "Portugal",
     "naissance": 1968,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 650,
+      "championnats": 4,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "athletic-club",
     "nom": "Ernesto Valverde",
     "nationalite": "Spain",
     "naissance": 1964,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 1100,
+      "championnats": 5,
+      "coupes": 4,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "atletico-madrid",
     "nom": "Diego Simeone",
     "nationalite": "Argentina",
     "naissance": 1970,
-    "stature": 5
+    "stature": 5,
+    "avant": {
+      "matchs": 1000,
+      "championnats": 4,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 2
+    }
   },
   {
     "club": "ca-osasuna",
@@ -305,7 +431,14 @@
     "nom": "Hansi Flick",
     "nationalite": "Germany",
     "naissance": 1965,
-    "stature": 5
+    "stature": 5,
+    "avant": {
+      "matchs": 290,
+      "championnats": 3,
+      "coupes": 2,
+      "ldc": 1,
+      "europe": 0
+    }
   },
   {
     "club": "getafe-cf",
@@ -361,14 +494,28 @@
     "nom": "Manuel Pellegrini",
     "nationalite": "Chile",
     "naissance": 1953,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 1200,
+      "championnats": 4,
+      "coupes": 2,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "real-madrid",
     "nom": "Xabi Alonso",
     "nationalite": "Spain",
     "naissance": 1981,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 270,
+      "championnats": 1,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "real-oviedo",
@@ -389,7 +536,14 @@
     "nom": "Matías Almeyda",
     "nationalite": "Argentina",
     "naissance": 1973,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 500,
+      "championnats": 2,
+      "coupes": 2,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "valence-cf",
@@ -403,14 +557,28 @@
     "nom": "Marcelino García Toral",
     "nationalite": "Spain",
     "naissance": 1965,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 800,
+      "championnats": 0,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "ac-milan",
     "nom": "Massimiliano Allegri",
     "nationalite": "Italy",
     "naissance": 1967,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 900,
+      "championnats": 6,
+      "coupes": 5,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "atalanta",
@@ -424,7 +592,14 @@
     "nom": "Vincenzo Italiano",
     "nationalite": "Italy",
     "naissance": 1977,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 400,
+      "championnats": 0,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "cagliari",
@@ -452,7 +627,14 @@
     "nom": "Stefano Pioli",
     "nationalite": "Italy",
     "naissance": 1965,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 900,
+      "championnats": 1,
+      "coupes": 0,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "genoa",
@@ -480,14 +662,28 @@
     "nom": "Igor Tudor",
     "nationalite": "Croatia",
     "naissance": 1978,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 450,
+      "championnats": 0,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "lazio-rome",
     "nom": "Maurizio Sarri",
     "nationalite": "Italy",
     "naissance": 1959,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 1000,
+      "championnats": 1,
+      "coupes": 0,
+      "ldc": 0,
+      "europe": 1
+    }
   },
   {
     "club": "lecce",
@@ -501,7 +697,14 @@
     "nom": "Antonio Conte",
     "nationalite": "Italy",
     "naissance": 1969,
-    "stature": 5
+    "stature": 5,
+    "avant": {
+      "matchs": 700,
+      "championnats": 6,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "parme",
@@ -522,7 +725,14 @@
     "nom": "Gian Piero Gasperini",
     "nationalite": "Italy",
     "naissance": 1958,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 900,
+      "championnats": 0,
+      "coupes": 0,
+      "ldc": 0,
+      "europe": 1
+    }
   },
   {
     "club": "sassuolo",
@@ -578,14 +788,28 @@
     "nom": "Erik ten Hag",
     "nationalite": "Netherlands",
     "naissance": 1970,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 600,
+      "championnats": 3,
+      "coupes": 3,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "borussia-dortmund",
     "nom": "Niko Kovač",
     "nationalite": "Croatia",
     "naissance": 1971,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 450,
+      "championnats": 1,
+      "coupes": 2,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "monchengladbach",
@@ -613,7 +837,14 @@
     "nom": "Vincent Kompany",
     "nationalite": "Belgium",
     "naissance": 1986,
-    "stature": 4
+    "stature": 4,
+    "avant": {
+      "matchs": 250,
+      "championnats": 1,
+      "coupes": 0,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "fc-st-pauli",
@@ -1264,14 +1495,28 @@
     "nom": "Dieter Hecking",
     "nationalite": "Germany",
     "naissance": 1964,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 900,
+      "championnats": 0,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "benfica",
     "nom": "Bruno Lage",
     "nationalite": "Portugal",
     "naissance": 1976,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 250,
+      "championnats": 1,
+      "coupes": 0,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "sporting-cp",
@@ -1306,7 +1551,14 @@
     "nom": "Peter Bosz",
     "nationalite": "Netherlands",
     "naissance": 1963,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 700,
+      "championnats": 2,
+      "coupes": 0,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "ajax-amsterdam",
@@ -1355,21 +1607,42 @@
     "nom": "Okan Buruk",
     "nationalite": "Türkiye",
     "naissance": 1973,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 500,
+      "championnats": 4,
+      "coupes": 2,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "fenerbahce",
     "nom": "José Mourinho",
     "nationalite": "Portugal",
     "naissance": 1963,
-    "stature": 5
+    "stature": 5,
+    "avant": {
+      "matchs": 1150,
+      "championnats": 8,
+      "coupes": 4,
+      "ldc": 2,
+      "europe": 3
+    }
   },
   {
     "club": "besiktas",
     "nom": "Ole Gunnar Solskjær",
     "nationalite": "Norway",
     "naissance": 1973,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 450,
+      "championnats": 3,
+      "coupes": 2,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "trabzonspor",
@@ -1425,7 +1698,14 @@
     "nom": "Brendan Rodgers",
     "nationalite": "Northern Ireland",
     "naissance": 1973,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 900,
+      "championnats": 4,
+      "coupes": 4,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "rangers",
@@ -1453,7 +1733,14 @@
     "nom": "José Luis Mendilibar",
     "nationalite": "Spain",
     "naissance": 1961,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 800,
+      "championnats": 1,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 2
+    }
   },
   {
     "club": "aek-athenes",
@@ -1467,14 +1754,28 @@
     "nom": "Răzvan Lucescu",
     "nationalite": "Romania",
     "naissance": 1969,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 600,
+      "championnats": 2,
+      "coupes": 4,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "panathinaikos",
     "nom": "Rui Vitória",
     "nationalite": "Portugal",
     "naissance": 1970,
-    "stature": 3
+    "stature": 3,
+    "avant": {
+      "matchs": 600,
+      "championnats": 2,
+      "coupes": 2,
+      "ldc": 0,
+      "europe": 0
+    }
   },
   {
     "club": "rb-salzbourg",
@@ -1678,5 +1979,257 @@
     "nationalite": "Republic of Ireland",
     "naissance": 1984,
     "stature": 1
+  },
+  {
+    "club": "clermont-foot",
+    "nom": "Grégory Proment",
+    "nationalite": "France",
+    "naissance": 1979,
+    "stature": 2
+  },
+  {
+    "club": "grenoble-foot",
+    "nom": "Franck Rizzetto",
+    "nationalite": "France",
+    "naissance": 1972,
+    "stature": 1
+  },
+  {
+    "club": "le-mans-fc",
+    "nom": "Patrick Videira",
+    "nationalite": "France",
+    "naissance": 1977,
+    "stature": 1
+  },
+  {
+    "club": "red-star-fc",
+    "nom": "Grégory Poirier",
+    "nationalite": "France",
+    "naissance": 1982,
+    "stature": 1
+  },
+  {
+    "club": "sc-bastia",
+    "nom": "Benoît Tavenot",
+    "nationalite": "France",
+    "naissance": 1977,
+    "stature": 1
+  },
+  {
+    "club": "us-boulogne",
+    "nom": "Fabien Dagneaux",
+    "nationalite": "France",
+    "naissance": 1973,
+    "stature": 1
+  },
+  {
+    "club": "usl-dunkerque",
+    "nom": "Albert Sánchez",
+    "nationalite": "Spain",
+    "naissance": 1987,
+    "stature": 1
+  },
+  {
+    "club": "albacete",
+    "nom": "Alberto González",
+    "nationalite": "Spain",
+    "naissance": 1979,
+    "stature": 1
+  },
+  {
+    "club": "cd-castellon",
+    "nom": "Johan Plat",
+    "nationalite": "Netherlands",
+    "naissance": 1981,
+    "stature": 1
+  },
+  {
+    "club": "cd-mirandes",
+    "nom": "Fran Justo",
+    "nationalite": "Spain",
+    "naissance": 1985,
+    "stature": 1
+  },
+  {
+    "club": "cultural-leonesa",
+    "nom": "Raúl Llona",
+    "nationalite": "Spain",
+    "naissance": 1978,
+    "stature": 1
+  },
+  {
+    "club": "fc-andorra",
+    "nom": "Ibai Gómez",
+    "nationalite": "Spain",
+    "naissance": 1989,
+    "stature": 1
+  },
+  {
+    "club": "sd-huesca",
+    "nom": "Sergi Guilló",
+    "nationalite": "Spain",
+    "naissance": 1983,
+    "stature": 1
+  },
+  {
+    "club": "virtus-entella",
+    "nom": "Andrea Chiappella",
+    "nationalite": "Italy",
+    "naissance": 1985,
+    "stature": 1
+  },
+  {
+    "club": "fc-magdebourg",
+    "nom": "Markus Fiedler",
+    "nationalite": "Germany",
+    "naissance": 1977,
+    "stature": 1
+  },
+  {
+    "club": "schalke-04",
+    "nom": "Miron Muslić",
+    "nationalite": "Austria",
+    "naissance": 1982,
+    "stature": 2
+  },
+  {
+    "club": "vitoria-guimaraes",
+    "nom": "Luís Pinto",
+    "nationalite": "Portugal",
+    "naissance": 1988,
+    "stature": 1
+  },
+  {
+    "club": "famalicao",
+    "nom": "Hugo Oliveira",
+    "nationalite": "Portugal",
+    "naissance": 1980,
+    "stature": 2
+  },
+  {
+    "club": "santa-clara",
+    "nom": "Vasco Matos",
+    "nationalite": "Portugal",
+    "naissance": 1980,
+    "stature": 2
+  },
+  {
+    "club": "rio-ave",
+    "nom": "Sotiris Silaidopoulos",
+    "nationalite": "Greece",
+    "naissance": 1985,
+    "stature": 1
+  },
+  {
+    "club": "go-ahead-eagles",
+    "nom": "Paul Simonis",
+    "nationalite": "Netherlands",
+    "naissance": 1985,
+    "stature": 2
+  },
+  {
+    "club": "rsc-anderlecht",
+    "nom": "Besnik Hasi",
+    "nationalite": "Albania",
+    "naissance": 1971,
+    "stature": 3,
+    "avant": {
+      "matchs": 450,
+      "championnats": 1,
+      "coupes": 0,
+      "ldc": 0,
+      "europe": 0
+    }
+  },
+  {
+    "club": "royal-antwerp",
+    "nom": "Stef Wils",
+    "nationalite": "Belgium",
+    "naissance": 1982,
+    "stature": 1
+  },
+  {
+    "club": "standard-de-liege",
+    "nom": "Mircea Rednic",
+    "nationalite": "Romania",
+    "naissance": 1962,
+    "stature": 3
+  },
+  {
+    "club": "kv-malines",
+    "nom": "Fred Vanderbiest",
+    "nationalite": "Belgium",
+    "naissance": 1977,
+    "stature": 2
+  },
+  {
+    "club": "lask-linz",
+    "nom": "João Sacramento",
+    "nationalite": "Portugal",
+    "naissance": 1989,
+    "stature": 2
+  },
+  {
+    "club": "wolfsberger-ac",
+    "nom": "Dietmar Kühbauer",
+    "nationalite": "Austria",
+    "naissance": 1971,
+    "stature": 3,
+    "avant": {
+      "matchs": 500,
+      "championnats": 0,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 0
+    }
+  },
+  {
+    "club": "brondby-if",
+    "nom": "Frederik Birk",
+    "nationalite": "Denmark",
+    "naissance": 1988,
+    "stature": 1
+  },
+  {
+    "club": "fc-nordsj-lland",
+    "nom": "Jens Fønsskov Olsen",
+    "nationalite": "Denmark",
+    "naissance": 1985,
+    "stature": 2
+  },
+  {
+    "club": "molde-fk",
+    "nom": "Per-Mathias Høgmo",
+    "nationalite": "Norway",
+    "naissance": 1959,
+    "stature": 3
+  },
+  {
+    "club": "viking-fk",
+    "nom": "Bjarte Lunde Aarsheim",
+    "nationalite": "Norway",
+    "naissance": 1975,
+    "stature": 2
+  },
+  {
+    "club": "malmo-ff",
+    "nom": "Henrik Rydström",
+    "nationalite": "Sweden",
+    "naissance": 1976,
+    "stature": 3,
+    "avant": {
+      "matchs": 300,
+      "championnats": 2,
+      "coupes": 1,
+      "ldc": 0,
+      "europe": 0
+    }
+  },
+  {
+    "club": "bk-hacken",
+    "nom": "Jens Gustafsson",
+    "nationalite": "Sweden",
+    "naissance": 1978,
+    "stature": 2
   }
 ]

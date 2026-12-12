@@ -348,3 +348,9 @@ au doigt) · 4 fin de saison · 5 compos enregistrées · 6 mercato IA et agents
   club même pour un coach arrivé ou parti en cours de saison (ligne annotée) ; matchs de joueur d'un ancien joueur
   réel = ceux joués dans la partie ; consigne de repli parfois vague (« Réorganise son équipe ») ; 35 clubs sans vrai
   coach au départ (coach inventé).
+
+## Composition automatique par poste (2026-12-12)
+- [x] `club/compo.ts` : 11 postes précis par formation ; poste principal d'abord, puis secondaire, hors poste
+  seulement à défaut (tous les clubs). `placesDuOnze` (coût réel), `feuilleDuMatch` (onze exact du match).
+  Moteur de match inchangé. Avant-match : onze exact, remplaçants des absents, hors poste, transfert du jour signalé.
+  Tactique : encadré après un changement de système. Test `compo-postes.test.ts`, test long OK.

@@ -10,7 +10,7 @@ import { accepterPretJeune, chercherPretJeune, fermerMessagePretJeune, rappelerP
 import { repondrePresse } from './presse';
 import { annulerMission, embaucherRecruteur, lancerMission, licencierRecruteur, suivreJoueur, type ParamsMission } from './scouting';
 import { accepterEmploi } from './club/board';
-import { besoinsFormation, gererCompos, lignesDesTitulaires } from './club/compo';
+import { gererCompos, rangerOnze } from './club/compo';
 import { ameliorerInstallation, coutAmelioration } from './club/finances';
 import { mercatoOuvert } from './dates';
 import { discuter, type Proposition, patienceMax } from './marche/direct';
@@ -284,18 +284,6 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
 
 /** Après un changement de formation, replace les titulaires dans le bon ordre (G, D, M, A). */
 function reordonnerTitulaires(etat: EtatJeu, club: Club): void {
-  const t = club.tactique;
-  const b = besoinsFormation(t.formation);
-  const tous = [...t.titulaires];
-  const res: JoueurId[] = [];
-  for (const l of ['G', 'D', 'M', 'A'] as const) {
-    const ici = tous.filter((id) => etat.joueurs[id]?.ligne === l && !res.includes(id)).slice(0, b[l]);
-    res.push(...ici);
-    for (let k = ici.length; k < b[l]; k++) {
-      const autre = tous.find((id) => !res.includes(id) && !ici.includes(id));
-      if (autre) res.push(autre);
-    }
-  }
-  t.titulaires = res.slice(0, 11);
-  void lignesDesTitulaires;
+  // mêmes onze joueurs, chacun à la place du nouveau système où il est le plus à l'aise
+  club.tactique.titulaires = rangerOnze(etat, club.tactique.titulaires, club.tactique.formation);
 }

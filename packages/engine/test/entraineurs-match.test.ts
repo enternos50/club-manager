@@ -109,6 +109,28 @@ describe('décisions du coach en match', () => {
     }
   });
 
+  it('toute consigne dit précisément ce qui change (jamais vide ni générique)', () => {
+    const etat = cloner(base);
+    const cas: Parameters<typeof contexte>[1][] = [
+      { minute: 46, ecart: 0 }, { minute: 58, ecart: -1 }, { minute: 68, ecart: -2 }, { minute: 76, ecart: -1 }, { minute: 76, ecart: 1 },
+      { minute: 84, ecart: -2 }, { minute: 84, ecart: 2 }, { minute: 30, ecart: 0, exclu: true }, { minute: 70, ecart: 1, exclu: true }, { minute: 80, ecart: -1, exclu: true },
+    ];
+    let vues = 0;
+    for (const coach of [BON, { competence: 35, style: 'offensif' } as CoachMatch, { competence: 55, style: 'defensif' } as CoachMatch]) {
+      for (const c of cas) {
+        for (const d of decisions(etat, c, coach, 30)) {
+          if (!d?.titulaires) continue; // simple rotation : pas de consigne
+          vues++;
+          expect(d.texte.length, JSON.stringify(c)).toBeGreaterThan(8);
+          expect(d.texte).not.toMatch(/organise|quelque chose|change son équipe/i);
+          // formation, style, remplacement ou poste : toujours cité
+          expect(d.texte, d.texte).toMatch(/passe en|joue l'attaque|revient à l'équilibre|ferme le jeu|remplace|se replace|passe (en|au|dans)|changent de poste/i);
+        }
+      }
+    }
+    expect(vues).toBeGreaterThan(200);
+  });
+
   it('la même minute, des scores différents donnent des décisions différentes', () => {
     const etat = cloner(base);
     const styles = (ecart: number) => decisions(etat, { minute: 76, ecart }, BON).map((d) => d?.style ?? 'equilibre');

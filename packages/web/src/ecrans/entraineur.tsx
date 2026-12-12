@@ -23,6 +23,34 @@ const AMBITION = { carrieriste: 'Carriériste', equilibre: 'Ambition mesurée', 
 
 export const pct = (x: number) => `${Math.round(x * 100)} %`;
 
+const pluriel = (n: number, mot: string, motPluriel = `${mot}s`) => `${n} ${n > 1 ? motPluriel : mot}`;
+
+/**
+ * Ligne grise « Avant 2025 ». Vraie carrière (fichier des entraîneurs réels) : détail compact et part comptée dans le
+ * score ; ancien format (valeurs estimées) : matchs et titres, hors classement.
+ */
+function LigneAvant({ f }: { f: FicheEntraineur }) {
+  const a = f.entraineur.avant;
+  if (!a) return null;
+  if (a.championnats === undefined) {
+    const t = a.titres ?? 0;
+    if (!a.matchs && !t) return null;
+    return <p class="muet petit-texte fe-avant">Avant 2025 : {a.matchs} matchs, {pluriel(t, 'titre')} (hors classement).</p>;
+  }
+  const titres = [
+    a.championnats ? pluriel(a.championnats, 'championnat') : '',
+    a.coupes ? pluriel(a.coupes, 'coupe') : '',
+    a.ldc ? `${a.ldc} LdC` : '',
+    a.europe ? `${pluriel(a.europe, 'titre européen', 'titres européens')}` : '',
+  ].filter(Boolean);
+  return (
+    <p class="muet petit-texte fe-avant">
+      Avant 2025 : {a.matchs} matchs{titres.length ? ` · ${titres.join(' · ')}` : ', aucun titre'}
+      {f.scorePasse > 0 && <> (compte pour {Math.round(f.scorePasse)} pts du score, titres à 50 %)</>}.
+    </p>
+  );
+}
+
 /** Nom d'entraîneur cliquable (vers sa fiche). */
 export function NomEntraineur({ id, nom, court }: { id: string; nom: string; court?: string }) {
   return <a class="nom-coach" href={lien(`entraineur/${id}`)}>{court ?? nom}</a>;
@@ -100,9 +128,7 @@ export function FicheEntraineurEcran({ id }: { id: string }) {
         <div><strong>{f.saisons}</strong><small>saison{f.saisons > 1 ? 's' : ''}</small></div>
         <div><strong>{Math.round(f.score)}</strong><small>score de carrière</small></div>
       </div>
-      {c.avant && (c.avant.matchs > 0 || c.avant.titres > 0) && (
-        <p class="muet petit-texte fe-avant">Avant 2025 : {c.avant.matchs} matchs, {c.avant.titres} titre{c.avant.titres > 1 ? 's' : ''} (hors classement).</p>
-      )}
+      <LigneAvant f={f} />
 
       {f.clubs.length > 0 && <Clubs etat={e} f={f} />}
 

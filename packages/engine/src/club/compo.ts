@@ -60,34 +60,6 @@ export function lignesDesTitulaires(f: Formation): Ligne[] {
   return [...Array(b.G).fill('G'), ...Array(b.D).fill('D'), ...Array(b.M).fill('M'), ...Array(b.A).fill('A')];
 }
 
-/** Choisit automatiquement les onze et les remplaçants (ordre : G, D, M, A). */
-/**
- * Défense à 4 ou 5 : on veut un latéral de chaque côté et des axiaux au centre.
- * Si la sélection n'a pas de latéral gauche (ou droit) ou n'a pas d'axial, on échange le moins bon joueur
- * du côté en surnombre contre le meilleur spécialiste disponible, s'il n'est pas beaucoup moins bon.
- */
-function equilibrerCotes(choix: Joueur[], reste: Joueur[], l: Ligne): Joueur[] {
-  if (l !== 'D' || choix.length < 4) return choix;
-  const cote = (j: Joueur) => (j.postes[0]?.startsWith('L') ? 'G' : j.postes[0]?.startsWith('R') ? 'D' : 'C');
-  const res = [...choix];
-  const dispo = [...reste];
-  for (const besoin of ['G', 'D', 'C'] as const) {
-    const voulu = besoin === 'C' ? 2 : 1;
-    while (res.filter((j) => cote(j) === besoin).length < voulu) {
-      const iRemp = dispo.findIndex((j) => cote(j) === besoin);
-      if (iRemp < 0) break;
-      // joueur à sortir : le moins bon d'un côté en surnombre
-      const surnombre = (c: string) => res.filter((j) => cote(j) === c).length > (c === 'C' ? 2 : 1);
-      const sortants = res.filter((j) => cote(j) !== besoin && surnombre(cote(j))).sort((a, b) => scoreSelection(a, l) - scoreSelection(b, l));
-      const sortant = sortants[0];
-      if (!sortant || scoreSelection(sortant, l) - scoreSelection(dispo[iRemp], l) > 4) break;
-      res[res.indexOf(sortant)] = dispo[iRemp];
-      dispo.splice(iRemp, 1, sortant);
-    }
-  }
-  return res;
-}
-
 /**
  * Le choix ligne par ligne est glouton : les milieux sont choisis avant les attaquants et peuvent « prendre »
  * un attaquant jouable au milieu. On corrige en essayant des échanges (entre deux lignes, ou avec un non-titulaire)
@@ -115,18 +87,167 @@ function ameliorerCompo(etat: EtatJeu, titulaires: JoueurId[], lignes: Ligne[], 
   }
 }
 
+// ───────────────────────── Postes précis d'une formation ─────────────────────────
+
+/** Poste précis d'une place dans le onze (le moteur de match, lui, ne connaît que la ligne). */
+export type PosteCompo = 'G' | 'DG' | 'DC' | 'DD' | 'MG' | 'MC' | 'MD' | 'AG' | 'AC' | 'AD';
+
+export const LIBELLE_POSTE_COMPO: Record<PosteCompo, string> = {
+  G: 'gardien', DG: 'latéral gauche', DC: 'défenseur central', DD: 'latéral droit',
+  MG: 'milieu gauche', MC: 'milieu axial', MD: 'milieu droit', AG: 'ailier gauche', AC: 'avant-centre', AD: 'ailier droit',
+};
+
+const LIGNE_DU_POSTE: Record<PosteCompo, Ligne> = { G: 'G', DG: 'D', DC: 'D', DD: 'D', MG: 'M', MC: 'M', MD: 'M', AG: 'A', AC: 'A', AD: 'A' };
+
+/** Postes du joueur qui correspondent à chaque place ; `proches` : même couloir, une ligne à côté (polyvalence admise). */
+const FAMILLES: Record<PosteCompo, { postes: string[]; proches: string[] }> = {
+  G: { postes: ['GK'], proches: [] },
+  DG: { postes: ['LB', 'LWB'], proches: [] },
+  DC: { postes: ['CB'], proches: [] },
+  DD: { postes: ['RB', 'RWB'], proches: [] },
+  MG: { postes: ['LM'], proches: ['LW', 'LWB'] },
+  MC: { postes: ['CDM', 'CM', 'CAM'], proches: [] },
+  MD: { postes: ['RM'], proches: ['RW', 'RWB'] },
+  AG: { postes: ['LW'], proches: ['LM'] },
+  AC: { postes: ['ST', 'CF'], proches: [] },
+  AD: { postes: ['RW'], proches: ['RM'] },
+};
+
+const POSTES_LIGNE: Record<Exclude<Ligne, 'G'>, Record<number, PosteCompo[]>> = {
+  D: { 3: ['DC', 'DC', 'DC'], 4: ['DG', 'DC', 'DC', 'DD'], 5: ['DG', 'DC', 'DC', 'DC', 'DD'] },
+  M: { 3: ['MC', 'MC', 'MC'], 4: ['MG', 'MC', 'MC', 'MD'], 5: ['MG', 'MC', 'MC', 'MC', 'MD'] },
+  A: { 1: ['AC'], 2: ['AC', 'AC'], 3: ['AG', 'AC', 'AD'] },
+};
+
+/** Les 11 places d'une formation, dans l'ordre des titulaires (G, D, M, A ; de gauche à droite dans chaque ligne). */
+export function postesFormation(f: Formation): PosteCompo[] {
+  const b = besoinsFormation(f);
+  return ['G', ...POSTES_LIGNE.D[b.D], ...POSTES_LIGNE.M[b.M], ...POSTES_LIGNE.A[b.A]] as PosteCompo[];
+}
+
+/**
+ * Aisance d'un joueur à une place : 'naturel' (son poste principal), 'secondaire' (un de ses autres postes, ou le même
+ * couloir une ligne à côté), 'ligne' (bonne ligne, autre poste : pas de pénalité de note mais moins à l'aise),
+ * 'hors' (autre ligne : pénalité de note).
+ */
+export type Aisance = 'naturel' | 'secondaire' | 'ligne' | 'hors';
+
+export function aisance(j: Joueur, p: PosteCompo): Aisance {
+  const fam = FAMILLES[p];
+  if (fam.postes.includes(j.postes[0])) return 'naturel';
+  if (j.postes.some((x) => fam.postes.includes(x)) || fam.proches.includes(j.postes[0])) return 'secondaire';
+  return j.ligne === LIGNE_DU_POSTE[p] ? 'ligne' : 'hors';
+}
+
+/**
+ * Valeur d'un joueur à une place pour la composition automatique : d'abord le poste (poste principal, puis poste
+ * secondaire, puis hors poste), puis la note effective (forme, fatigue, promesse de prêt).
+ */
+function valeurPlace(j: Joueur, p: PosteCompo): number {
+  const l = LIGNE_DU_POSTE[p];
+  const a = aisance(j, p);
+  // gardien dans le champ ou joueur de champ dans le but : en tout dernier recours
+  const palier = a === 'naturel' ? 0 : a === 'secondaire' ? 1 : a === 'ligne' ? 2 : (l === 'G') !== (j.ligne === 'G') ? 4 : 3;
+  return -1000 * palier + scoreSelection(j, l);
+}
+
+/**
+ * Attribue des joueurs aux places : chaque place reçoit le meilleur joueur du poste ; un joueur hors poste
+ * seulement quand aucun joueur du poste n'est libre. Puis échanges tant que la valeur totale augmente.
+ */
+function attribuer(joueurs: Joueur[], places: PosteCompo[]): (Joueur | undefined)[] {
+  const res: (Joueur | undefined)[] = places.map(() => undefined);
+  const libres = new Set(joueurs);
+  const paires: { k: number; j: Joueur; v: number }[] = [];
+  places.forEach((p, k) => { for (const j of joueurs) paires.push({ k, j, v: valeurPlace(j, p) }); });
+  paires.sort((a, b) => b.v - a.v || a.k - b.k);
+  for (const { k, j } of paires) {
+    if (res[k] || !libres.has(j)) continue;
+    res[k] = j;
+    libres.delete(j);
+  }
+  // échanges entre deux places, ou avec un joueur resté libre
+  for (let passe = 0; passe < 10; passe++) {
+    let mieux = false;
+    for (let a = 0; a < places.length; a++) {
+      for (let b = a + 1; b < places.length; b++) {
+        const ja = res[a], jb = res[b];
+        if (!ja || !jb) continue;
+        const gain = valeurPlace(ja, places[b]) + valeurPlace(jb, places[a]) - valeurPlace(ja, places[a]) - valeurPlace(jb, places[b]);
+        if (gain > 0.5) { res[a] = jb; res[b] = ja; mieux = true; }
+      }
+      for (const r of libres) {
+        const ja = res[a];
+        if (ja && valeurPlace(r, places[a]) - valeurPlace(ja, places[a]) > 0.5) {
+          libres.delete(r); libres.add(ja); res[a] = r; mieux = true;
+        }
+      }
+    }
+    if (!mieux) break;
+  }
+  return res;
+}
+
+/** Range onze joueurs choisis à la main sur les places d'une formation (chacun au poste où il est le plus à l'aise). */
+export function rangerOnze(etat: EtatJeu, ids: JoueurId[], formation: Formation): JoueurId[] {
+  const joueurs = ids.map((id) => etat.joueurs[id]).filter(Boolean);
+  const res = attribuer(joueurs, postesFormation(formation)).map((j) => j?.id);
+  const restes = ids.filter((id) => !res.includes(id));
+  return res.map((id) => id ?? restes.shift()!).filter(Boolean);
+}
+
+export interface PlaceOnze {
+  id: JoueurId;
+  poste: PosteCompo;
+  ligne: Ligne;
+  aisance: Aisance;
+  /** points de note effective perdus par rapport à son propre poste (pénalités réelles du match) */
+  cout: number;
+}
+
+/**
+ * Place de chaque titulaire (dans l'ordre des titulaires) : poste précis, aisance et coût sur la note.
+ * Dans une ligne, les places sont attribuées au mieux (l'ordre des joueurs dans la liste n'y compte pas).
+ */
+export function placesDuOnze(etat: EtatJeu, titulaires: JoueurId[], formation: Formation): PlaceOnze[] {
+  const lignes = lignesDesTitulaires(formation);
+  const postes = postesFormation(formation);
+  const res: PlaceOnze[] = [];
+  for (const l of ORDRE_LIGNES) {
+    const idx = titulaires.map((_, i) => i).filter((i) => lignes[i] === l);
+    const places = idx.map((i) => postes[i]);
+    const joueurs = idx.map((i) => etat.joueurs[titulaires[i]]).filter(Boolean);
+    const attr = attribuer(joueurs, places);
+    attr.forEach((j, k) => {
+      if (!j) return;
+      res[idx[k]] = {
+        id: j.id, poste: places[k], ligne: l, aisance: aisance(j, places[k]),
+        cout: Math.max(0, Math.round((noteEffective(j, j.ligne) - noteEffective(j, l)) * 10) / 10),
+      };
+    });
+  }
+  return titulaires.map((id, i) => res.find((p) => p?.id === id) ?? res[i]).filter(Boolean);
+}
+
+/**
+ * Feuille de match exacte que le match utilisera s'il commence maintenant : la composition automatique,
+ * ou la composition manuelle avec les absents remplacés. Ne modifie rien.
+ */
+export function feuilleDuMatch(etat: EtatJeu, club: Club): { titulaires: JoueurId[]; remplacants: JoueurId[]; changements: string[] } {
+  const t = club.tactique;
+  const copie: Club = { ...club, tactique: { ...t, titulaires: [...t.titulaires], remplacants: [...t.remplacants] } };
+  if (!club.manager) {
+    const c = compoAuto(etat, copie);
+    return { ...c, changements: [] };
+  }
+  const changements = validerCompo(etat, copie);
+  return { titulaires: copie.tactique.titulaires, remplacants: copie.tactique.remplacants, changements };
+}
+
 export function compoAuto(etat: EtatJeu, club: Club, formation = club.tactique.formation): { titulaires: JoueurId[]; remplacants: JoueurId[] } {
   const dispo = joueursDuClub(etat, club.id).filter((j) => disponible(j, etat.jour));
-  const pris = new Set<JoueurId>();
-  const titulaires: JoueurId[] = [];
-  const besoins = besoinsFormation(formation);
-  for (const l of ORDRE_LIGNES) {
-    const candidats = dispo.filter((j) => !pris.has(j.id)).sort((a, b) => scoreSelection(b, l) - scoreSelection(a, l));
-    const choisis = equilibrerCotes(candidats.slice(0, besoins[l]), candidats.slice(besoins[l]), l);
-    for (const j of choisis) { titulaires.push(j.id); pris.add(j.id); }
-  }
-  const lignes = lignesDesTitulaires(formation);
-  if (titulaires.length === lignes.length) ameliorerCompo(etat, titulaires, lignes, dispo, pris);
+  const titulaires = attribuer(dispo, postesFormation(formation)).filter((j): j is Joueur => !!j).map((j) => j.id);
+  const pris = new Set<JoueurId>(titulaires);
   const reste = dispo.filter((j) => !pris.has(j.id)).sort((a, b) => noteEffective(b) - noteEffective(a));
   const remplacants: JoueurId[] = [];
   const g = reste.find((j) => j.ligne === 'G');
@@ -196,18 +317,21 @@ export function validerCompo(etat: EtatJeu, club: Club): string[] {
     return [];
   }
   const changes: string[] = [];
-  const lignes = lignesDesTitulaires(t.formation);
+  const postes = postesFormation(t.formation);
+  const places = placesDuOnze(etat, t.titulaires, t.formation);
   const utilises = new Set(t.titulaires);
   t.titulaires = t.titulaires.map((id, i) => {
     const j = etat.joueurs[id];
     if (j && j.clubId === club.id && disponible(j, etat.jour)) return id;
-    const l = lignes[i];
+    // remplacé au même poste précis : un joueur du poste d'abord, hors poste seulement à défaut
+    const p = places.find((x) => x.id === id)?.poste ?? postes[i];
     const remplacant = joueursDuClub(etat, club.id)
       .filter((x) => !utilises.has(x.id) && disponible(x, etat.jour))
-      .sort((a, b) => noteEffective(b, l) - noteEffective(a, l))[0];
+      .sort((a, b) => valeurPlace(b, p) - valeurPlace(a, p))[0];
     if (!remplacant) return id;
     utilises.add(remplacant.id);
-    changes.push(`${j?.nom ?? '?'} indisponible, remplacé par ${remplacant.nom}`);
+    const a = aisance(remplacant, p);
+    changes.push(`${j?.nom ?? '?'} indisponible, remplacé par ${remplacant.nom}${a === 'ligne' || a === 'hors' ? ` (hors poste en ${LIBELLE_POSTE_COMPO[p]})` : ''}`);
     return remplacant.id;
   });
   t.remplacants = t.remplacants.filter((id) => {

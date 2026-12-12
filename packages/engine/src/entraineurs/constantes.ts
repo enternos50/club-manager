@@ -92,3 +92,6 @@ export function estCoupeNationale(comp: CompId): boolean {
 export function statsVides(): StatsEntraineurs {
   return { changements: 0, licenciements: 0, retraites: 0, nouveaux: 0, refus: 0, joursVacance: 0, pourvus: 0, reconversions: 0, adjoints: 0, inventes: 0, actualites: 0 };
 }
+
+/** Part des points de titres d'avant 2025 (vraie carrière du fichier) comptée dans le score de carrière. */
+export const POIDS_AVANT = 0.5;

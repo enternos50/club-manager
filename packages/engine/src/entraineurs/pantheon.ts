@@ -1,25 +1,55 @@
 /**
  * Distinctions de fin de saison, score de carrière, Panthéon des entraîneurs et compaction des retraités.
- * La carrière antérieure à la partie (`avant`) n'est jamais comptée.
+ * La carrière d'avant 2025 des vrais entraîneurs (`avant`, nouveau format) compte en partie : `POIDS_AVANT` des points de titres,
+ * et tous ses matchs pour la longévité. L'ancien format (valeurs fabriquées) n'est qu'affiché.
  */
 import { ajouterMessage } from '../boite';
 import { CHAMPIONNATS } from '../competitions/creation';
 import { libelleSaison } from '../dates';
 import { borner } from '../rng';
 import { actuEntraineur } from '../util';
-import type { ClubId, DistinctionEntraineur, EtatJeu, Entraineur } from '../types';
+import type { CarriereAvant, ClubId, DistinctionEntraineur, EtatJeu, Entraineur } from '../types';
 import { coachDuClub, comparerIds, entraineursTries, pctVictoires, rangFinal, type Attendus } from './carriere';
-import { D1, MAX_RETRAITES, estCoupeNationale, pointsTitre } from './constantes';
+import { D1, MAX_RETRAITES, POIDS_AVANT, estCoupeNationale, pointsTitre } from './constantes';
 
 export function nbExploits(e: Entraineur): number {
   return e.titres.filter((t) => t.exploit).length;
 }
 
+/** Carrière d'avant 2025 au nouveau format (celle du fichier des vrais entraîneurs), sinon null. */
+export function avantCompte(e: Entraineur): Required<CarriereAvant> | null {
+  const a = e.avant;
+  if (!a || a.championnats === undefined) return null;
+  return { matchs: a.matchs, titres: a.titres ?? 0, championnats: a.championnats, coupes: a.coupes ?? 0, ldc: a.ldc ?? 0, europe: a.europe ?? 0 };
+}
+
+/**
+ * Points d'avant 2025, déjà pondérés par `POIDS_AVANT` (0 pour l'ancien format) : titres comptés comme dans la partie,
+ * plus la distinction qui va avec en jeu (entraîneur de l'année pour un championnat, européen de l'année pour une
+ * Ligue des champions), absente du fichier.
+ */
+export function pointsAvant(e: Entraineur): number {
+  const a = avantCompte(e);
+  if (!a) return 0;
+  return POIDS_AVANT * (a.championnats * (pointsTitre('L1') + 3) + a.coupes * pointsTitre('CDF') + a.ldc * (pointsTitre('LDC') + 6) + a.europe * pointsTitre('LE'));
+}
+
+/** Matchs de carrière pour la longévité : ceux de la partie plus ceux d'avant 2025 (nouveau format). */
+export function matchsCarriere(e: Entraineur): number {
+  return e.carriere.j + (avantCompte(e)?.matchs ?? 0);
+}
+
+/** Part du score de carrière qui vient d'avant 2025 (titres pondérés et longévité ajoutée), 0 pour l'ancien format. */
+export function partDuPasse(e: Entraineur): number {
+  if (!avantCompte(e)) return 0;
+  return pointsAvant(e) + Math.min(20, matchsCarriere(e) / 50) - Math.min(20, e.carriere.j / 50);
+}
+
 /** Score de carrière (classement historique, Panthéon). */
 export function scoreCarriere(e: Entraineur): number {
-  let s = e.titres.reduce((t, x) => t + pointsTitre(x.comp), 0) + 8 * nbExploits(e);
+  let s = e.titres.reduce((t, x) => t + pointsTitre(x.comp), 0) + 8 * nbExploits(e) + pointsAvant(e);
   for (const d of e.distinctions) s += d.type === 'annee-europe' ? 6 : 3;
-  s += Math.min(20, e.carriere.j / 50);
+  s += Math.min(20, matchsCarriere(e) / 50);
   if (e.carriere.j >= 200) s += borner((pctVictoires(e.carriere) - 0.4) * 60, -6, 12);
   return Math.round(s * 10) / 10;
 }
@@ -32,7 +62,16 @@ export function saisonsDeCarriere(etat: EtatJeu, e: Entraineur): number {
 }
 
 /**
- * Seuils du Panthéon (très sélectif : 2 entrées après 15 saisons, 7 après 20 au test long) :
+ * Saisons comptées pour l'entrée d'un actif au Panthéon : celles de la partie, plus la moitié des saisons d'avant
+ * 2025 (vraie carrière du fichier, environ 40 matchs par saison).
+ */
+export function saisonsPourLePantheon(etat: EtatJeu, e: Entraineur): number {
+  return saisonsDeCarriere(etat, e) + Math.floor(POIDS_AVANT * (avantCompte(e)?.matchs ?? 0) / 40);
+}
+
+/**
+ * Seuils du Panthéon (très sélectif). Test long (graine long-20, vraie carrière d'avant 2025 comptée à 50 %) :
+ * voir test/long/simulation-20-saisons.test.ts.
  * - dominateur : score de carrière ≥ 130 (par exemple 8 titres de D1 et 2 Ligues des champions) ;
  * - petit club mené au sommet : score ≥ 80 avec au moins 3 exploits (titres majeurs avec un club modeste).
  */
@@ -43,7 +82,7 @@ export const PANTHEON_EXPLOITS = 3;
 /** Remplit les conditions d'entrée au Panthéon (sans tenir compte des 15 saisons exigées des actifs). */
 export function meriteLePantheon(e: Entraineur): boolean {
   const score = scoreCarriere(e);
-  return e.carriere.j >= 300 && (score >= PANTHEON_SCORE || (score >= PANTHEON_SCORE_EXPLOITS && nbExploits(e) >= PANTHEON_EXPLOITS));
+  return matchsCarriere(e) >= 300 && (score >= PANTHEON_SCORE || (score >= PANTHEON_SCORE_EXPLOITS && nbExploits(e) >= PANTHEON_EXPLOITS));
 }
 
 // ───────────────────────── Distinctions ─────────────────────────
@@ -128,7 +167,7 @@ export function distinctionsDeLaSaison(etat: EtatJeu, saison: number): { entrain
 
 /**
  * Fin de saison : entrées au Panthéon (définitives). Retraités : dès la retraite ; actifs (humains compris) :
- * seulement après 15 saisons de carrière.
+ * seulement après 15 saisons de carrière, dont la moitié des saisons d'avant 2025 (`saisonsPourLePantheon`).
  */
 export function verifierPantheon(etat: EtatJeu): Entraineur[] {
   if (!etat.entraineurs) return [];
@@ -136,7 +175,7 @@ export function verifierPantheon(etat: EtatJeu): Entraineur[] {
   const entres: Entraineur[] = [];
   for (const e of entraineursTries(etat)) {
     if (e.pantheon || !meriteLePantheon(e)) continue;
-    if (e.statut !== 'retraite' && saisonsDeCarriere(etat, e) < 15) continue;
+    if (e.statut !== 'retraite' && saisonsPourLePantheon(etat, e) < 15) continue;
     e.pantheon = { saison: etat.saison, score: scoreCarriere(e) };
     liste.push(e.id);
     entres.push(e);
@@ -158,7 +197,7 @@ export function compacterEntraineurs(etat: EtatJeu): number {
   let trop = retraites.length - MAX_RETRAITES;
   if (trop <= 0) return 0;
   const oubliables = retraites
-    .filter((e) => !e.titres.length && !e.distinctions.length && !e.pantheon && e.carriere.j < 300)
+    .filter((e) => !e.titres.length && !e.distinctions.length && !e.pantheon && matchsCarriere(e) < 300)
     .sort((a, b) => (a.retraite?.saison ?? 0) - (b.retraite?.saison ?? 0) || comparerIds(a.id, b.id));
   let n = 0;
   for (const e of oubliables) {

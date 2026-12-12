@@ -57,11 +57,12 @@ function Classement({ etat }: { etat: EtatJeu }) {
                   <td class="num">{pct(l.pctV)}</td>
                   <td class="num">{l.titres || '–'}</td>
                   <td class="num cache-etroit">{l.distinctions || '–'}</td>
-                  <td class="num"><strong>{Math.round(l.score)}</strong></td>
+                  <td class="num"><strong>{Math.round(l.score)}</strong>{l.passe && <sup class="muet ce-passe" title="Inclut une part de la carrière d'avant 2025">*</sup>}</td>
                 </tr></Fragment>
               ))}
             </tbody>
           </table>
+          {lignes.some((l) => l.passe) && <p class="muet petit-texte">* Score qui inclut une part de la vraie carrière d'avant 2025 (titres comptés à 50 %).</p>}
         </div>
       )}
     </Carte>
@@ -79,7 +80,7 @@ function Pantheon({ etat }: { etat: EtatJeu }) {
               <a href={`#/entraineur/${m.id}`}>
                 <small>Entré en {libelleSaison(m.saison)}{m.humain ? ' · humain' : ''}</small>
                 <strong>{m.nomComplet}</strong>
-                <small>{nationaliteFr(m.nationalite)} · {STATUT[m.statut]}</small>
+                <small>{nationaliteFr(m.nationalite)} · {STATUT[m.statut]}{m.passe ? ' · avec sa carrière d\'avant 2025' : ''}</small>
                 <span class="ce-chiffres"><span><b>{m.titres}</b> titres</span><span><b>{m.exploits}</b> exploits</span><span><b>{m.matchs}</b> M</span></span>
               </a>
             </li>

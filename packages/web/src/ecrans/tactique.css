@@ -16,6 +16,13 @@ button.tac-retour { display: none; }
 .tac-chiffres b { color: var(--texte); font-family: var(--titre); font-size: 1rem; }
 
 /* Terrain */
+.tac-ecart { flex: none; max-height: 9.5rem; overflow-y: auto; padding: .45rem .65rem; border-radius: 10px; border-left: 3px solid var(--orange); background: rgba(255, 255, 255, .05); font-size: .8rem; line-height: 1.4; }
+.tac-ecart header { display: flex; justify-content: space-between; align-items: center; }
+.tac-ecart header button { background: none; border: 0; padding: .2rem; min-height: 0; color: var(--muet); }
+.tac-ecart summary { cursor: pointer; font-weight: 600; }
+.tac-ecart p { margin: .2rem 0; }
+.tac-ecart ul { margin: .2rem 0 0; padding-left: 1.1rem; }
+.tac-ecart em { font-style: normal; color: var(--muet); }
 .tac-terrain {
   position: relative; width: 100%; height: clamp(460px, 135vw, 640px); border-radius: 12px; overflow: hidden;
   background: repeating-linear-gradient(180deg, #2f7d3c 0 10%, #38904a 10% 20%);

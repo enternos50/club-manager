@@ -9,7 +9,7 @@ export { cotesChampionnat } from './simulation/cotes';
 export { messagesPour, messagesADecider, nbNonLus, CATEGORIES_BOITE } from './boite';
 export { actualitesPour, fichePour, offresPour } from './vues';
 export { estimation, projection } from './joueurs/recrutement';
-export { compoAuto, forceEquipe, forceReference, lignesDesTitulaires, noteEffective, ordonnerOnze } from './club/compo';
+export { compoAuto, forceEquipe, forceReference, lignesDesTitulaires, noteEffective, ordonnerOnze, aisance, feuilleDuMatch, LIBELLE_POSTE_COMPO, placesDuOnze, postesFormation, rangerOnze, type Aisance, type PlaceOnze, type PosteCompo } from './club/compo';
 export { cotes, instantEvenement, instantMatch, lambdas, libelleInstant, libelleMinute, simulerMatch } from './match/simulation';
 export { CHAMPIONNATS, COUPES_NATIONALES, COUPES_EUROPE } from './competitions/creation';
 export { formaterDate, libelleSaison, mercatoOuvert, dateDe, jourDe } from './dates';
@@ -51,4 +51,4 @@ export {
 export { scoreCarriere, distinctionsDeLaSaison, nbExploits } from './entraineurs/pantheon';
 export { coachDuClub, pctVictoires } from './entraineurs/carriere';
 export { bonusEntraineur, facteurProgression, BONUS_VACANT, PROGRESSION_VACANT } from './entraineurs/influence';
-export { validerReels, type EntraineurReel } from './entraineurs/generation';
+export { validerReels, completerAvantReels, type EntraineurReel, type AvantReel } from './entraineurs/generation';

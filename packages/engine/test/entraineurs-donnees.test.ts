@@ -157,3 +157,43 @@ describe('entraîneurs : migration d’une ancienne sauvegarde', () => {
     expect(JSON.stringify(c.entraineurs)).toBe(JSON.stringify(etat.entraineurs));
   });
 });
+
+describe('entraîneurs : carrière d’avant 2025 (champ « avant » du fichier)', () => {
+  const factice = [
+    { club: 'aj-auxerre', nom: 'Jean Essai', nationalite: 'France', naissance: 1965, stature: 4, avant: { matchs: 900, championnats: 3, coupes: 2, ldc: 1, europe: 0 } },
+    { club: 'fc-lorient', nom: 'Paul Incomplet', nationalite: 'France', naissance: 1970, stature: 3, avant: { matchs: 400, championnats: 1 } },
+    { club: 'fc-metz', nom: 'Luc Negatif', nationalite: 'France', naissance: 1970, stature: 2, avant: { matchs: -5, championnats: 0, coupes: 0, ldc: 0, europe: 0 } },
+    { club: 'fc-nantes', nom: 'Marc Sans', nationalite: 'France', naissance: 1975, stature: 2 },
+  ] as unknown as EntraineurReel[];
+
+  it('validé, chargé à la création ; incomplet ou invalide : ignoré (l’entrée reste valable, ancien format estimé)', () => {
+    const etat = creerPartie(base2025(), { graine: 'avant', mode: 'spectateur' }, factice);
+    expect(validerReels(etat, factice)).toHaveLength(4);
+    const e = (club: string) => etat.entraineurs![`r-${club}`];
+    expect(e('aj-auxerre').avant).toEqual({ matchs: 900, championnats: 3, coupes: 2, ldc: 1, europe: 0, titres: 6 });
+    for (const c of ['fc-lorient', 'fc-metz', 'fc-nantes']) {
+      expect(e(c).avant?.championnats, c).toBeUndefined();
+      expect(typeof e(c).avant?.matchs).toBe('number');
+    }
+  });
+
+  it('partie existante : la carrière du fichier est reprise à la mise à jour (une seule fois), les autres fiches ne bougent pas', () => {
+    const sansAvant = factice.map(({ avant, ...x }) => { void avant; return x; }) as EntraineurReel[];
+    const etat = creerPartie(base2025(), { graine: 'avant', mode: 'spectateur' }, sansAvant);
+    for (let i = 0; i < 3; i++) avancerJour(etat);
+    const ancien = cloner(etat.entraineurs!['r-aj-auxerre'].avant);
+    expect(ancien?.championnats).toBeUndefined();
+    const avantMaj = cloner(etat);
+    mettreAJourPartie(etat, factice);
+    expect(etat.entraineurs!['r-aj-auxerre'].avant).toEqual({ matchs: 900, championnats: 3, coupes: 2, ldc: 1, europe: 0, titres: 6 });
+    expect(etat.entraineurs!['r-fc-nantes'].avant).toEqual(avantMaj.entraineurs!['r-fc-nantes'].avant);
+    // idempotent
+    const une = serialiser(etat);
+    mettreAJourPartie(etat, factice);
+    expect(serialiser(etat)).toBe(une);
+    // ancienne sauvegarde au format { matchs, titres } : relue sans erreur
+    const copie = deserialiser(serialiser(avantMaj));
+    mettreAJourPartie(copie);
+    expect(copie.entraineurs!['r-aj-auxerre'].avant).toEqual(ancien);
+  });
+});

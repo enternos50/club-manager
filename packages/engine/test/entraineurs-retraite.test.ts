@@ -7,7 +7,8 @@ import { bilanVide, entraineursIAActifs, quitterClub, recordsVides, retraitesEnt
 import { MAX_RETRAITES, PART_LIBRES } from '../src/entraineurs/constantes';
 import { nouvellesGenerations, probaReconversion, reconversionsJoueurs } from '../src/entraineurs/generation';
 import { candidatsPour, marcheEntraineurs } from '../src/entraineurs/marche';
-import { compacterEntraineurs, scoreCarriere, verifierPantheon } from '../src/entraineurs/pantheon';
+import { PANTHEON_SCORE, compacterEntraineurs, partDuPasse, saisonsPourLePantheon, scoreCarriere, verifierPantheon } from '../src/entraineurs/pantheon';
+import { classementHistorique, ficheEntraineur, pantheon as pantheonVue } from '../src/index';
 import { rng } from '../src/rng';
 import { cloner, nouvellePartie } from './aide';
 
@@ -50,6 +51,8 @@ describe('retraites des entraîneurs', () => {
     const r = rng('test', 1);
     for (const c of Object.values(etat.clubs)) expect(candidatsPour(etat, c, Object.values(etat.entraineurs!), 'intersaison', undefined, r).some((x) => x.id === e.id)).toBe(false);
     marcheEntraineurs(etat, 'intersaison');
+    // les candidats peuvent tous refuser au carrousel : le recrutement hebdomadaire prend le relais
+    for (let k = 0; k < 6 && !club.entraineur; k++) { etat.jour += 7; marcheEntraineurs(etat, 'hebdo'); }
     expect(club.entraineur).toBeTruthy();
     expect(club.entraineur).not.toBe(e.id);
     expect(etat.entraineurs![e.id]).toBe(e);
@@ -176,9 +179,59 @@ describe('Panthéon', () => {
     expect(legende.pantheon).toMatchObject({ saison: etat.saison });
     // définitif et sans doublon
     expect(verifierPantheon(etat)).toHaveLength(0);
-    // la carrière antérieure à la partie ne compte jamais
+    // ancien format de la carrière antérieure (valeurs estimées) : accepté, jamais compté
     const avant = synthetique(etat, { j: 100, v: 50, avant: { matchs: 2000, titres: 30 } });
     expect(scoreCarriere(avant)).toBeLessThan(10);
+    expect(partDuPasse(avant)).toBe(0);
+    expect(verifierPantheon(etat)).toHaveLength(0);
+  });
+
+  it('vraie carrière d’avant 2025 : une très grande entre à sa retraite, une moyenne non, un inventé peut toujours entrer', () => {
+    const etat = cloner(base);
+    // carrière à la Guardiola, retraité après trois saisons sans titre dans la partie
+    const legendeReelle = synthetique(etat, {
+      j: 120, v: 70, reel: true, origine: 'reel', avant: { matchs: 1050, championnats: 12, coupes: 6, ldc: 3, europe: 0, titres: 21 },
+    });
+    legendeReelle.periodes[0].saisonDebut = etat.saison - 2;
+    // grande carrière (à la Mourinho) : il lui faut encore quelques titres dans la partie
+    const tresGrande = synthetique(etat, { j: 120, v: 70, reel: true, origine: 'reel', avant: { matchs: 1150, championnats: 8, coupes: 4, ldc: 2, europe: 3 } });
+    const tresGrandeTitree = synthetique(etat, {
+      j: 150, v: 90, reel: true, origine: 'reel', avant: { matchs: 1150, championnats: 8, coupes: 4, ldc: 2, europe: 3 }, titres: [...titres('SA', 1), ...titres('CI', 2)],
+      distinctions: [{ saison: 2010, type: 'annee-championnat' as const, comp: 'SA', club: 'fc-lorient' }],
+    });
+    // vrai entraîneur moyen : longue carrière, un championnat et deux coupes
+    const moyen = synthetique(etat, { j: 200, v: 80, reel: true, origine: 'reel', avant: { matchs: 700, championnats: 1, coupes: 2, ldc: 0, europe: 0 } });
+    // inventé sans passé, grande carrière dans la partie
+    const invente = synthetique(etat, { j: 700, v: 380, titres: [...titres('L1', 8), ...titres('LDC', 2)], origine: 'nouveau' });
+    // actif : la moitié des saisons d'avant 2025 (≈ 40 matchs chacune) compte pour les 15 saisons exigées
+    const actifReel = synthetique(etat, {
+      j: 120, v: 70, reel: true, origine: 'reel', statut: 'poste', retraite: undefined, avant: { matchs: 1050, championnats: 12, coupes: 6, ldc: 3, europe: 0 },
+    });
+    actifReel.periodes[0].saisonDebut = etat.saison - 2; // 3 saisons + 13 d'avant 2025
+    const actifRecent = synthetique(etat, {
+      j: 120, v: 70, reel: true, origine: 'reel', statut: 'poste', retraite: undefined, avant: { matchs: 400, championnats: 12, coupes: 6, ldc: 3, europe: 0 },
+    });
+    actifRecent.periodes[0].saisonDebut = etat.saison - 2; // 3 saisons + 5 d'avant 2025
+    expect(saisonsPourLePantheon(etat, actifReel)).toBe(16);
+    expect(saisonsPourLePantheon(etat, actifRecent)).toBe(8);
+    expect(partDuPasse(legendeReelle)).toBeGreaterThan(100);
+    expect(scoreCarriere(legendeReelle)).toBeGreaterThanOrEqual(PANTHEON_SCORE);
+    expect(scoreCarriere(tresGrande)).toBeGreaterThan(100);
+    expect(scoreCarriere(tresGrande)).toBeLessThan(PANTHEON_SCORE);
+    expect(scoreCarriere(moyen)).toBeLessThan(50);
+    const entres = verifierPantheon(etat).map((e) => e.id);
+    expect(entres).toContain(legendeReelle.id);
+    expect(entres).toContain(tresGrandeTitree.id);
+    expect(entres).toContain(invente.id);
+    expect(entres).not.toContain(tresGrande.id);
+    expect(entres).not.toContain(moyen.id);
+    expect(entres).toContain(actifReel.id);
+    expect(entres).not.toContain(actifRecent.id);
+    // la part du passé se voit dans les vues
+    expect(classementHistorique(etat, { limite: 1000 }).find((l) => l.id === legendeReelle.id)?.passe).toBe(true);
+    expect(classementHistorique(etat, { limite: 1000 }).find((l) => l.id === invente.id)?.passe).toBe(false);
+    expect(pantheonVue(etat).find((m) => m.id === legendeReelle.id)?.passe).toBe(true);
+    expect(ficheEntraineur(etat, legendeReelle.id)!.scorePasse).toBeGreaterThan(100);
   });
 
   it('le manager humain est éligible aux mêmes conditions (15 saisons pour un actif)', () => {
