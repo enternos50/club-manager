@@ -12,7 +12,8 @@ import baseUrl from '../../../../data/base-2025-26.json?url';
 import entraineursReels from '../../../../data/entraineurs-2025-26.json';
 import { compresser, decompresser, enregistrer, garderAvantMatch, lireAvantMatch } from './sauvegarde';
 
-export const MOI = 'moi';
+/** Identifiant du manager joué sur cet appareil : « moi » en solo, « j1 » à « j4 » en ligne. */
+export let MOI = 'moi';
 export const CLE_PARTIE_OUVERTE = 'cm-partie-ouverte';
 
 let etat: EtatJeu | null = null;
@@ -95,7 +96,36 @@ export function ouvrir(id: string, e: EtatJeu): void {
   notifier();
 }
 
+// ───────────────────────── Partie en ligne (voir enligne.ts) ─────────────────────────
+
+/** Liaison avec le serveur ; null en solo. `envoyer` renvoie false si la connexion est coupée. */
+export interface Reseau { envoyer(cmd: Commande): boolean; quitter(): void }
+let reseau: Reseau | null = null;
+
+export function brancherReseau(r: Reseau, moi: string): void {
+  reseau = r;
+  MOI = moi;
+}
+
+/** Partie envoyée par le serveur : elle remplace la nôtre. */
+export function recevoirEtat(id: string, e: EtatJeu): void {
+  etat = e;
+  partieId = id;
+  direct = null;
+  notifier();
+}
+
+/** Commande d'un autre joueur, validée par le serveur. */
+export function appliquerDistante(de: string, cmd: Commande): void {
+  if (!etat) return;
+  appliquerCommande(etat, de, cmd);
+  notifier();
+}
+
 export function fermer(): void {
+  reseau?.quitter();
+  reseau = null;
+  MOI = 'moi';
   etat = null;
   partieId = null;
   direct = null;
@@ -109,7 +139,7 @@ let minuterie: ReturnType<typeof setTimeout> | null = null;
 let sauvegardeEnCours: Promise<void> | null = null;
 
 export async function sauvegarderMaintenant(): Promise<void> {
-  if (!etat || !partieId) return;
+  if (!etat || !partieId || reseau) return; // en ligne, c'est le serveur qui garde la partie
   if (minuterie) { clearTimeout(minuterie); minuterie = null; }
   await sauvegardeEnCours;
   sauvegardeEnCours = enregistrer(partieId, etat, MOI).catch((e) => {
@@ -127,6 +157,8 @@ function sauvegarderBientot(): void {
 
 export function commande(cmd: Commande, silencieux = false): ResultatCommande {
   const res = appliquerCommande(partie(), MOI, cmd);
+  // appliquée tout de suite ici, puis confirmée (ou corrigée) par le serveur
+  if (res.ok && reseau && !reseau.envoyer(cmd)) afficherMessage('Connexion perdue : cette action sera annulée.', 'erreur');
   // après notre match : à refaire si le match est rejoué avec un changement en direct
   if (res.ok && direct) { direct.commandes.push(cmd); void conserverAvantMatch(); }
   if (!silencieux) afficherMessage(res.message, res.ok ? 'ok' : 'erreur');

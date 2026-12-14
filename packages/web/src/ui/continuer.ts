@@ -3,6 +3,8 @@ import { messagesPour } from '@club-manager/engine';
 import { afficherMessage, continuer, idPartie, MOI, partie, rafraichir } from '../jeu/session';
 import { aller } from './routeur';
 import { matchEnDirect, signalerDirect } from './direct-en-cours';
+import { declarerPret, enLigne } from '../jeu/enligne';
+import { prochainMatch, type ResumeAvance } from '@club-manager/engine';
 
 /** Messages déjà là avant le premier « Continuer » dont on n'a pas encore montré les nouveautés. */
 let repere: { partie: string | null; avant: Set<string> } | null = null;
@@ -25,6 +27,8 @@ export async function lancerContinuer(ecranActuel: string, dureeMax?: number, jo
   // un match en direct n'est pas fini : on y retourne au lieu d'avancer la saison
   const live = matchEnDirect();
   if (live) { aller(`match/${live}?direct=1`); return; }
+  // à plusieurs, le temps avance quand tout le monde est prêt
+  if (enLigne()) { declarerPret(true); return; }
   const avant = dejaConnus() ?? new Set(messagesPour(partie(), MOI).map((m) => m.id));
   const res = await continuer(dureeMax, jouer || ecranActuel === 'avant-match');
   // match en direct : on change de page d'abord, la fenêtre attendra qu'on en sorte
@@ -39,4 +43,20 @@ export async function lancerContinuer(ecranActuel: string, dureeMax?: number, jo
     if (ecranActuel !== 'tableau') aller('tableau');
     rafraichir();
   }
+}
+
+/** En ligne : le serveur a avancé la partie. `connus` : nos messages d'avant l'avancée. */
+export function apresAvance(resume: ResumeAvance, connus: Set<string>): void {
+  const e = partie();
+  const club = e.managers[MOI].club;
+  const match = resume.matchs.find((id) => e.matchs[id]?.dom === club || e.matchs[id]?.ext === club);
+  repere = { partie: idPartie(), avant: dejaConnus() ?? connus };
+  if (match) { signalerDirect(match, true); aller(`match/${match}?direct=1`); }
+  else if (resume.finSaison) aller('fin-saison');
+  else {
+    afficherMessage(resume.raison, 'info');
+    if (club && (prochainMatch(e, club)?.jour ?? Infinity) <= e.jour) aller('avant-match');
+    else if (location.hash.startsWith('#/avant-match')) aller('tableau');
+  }
+  rafraichir();
 }

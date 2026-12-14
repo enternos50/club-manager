@@ -47,3 +47,11 @@ div.apm-carte { flex-wrap: wrap; }
 /* carte d'offre accompagnée du bouton « fiche du club » (bouton dans un bouton interdit) */
 .apm-avec-club { display: flex; gap: .4rem; align-items: stretch; min-width: 0; }
 .apm-avec-club > .apm-carte { flex: 1; min-width: 0; }
+
+/* Partie en ligne : qui est prêt */
+.liste-prets { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem; list-style: none; margin: 0; padding: 0; font-size: .78rem; }
+.liste-prets li { display: inline-flex; align-items: center; gap: .2rem; padding: .15rem .45rem; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .18); color: var(--muet); white-space: nowrap; }
+.liste-prets li.pret { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); font-weight: 700; }
+.liste-prets li.absent { border-style: dashed; }
+.liste-prets li.code { border: 0; }
+@media (max-width: 860px) { .avancer .liste-prets { flex: 1; justify-content: flex-start; } }

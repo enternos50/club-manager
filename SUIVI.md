@@ -401,3 +401,17 @@ et explication dans Club > Finances. 308 tests OK.
   `onTaskUpdate` connue, code de sortie 1), build OK.
 - Ensuite : étape « mode en ligne » (à cadrer avec l'utilisateur).
 - Question ouverte : minimum d’un an de salaire pour la prime d’un vétéran libre.
+
+## Mode en ligne, première version (2026-12-14, publié)
+- [x] Prime d'un joueur libre de renom de 32 ans et plus : au moins un an du salaire demandé (`ageVeteran`).
+- [x] Choix validés : serveur, avance quand tous sont prêts, 2 à 4 en même temps, **rien de payant**.
+- [x] `packages/serveur` (`npm run serveur`, port 8080) : sert le jeu + WebSocket, parties dans `saves/en-ligne/`.
+  `engine/src/enligne.ts` (protocole, `avancerEnLigne`), `web/src/jeu/enligne.ts`, `ecrans/en-ligne.tsx`, `ui/pret.tsx`.
+  Commandes renvoyées à tous, partie entière après chaque avancée ; reconnexion automatique.
+- Limites : pas de « Créer mon club » ni de changements pendant le match en direct en ligne ; la partie reçue contient
+  aussi les messages des autres joueurs (non affichés) ; l'avancée s'arrête dès qu'une de ses offres se termine.
+- [ ] Accès à distance : tunnel cloudflared sur le PC (README). Plus tard si voulu : hébergeur gratuit, avec copie
+  de sauvegarde chez l'hôte (les fichiers d'un hébergeur gratuit peuvent être effacés).
+- [x] Reprise à distance : code + même nom redonne la place (l’adresse du tunnel change à chaque lancement).
+- [x] Qui est prêt : liste des joueurs (prêt / en attente / absent) sous la barre du haut et annonce « X est prêt ».
+- [x] Où en sont les autres : activité à côté du nom (page consultée, « match · 63′ », « match fini »).

@@ -1,6 +1,6 @@
 /** Garde-fous du mercato et des finances d'un manager humain. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { demandeProlongation, reponseProlongation } from '../src/marche/negociation';
+import { demandeProlongation, reponseProlongation, salaireDemande } from '../src/marche/negociation';
 import { plancherOption, primeAttendue } from '../src/marche/gardes';
 import { discuter } from '../src/marche/direct';
 import { conclure, deposerOffre, finDesContrats, finDesPrets, passerAuJoueur, type ParamsOffre } from '../src/marche/offres';
@@ -113,10 +113,19 @@ describe('joueur libre de renom', () => {
     return j;
   };
 
+  it('un vétéran attend au moins un an de salaire, un jeune une part de sa valeur', () => {
+    const { etat, club } = partie(300e6, 500e6);
+    const j = libre(etat);
+    Object.assign(j, { age: 36, valeur: 1e6 });
+    expect(primeAttendue(etat, j, club)).toBeGreaterThanOrEqual(salaireDemande(etat, j, club));
+    j.age = 25;
+    expect(primeAttendue(etat, j, club)).toBeLessThan(salaireDemande(etat, j, club));
+  });
+
   it('sans prime, pas de signature ; avec la prime, il réfléchit plusieurs jours face à un concurrent', () => {
     const { etat, club } = partie(300e6, 500e6);
     const j = libre(etat);
-    const prime = primeAttendue(j);
+    const prime = primeAttendue(etat, j, club);
     expect(prime).toBeGreaterThan(0);
     const salaire = 30e6;
     const demande = deposerOffre(etat, club.id, { joueur: j.id, type: 'libre', montant: 0, salaire: 1e5, duree: 3, tempsDeJeu: 'titulaire' }) as Offre;

@@ -555,9 +555,9 @@ function CommandesJoueur(props: PropsCommandes) {
             max={Math.max(demande * 3, (o?.contreSalaire ?? 0) * 1.3, 2e5)} reference={['Estimation', demande]} unite="/an" />
           <Segments label="Durée du contrat" valeur={duree} changer={setDuree} choix={DUREES} />
           <ReglageMontant label="Prime à la signature" valeur={prime} changer={setPrime}
-            max={Math.max(demande * 3, 5e5, primeAttendue(j) * 2)} pas={Math.max(10_000, arrondi(demande * 0.1), arrondi(primeAttendue(j) * 0.1))}
-            reference={primeAttendue(j) ? ['Attendue', primeAttendue(j)] : ['Aucune', 0]} />
-          {primeAttendue(j) > 0 && <p class="muet petit-texte">Joueur libre très demandé : il attend une prime d'environ {montant(primeAttendue(j))} (ou autant en salaire sur la durée), et il prendra quelques jours pour choisir.</p>}
+            max={Math.max(demande * 3, 5e5, primeAttendue(etat, j, club) * 2)} pas={Math.max(10_000, arrondi(demande * 0.1), arrondi(primeAttendue(etat, j, club) * 0.1))}
+            reference={primeAttendue(etat, j, club) ? ['Attendue', primeAttendue(etat, j, club)] : ['Aucune', 0]} />
+          {primeAttendue(etat, j, club) > 0 && <p class="muet petit-texte">Joueur libre très demandé : il attend une prime d'environ {montant(primeAttendue(etat, j, club))} (ou autant en salaire sur la durée), et il prendra quelques jours pour choisir.</p>}
         </>
       )}
       <BandeauBudget etat={etat} clubId={clubId} sauf={o?.id} apres={{ transferts: b.transferts - indemnite - (pret ? 0 : prime), salaires: b.salaires - charge }} />

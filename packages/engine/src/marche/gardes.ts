@@ -119,9 +119,12 @@ export function libreDeRenom(j: Joueur): boolean {
   return !j.clubId && j.note >= MERCATO_GARDES.noteRenom;
 }
 
-export function primeAttendue(j: Joueur): number {
+/** Prime attendue : une part de la valeur ; un vétéran, qui vaut peu, veut au moins un an de salaire. */
+export function primeAttendue(etat: EtatJeu, j: Joueur, club: Club): number {
   if (!libreDeRenom(j)) return 0;
-  return arrondiMarche(j.valeur * (j.note >= MERCATO_GARDES.noteStar ? MERCATO_GARDES.primeStar : MERCATO_GARDES.primeRenom));
+  const part = arrondiMarche(j.valeur * (j.note >= MERCATO_GARDES.noteStar ? MERCATO_GARDES.primeStar : MERCATO_GARDES.primeRenom));
+  if (j.age < MERCATO_GARDES.ageVeteran) return part;
+  return Math.max(part, Math.ceil(salaireDemande(etat, j, club) / 1e4) * 1e4);
 }
 
 /** Ce qui manque pour contenter un joueur libre de renom : la prime, ou autant en salaire majoré sur le contrat. */
@@ -129,7 +132,7 @@ export function primeManquante(etat: EtatJeu, o: Pick<Offre, 'joueur' | 'acheteu
   const j = etat.joueurs[o.joueur];
   const club = etat.clubs[o.acheteur];
   if (!club.manager) return 0;
-  const attendue = primeAttendue(j);
+  const attendue = primeAttendue(etat, j, club);
   if (!attendue) return 0;
   const offert = (o.primeSignature ?? 0) + Math.max(0, o.salaire - salaireDemande(etat, j, club)) * o.duree;
   return offert >= attendue ? 0 : attendue - offert;
@@ -138,6 +141,6 @@ export function primeManquante(etat: EtatJeu, o: Pick<Offre, 'joueur' | 'acheteu
 /** Salaire annuel qui remplace la prime manquante (arrondi au-dessus). */
 export function salaireSansPrime(etat: EtatJeu, o: Pick<Offre, 'joueur' | 'acheteur' | 'primeSignature' | 'duree'>): number {
   const j = etat.joueurs[o.joueur];
-  const reste = Math.max(0, primeAttendue(j) - (o.primeSignature ?? 0));
+  const reste = Math.max(0, primeAttendue(etat, j, etat.clubs[o.acheteur]) - (o.primeSignature ?? 0));
   return Math.ceil((salaireDemande(etat, j, etat.clubs[o.acheteur]) + reste / o.duree) / 1e4) * 1e4;
 }

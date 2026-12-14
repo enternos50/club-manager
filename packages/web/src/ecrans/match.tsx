@@ -12,6 +12,7 @@ import { Relecture } from '../match2d/Relecture';
 import { scenarioDe, statsEquipes } from '../match2d/scenario';
 import { ResultatFinale } from '../ui/finale';
 import { matchEnDirect, useSuiviDirect } from '../ui/direct-en-cours';
+import { declarerActivite } from '../jeu/enligne';
 
 export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
   const { etat } = useJeu();
@@ -23,6 +24,10 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
 
   useEffect(() => { setMinute(direct ? 0 : 999); }, [id, direct]);
   useSuiviDirect(id, direct, !!m?.joue && minute <= finale);
+  // en ligne : les autres voient où on en est
+  useEffect(() => {
+    declarerActivite(!direct ? 'revoit un match' : minute <= finale ? `match · ${Math.min(minute, 120)}′` : 'match fini');
+  }, [direct, minute]);
 
   if (!m) return <Vide>Match introuvable (les matchs des saisons passées ne sont pas conservés).</Vide>;
   const dom = e.clubs[m.dom], ext = e.clubs[m.ext];

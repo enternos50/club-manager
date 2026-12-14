@@ -30,6 +30,15 @@
         "--strictPort"
       ],
       "port": 4173
+    },
+    {
+      "name": "en-ligne",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "serveur"
+      ],
+      "port": 8080
     }
   ]
 }

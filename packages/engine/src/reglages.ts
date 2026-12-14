@@ -160,6 +160,8 @@ export const MERCATO_GARDES = {
   noteStar: 80,
   primeRenom: 0.1,
   primeStar: 0.2,
+  /** à partir de cet âge, la prime ne descend pas sous un an de salaire */
+  ageVeteran: 32,
 };
 
 export const EFFECTIF = { min: 20, max: 30, cibleIA: 25, minParLigne: { G: 2, D: 6, M: 5, A: 4 } as Record<Ligne, number> };

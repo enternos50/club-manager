@@ -11,7 +11,7 @@ Solo, multijoueur en ligne entre amis, mode « Créer mon club » et mode specta
 |---|---|---|
 | 1 | Moteur de jeu solo complet + tests + simulation 20 saisons | ✅ terminé |
 | 2 | Interface web solo (PC et mobile, installable, hors connexion) | ✅ terminé |
-| 3 | Serveur multijoueur (Node + `ws`), sauvegardes JSON | à faire |
+| 3 | Serveur multijoueur (Node + `ws`), sauvegardes JSON | ✅ première version |
 | 4 | Scripts de lancement, tunnel Cloudflare, dépôt GitHub privé, Render | à faire |
 
 ## Prérequis
@@ -34,6 +34,20 @@ npm run jouer:reseau
 Pareil, mais accessible depuis un téléphone sur le même Wi-Fi (adresse « Network » affichée dans le terminal).
 Sur téléphone, l'installation sur l'écran d'accueil et le jeu hors connexion demandent une adresse en HTTPS :
 ce sera le cas une fois le jeu mis en ligne (étape 4).
+
+```powershell
+npm run serveur
+```
+Jeu en ligne à 2 à 4 : construit le jeu et lance le serveur (http://localhost:8080). Bouton « Jouer en ligne » :
+un joueur crée la partie, les autres entrent son code. Le temps avance quand tous ont cliqué « Prêt » (l'hôte peut forcer).
+Les parties sont gardées dans `saves/en-ligne/` ; on les reprend
+avec le même code et le même nom (utile quand l'adresse du tunnel change). Pour jouer à distance, gratuitement et sans compte, avec
+[cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) dans un second terminal,
+puis donner l'adresse `https://….trycloudflare.com` affichée :
+
+```powershell
+cloudflared tunnel --url http://localhost:8080
+```
 
 ```powershell
 npm run web

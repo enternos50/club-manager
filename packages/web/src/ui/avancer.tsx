@@ -3,6 +3,8 @@ import { FastForward, Hourglass, Play } from 'lucide-preact';
 import { finMercato, prochainMatch } from '@club-manager/engine';
 import { MOI, useJeu } from '../jeu/session';
 import { lancerContinuer } from './continuer';
+import { enLigne } from '../jeu/enligne';
+import { BoutonPret } from './pret';
 
 function restant(jour: number): string {
   const n = (finMercato(jour) ?? jour) - jour;
@@ -34,6 +36,7 @@ export function AvancerBureau({ ecran, match }: { ecran: string; match?: number 
   const { etat, occupe } = useJeu();
   const e = etat!;
   const dans = match === undefined ? null : match - e.jour;
+  if (enLigne()) return <div class="avancer-bureau"><BoutonPret /><p>{restant(e.jour)}</p></div>;
   return (
     <div class="avancer-bureau">
       {occupe ? <button class="jaune gros" disabled><Hourglass size={18} class="ic" /> Simulation…</button>

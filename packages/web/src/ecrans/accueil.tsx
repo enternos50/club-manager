@@ -15,6 +15,10 @@ export function Accueil() {
   // Partie dont on demande la suppression (confirmation dans la page, pas de fenêtre du navigateur).
   const [aSupprimer, setASupprimer] = useState<string | null>(null);
 
+  // le jeu en ligne n'est proposé que s'il est servi par le serveur de jeu
+  const [serveur, setServeur] = useState(false);
+  useEffect(() => { fetch('/api/en-ligne').then((r) => r.json()).then((x) => setServeur(x.enLigne === true)).catch(() => {}); }, []);
+
   const rafraichir = () => listerParties().then(setParties).catch(() => setParties([]));
   useEffect(() => {
     // Page rechargée en pleine partie : on rouvre la partie là où on était.
@@ -85,6 +89,7 @@ export function Accueil() {
       )}
 
       <button class="principal-bouton" onClick={() => aller('nouvelle')}>Nouvelle partie</button>
+      {serveur && <button class="principal-bouton" onClick={() => aller('enligne')}>Jouer en ligne</button>}
 
       <section class="carte">
         <header><h3>Parties sauvegardées</h3></header>

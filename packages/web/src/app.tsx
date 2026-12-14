@@ -8,6 +8,9 @@ import { Ecusson, montant, nomCompetition } from './ui/commun';
 import { aller, lien, retour, useRoute } from './ui/routeur';
 import { dejaConnus, lancerContinuer, nouveautesVues } from './ui/continuer';
 import { AvancerBarre } from './ui/avancer';
+import { BoutonPret } from './ui/pret';
+import { declarerActivite, enLigne } from './jeu/enligne';
+import { EcranEnLigne } from './ecrans/en-ligne';
 import { Tutoriel, tutorielVu } from './ui/tutoriel';
 import { Accueil } from './ecrans/accueil';
 import { NouvellePartie } from './ecrans/nouvelle-partie';
@@ -54,7 +57,7 @@ export function App() {
   const route = useRoute();
   return (
     <>
-      {!etat ? (route.ecran === 'nouvelle' ? <NouvellePartie /> : <Accueil />) : <Coque />}
+      {!etat ? (route.ecran === 'nouvelle' ? <NouvellePartie /> : route.ecran === 'enligne' ? <EcranEnLigne /> : <Accueil />) : <Coque />}
       <div class="messages" aria-live="polite">
         {messages.map((m) => <div key={m.id} class={`message ${m.type}`}>{m.texte}</div>)}
       </div>
@@ -87,6 +90,18 @@ function Coque() {
     obs.observe(el);
     return () => obs.disconnect();
   }, []);
+
+  // en ligne : les autres voient sur quelle page on est (le match se signale lui-même, avec la minute)
+  useEffect(() => {
+    const page = route.ecran || 'tableau';
+    if (page === 'match') return;
+    const libelles: Record<string, string> = {
+      tableau: 'au bureau', 'avant-match': 'avant-match', tactique: 'tactique', entrainement: 'entraînement', mercato: 'mercato',
+      boite: 'messages', effectif: 'effectif', joueur: 'effectif', classements: 'classements', calendrier: 'calendrier', monclub: 'club',
+      'fin-saison': 'bilan de saison', 'ballon-dor': "Ballon d'Or",
+    };
+    declarerActivite(live ? 'match en pause' : libelles[page] ?? 'consulte le jeu');
+  }, [route.ecran, live]);
 
   const onContinuer = () => lancerContinuer(route.ecran || 'tableau');
 
@@ -164,7 +179,7 @@ function Coque() {
         {/* match en direct pas fini : on ne peut pas avancer le temps, seulement y revenir */}
         {live ? (enDirect && route.params[0] === live ? null : (
           <button class="continuer" onClick={onContinuer}>Reprendre le match <Play size={14} class="ic" fill="currentColor" /></button>
-        )) : mercato ? <AvancerBarre ecran={ecran} /> : (
+        )) : enLigne() ? <BoutonPret /> : mercato ? <AvancerBarre ecran={ecran} /> : (
           <button class="continuer" onClick={onContinuer} disabled={occupe}>
             {occupe ? <span class="roue" /> : null}{occupe ? 'Simulation…' : <>{jourDeMatch ? (ecran === 'avant-match' ? 'Lancer le match' : 'Préparer le match') : 'Continuer'} <Play size={14} class="ic" fill="currentColor" /></>}
           </button>

@@ -56,3 +56,4 @@ export { scoreCarriere, distinctionsDeLaSaison, nbExploits } from './entraineurs
 export { coachDuClub, pctVictoires } from './entraineurs/carriere';
 export { bonusEntraineur, facteurProgression, BONUS_VACANT, PROGRESSION_VACANT } from './entraineurs/influence';
 export { validerReels, completerAvantReels, type EntraineurReel, type AvantReel } from './entraineurs/generation';
+export { avancerEnLigne, jourDeMatchHumain, JOUEURS_EN_LIGNE_MAX, type OptionsEnLigne, type JoueurEnLigne, type SalonEnLigne, type ResumeAvance, type MessageClient, type MessageServeur } from './enligne';
