@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { Ambulance, Coins, FilePen, MessagesSquare, PenLine, Search, Send, Star, Undo2, X } from 'lucide-preact';
 import {
-  bilanPretJeune, estimation, etatScouting, LIBELLE_ROLE, mercatoOuvert, nationaliteFr, offreActive, statsDeLaSaison,
+  bilanPretJeune, estimation, etatScouting, LIBELLE_ROLE, libelleSaison, mercatoOuvert, nationaliteFr, offreActive, placesBallonDor, statsDeLaSaison,
   type Joueur,
 } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
@@ -10,6 +10,8 @@ import { Negociation, Prolongation } from '../ui/negociation';
 import { iconesStatut } from '../ui/table-joueurs';
 import { CarteJoueur } from '../ui/carte-joueur';
 import { libelleStatut } from './mercato';
+import { lien } from '../ui/routeur';
+import { Trophee } from '../ui/trophees';
 
 export function FicheJoueur({ id }: { id: string }) {
   const { etat } = useJeu();
@@ -39,6 +41,9 @@ export function FicheJoueur({ id }: { id: string }) {
           <h1>{j.nomComplet || j.nom}</h1>
           <p>{LIGNES[j.ligne]} ({postes(j)}) · {j.age} ans · {nationaliteFr(j.nationalite)}</p>
           <p><NomClub etat={e} id={j.clubId} /> {j.pret && <small class="muet"> (prêté par {e.clubs[j.pret.clubPreteur]?.nom})</small>} {iconesStatut(e, j, monClubId)}</p>
+          {placesBallonDor(e, j.id).filter((p) => p.rang <= 3).map((p) => (
+            <p key={p.saison}><a href={lien(`ballon-dor/${p.saison}`)}><Trophee comp="BDOR" taille={18} /> {p.rang === 1 ? "Ballon d'Or" : `${p.rang}e du Ballon d'Or`} {libelleSaison(p.saison)}</a></p>
+          ))}
         </div>
         <div class="valeur"><small>Valeur</small><strong>{montant(j.valeur)}</strong></div>
       </section>
@@ -48,7 +53,7 @@ export function FicheJoueur({ id }: { id: string }) {
           {est ? (
             <>
               <p class="gros-texte">{est.type === 'potentiel' ? `${est.min}${est.max !== est.min ? ` – ${est.max}` : ''}` : `${est.min} – ${est.max} dans 2 ans`}</p>
-              <p class="muet">{est.type === 'potentiel' ? 'Note maximale estimée par tes recruteurs.' : 'Projection : le joueur a passé son pic.'}</p>
+              <p class="muet">{est.type === 'potentiel' ? 'Note maximale estimée par tes recruteurs. Mieux le connaître resserre la fourchette, sans changer son vrai potentiel.' : 'Projection : le joueur a passé son pic.'}</p>
               <div class="jauge"><span>Connaissance</span><Barre valeur={est.connaissance} classe="b-bleu" /><strong>{Math.round(est.connaissance)} %</strong></div>
               {!mien && <button class="secondaire" onClick={() => commande({ type: 'suivreJoueur', joueur: j.id, suivre: !etatScouting(e, MOI).suivis.includes(j.id) })}><Star size={16} class="ic" /> {etatScouting(e, MOI).suivis.includes(j.id) ? 'Ne plus suivre' : 'Suivre ce joueur'}</button>}
               {!mien && <button class="secondaire" disabled={Math.round(est.connaissance) >= 100} onClick={() => commande({ type: 'superviser', joueur: j.id })}><Search size={16} class="ic" /> {Math.round(est.connaissance) >= 100 ? 'Tout est connu' : `Superviser (${montant(coutSupervision)})`}</button>}
@@ -127,7 +132,7 @@ export function FicheJoueur({ id }: { id: string }) {
               {(j.clubId === null || mercatoOuvert(e.jour)) && <button onClick={() => { setReprise(undefined); setModale('offre'); }}><FilePen size={16} class="ic" /> {j.clubId ? 'Faire une offre' : 'Lui proposer un contrat'}</button>}
             </>
           )}
-          {mesOffres.filter((o) => !offreActive(o)).slice(-1).map((o) => <p class="muet" key={o.id}>Dernière offre : {libelleStatut(o.statut)}.</p>)}
+          {mesOffres.filter((o) => !offreActive(o)).slice(-1).map((o) => <p class="muet" key={o.id}>Dernière offre : {libelleStatut(o.statut)}{o.raison ? ` (${o.raison})` : ''}.</p>)}
         </Carte>
       )}
 

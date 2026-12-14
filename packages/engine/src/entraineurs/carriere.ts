@@ -15,7 +15,7 @@ import type {
   BilanVND, Club, ClubId, EtatJeu, Entraineur, Manager, Match, Palmares, PalierEntraineur,
   PeriodeEntraineur, RecordsEntraineur, StatsEntraineurs,
 } from '../types';
-import { AGE_PROGRESSION, PATIENCE, RAPPEL_REPUTATION, pointsTitre, probaRetraiteAge, statsVides, titreMajeur } from './constantes';
+import { AGE_PROGRESSION, PATIENCE, RAPPEL_REPUTATION, pointsTitre, probaRetraiteAge, statsVides, titreMajeur, MAX_RETRAITES_SAISON, AGE_MAX } from './constantes';
 
 // ───────────────────────── Accès ─────────────────────────
 
@@ -357,9 +357,14 @@ export function probaRetraiteEntraineur(etat: EtatJeu, e: Entraineur): number {
 /** Fin de saison : retraites des coachs de l'ordinateur (jamais des humains). */
 export function retraitesEntraineurs(etat: EtatJeu): Entraineur[] {
   const partis: Entraineur[] = [];
-  for (const e of entraineursIAActifs(etat)) {
-    const r = rng(etat.graine, 'entraineur-retraite', etat.saison, e.id);
-    if (!r.chance(probaRetraiteEntraineur(etat, e))) continue;
+  const candidats = entraineursIAActifs(etat)
+    .filter((e) => rng(etat.graine, 'entraineur-retraite', etat.saison, e.id).chance(probaRetraiteEntraineur(etat, e)));
+  // une génération d'entraîneurs ne s'en va pas d'un coup : au-delà du plafond, les plus jeunes font une saison de plus
+  // (la limite d'âge passe avant le plafond : à AGE_MAX, on s'arrête toujours)
+  const tries = [...candidats].sort((a, b) => b.age - a.age);
+  const obliges = tries.filter((e) => e.age >= AGE_MAX).length;
+  const retenus = new Set(tries.slice(0, Math.max(obliges, MAX_RETRAITES_SAISON)));
+  for (const e of candidats.filter((x) => retenus.has(x))) {
     if (e.statut === 'poste') quitterClub(etat, e, 'retraite');
     e.statut = 'retraite';
     e.club = null;

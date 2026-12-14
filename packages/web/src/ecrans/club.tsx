@@ -2,7 +2,7 @@ import { Building2, ChartColumn, CircleCheck, CircleX, Search, Sprout, Star, Ste
 import type { LucideIcon } from 'lucide-preact';
 import {
   anciensEntraineurs, coachDuClub, coutAmelioration, formaterDate, joueursDuClub, LIBELLE_PALIER, libelleSaison, palier, pctVictoires, posteVacant, resumeFinances,
-  type EtatJeu, type Installations, type Palmares,
+  type EtatJeu, type Installations, type LigneClassement, type Palmares,
 } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
 import { Barre, Carte, Ecusson, montant, NomClub, nomCompetition, Vide } from '../ui/commun';
@@ -45,6 +45,8 @@ export function EcranClub({ id, moi }: { id: string | null; moi: boolean }) {
           <p class="muet">{club.ligue ? `${nomCompetition(e, club.ligue)}${rang ? ` · ${rang}e` : ''}` : 'Club européen invité'} · réputation {Math.round(club.reputation)}/100{club.manager && club.manager !== MOI ? ' · entraîné par un humain' : ''}</p>
         </div>
       </section>
+
+      <SaisonDuClub etat={e} id={id} ligne={rang ? lignes[rang - 1] : null} />
 
       {e.entraineurs && <CoachDuClub etat={e} id={id} moi={moi} />}
 
@@ -160,6 +162,20 @@ function Finances({ etat, id }: { etat: EtatJeu; id: string }) {
           <ul class="liste-simple">{lignes(f.saison.depenses).map(([k, v]) => <li key={k}><span>{poste(k)}</span><span>{montant(v)}</span></li>)}</ul>
         </div>
       </div>
+      <p class="info-finances muet">
+        La <strong>trésorerie</strong> est ton argent en caisse : elle paie les indemnités et les primes, et bouge chaque semaine (droits TV et sponsors, moins salaires et frais).
+        Le <strong>budget salarial</strong> est le plafond fixé par la direction pour la <strong>masse salariale</strong>, c'est-à-dire tous les salaires d'une année : tu ne peux pas signer au-delà.
+      </p>
+      {id === etat.managers[MOI]?.club && (
+        <>
+          <h4>Gros mouvements</h4>
+          {club.finances.journal?.length
+            ? <ul class="liste-simple">{[...club.finances.journal].reverse().slice(0, 25).map((m, i) => (
+              <li key={i}><span>{formaterDate(m.jour)} · {poste(m.poste)}</span><span class={m.montant < 0 ? 'rouge' : 'vert'}>{m.montant > 0 ? '+' : ''}{montant(m.montant)}</span></li>
+            ))}</ul>
+            : <p class="muet">Aucun gros mouvement pour l'instant (à partir de 500 k€).</p>}
+        </>
+      )}
       {f.margeSalariale < 0 && <p class="rouge"><TriangleAlert size={16} class="ic" /> La masse salariale dépasse le budget : la direction n'apprécie pas.</p>}
     </Carte>
   );
@@ -200,6 +216,30 @@ function CoachDuClub({ etat, id, moi }: { etat: EtatJeu; id: string; moi: boolea
           </table>
         </>
       )}
+    </Carte>
+  );
+}
+
+/** Statistiques de la saison en cours : championnat, coupe d'Europe et portrait de l'effectif. */
+function SaisonDuClub({ etat, id, ligne }: { etat: EtatJeu; id: string; ligne: LigneClassement | null }) {
+  const effectif = joueursDuClub(etat, id);
+  if (!effectif.length) return null;
+  const onze = [...effectif].sort((a, b) => b.note - a.note).slice(0, 11);
+  const europe = (['LDC', 'LE', 'LC'] as const).find((c) => etat.competitions[c]?.clubs.includes(id));
+  const chiffre = (valeur: string | number, titre: string) => <div><strong>{valeur}</strong><small>{titre}</small></div>;
+  return (
+    <Carte titre="Cette saison">
+      <div class="resume-chiffres compact">
+        {ligne && chiffre(ligne.pts, 'points')}
+        {ligne && chiffre(`${ligne.g}-${ligne.n}-${ligne.p}`, 'victoires, nuls, défaites')}
+        {ligne && chiffre(`${ligne.bp}-${ligne.bc}`, 'buts pour et contre')}
+        {chiffre(effectif.length, 'joueurs')}
+        {chiffre(Math.round(onze.reduce((s, j) => s + j.note, 0) / onze.length), 'note des 11 meilleurs')}
+        {chiffre((effectif.reduce((s, j) => s + j.age, 0) / effectif.length).toFixed(1), 'âge moyen')}
+        {chiffre(montant(effectif.reduce((s, j) => s + j.valeur, 0)), "valeur de l'effectif")}
+      </div>
+      {ligne && ligne.forme.length > 0 && <p><span class="forme-serie">{ligne.forme.slice(-5).map((r, k) => <span key={k} class={`pastille-res r-${r}`}>{r}</span>)}</span></p>}
+      {europe && <p class="muet">Engagé cette saison en {nomCompetition(etat, europe)}.</p>}
     </Carte>
   );
 }

@@ -8,6 +8,7 @@
 import { CHAMPIONNATS } from './competitions/creation';
 import { rangDans } from './competitions/competition';
 import { classementsJoueurs } from './stats';
+import { calculerBallonDor } from './ballon-dor';
 import { FORMATIONS } from './reglages';
 import type {
   ArchiveSaison, ClassementArchive, ClubArchive, ClubId, Competition, CoupeArchive, EtatJeu, Formation, JoueurId, Ligne, ManagerId,
@@ -276,6 +277,11 @@ export function creerArchive(etat: EtatJeu, humains: { manager: ManagerId; club:
     if (j) archive.joueurs[id] = { nom: j.nom, club: j.clubId, ligne: j.ligne, age: j.age, note: Math.round(j.note * 10) / 10 };
   }
   for (const c of Object.values(etat.clubs)) archive.clubs[c.id] = { nom: c.nom, court: c.court, couleurs: [c.couleurs[0], c.couleurs[1]] };
+  archive.ballonDor = calculerBallonDor(etat);
+  for (const n of archive.ballonDor.nomines) {
+    const j = etat.joueurs[n.joueur];
+    if (j) archive.joueurs[n.joueur] ??= { nom: j.nom, club: j.clubId, ligne: j.ligne, age: j.age, note: Math.round(j.note * 10) / 10 };
+  }
   etat.archives.push(archive);
 }
 
@@ -374,12 +380,14 @@ export function ceremonieAVoir(etat: EtatJeu, managerId: ManagerId): ArchiveSais
   return Object.values(a.humains).some((h) => h.manager === managerId) ? a : null;
 }
 
-/** Enregistre la page de la cérémonie atteinte par un manager (`finie` une fois la dernière page vue). */
-export function avancerCeremonie(etat: EtatJeu, managerId: ManagerId, saison: number, page: number, finie: boolean): boolean {
+/**
+ * Enregistre la page atteinte par un manager (`finie` une fois la dernière page vue), dans la cérémonie de fin de
+ * saison ou dans la soirée du Ballon d'Or.
+ */
+export function avancerCeremonie(etat: EtatJeu, managerId: ManagerId, saison: number, page: number, finie: boolean, soiree?: 'ballon'): boolean {
   const a = etat.archives?.find((x) => x.saison === saison);
   if (!a || !Number.isInteger(page) || page < 0) return false;
-  a.ceremonie ??= {};
-  const avant = a.ceremonie[managerId];
-  a.ceremonie[managerId] = { page, finie: finie || !!avant?.finie };
+  const vu = soiree === 'ballon' ? (a.ballonDorVu ??= {}) : (a.ceremonie ??= {});
+  vu[managerId] = { page, finie: finie || !!vu[managerId]?.finie };
   return true;
 }

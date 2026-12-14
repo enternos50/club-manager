@@ -8,7 +8,7 @@ import { Ambulance, ChartColumn, Check, CircleDot, ClipboardList, FastForward, P
 import type { ComponentChildren } from 'preact';
 import { instantEvenement, libelleInstant, libelleMinute, ordonnerOnze, type EtatJeu, type Formation, type Match, type Style } from '@club-manager/engine';
 import {
-  BALLE, ballonA, cumulerStats, DT, instantA, instantIntervention, joueursA, LARGEUR, LONGUEUR, noteDirect, onzeA, scenarioDe, SEC_PAR_MINUTE, sensAttaque, sortantsA, texteA,
+  BALLE, ballonA, cumulerStats, DT, instantA, instantIntervention, joueursA, LARGEUR, LONGUEUR, noteDirect, onzeA, ralentiA, scenarioDe, SEC_PAR_MINUTE, sensAttaque, sortantsA, texteA,
   type CumulJoueur, type Scenario,
 } from './scenario';
 import { basculerSons, son, sonsActifs } from '../ui/sons';
@@ -19,6 +19,8 @@ import './match2d.css';
 const VITESSES = [1, 2, 4] as const;
 /** Allure réelle de chaque bouton : x1 dure environ 2 minutes 15 par mi-temps. */
 const ALLURE: Record<(typeof VITESSES)[number], number> = { 1: 1.8, 2: 3, 4: 5 };
+/** Allure des coups francs et penalties (de la faute à la frappe), quelle que soit la vitesse choisie. */
+const RALENTI = 1.3;
 const FORMATIONS: Formation[] = ['4-4-2', '4-3-3', '4-5-1', '3-5-2', '5-3-2'];
 const STYLES: [Style, ComponentChildren, string][] = [['defensif', <Shield size={16} />, 'Défendre'], ['equilibre', <Scale size={16} />, 'Équilibré'], ['offensif', <Swords size={16} />, 'Attaquer']];
 
@@ -156,7 +158,8 @@ export function Match2D({ etat, m, titre, monClub, modifiable, onMinute, onPasse
       const dt = Math.min(0.1, (now - a.dernier) / 1000);
       a.dernier = now;
       const { vitesse: v, arret, stats, presentation: intro } = reglages.current;
-      const dts = arret ? 0 : dt * ALLURE[v];
+      // coup franc ou penalty en préparation : ralenti, pour voir la faute, la mise en place et la frappe
+      const dts = arret ? 0 : dt * (ralentiA(s, a.t) ? Math.min(ALLURE[v], RALENTI) : ALLURE[v]);
       if (a.t < s.duree) {
         a.t = Math.min(s.duree, a.t + dts);
         if (!a.miTempsFaite && a.t >= miT) { a.t = miT; a.miTempsFaite = true; setMiTemps(true); garderReprise(cleReprise, { t: a.t, miTempsFaite: true, enMiTemps: true }); }
@@ -549,10 +552,10 @@ export function dessiner(ctx: CanvasRenderingContext2D, s: Scenario, t: number, 
   ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2 * z; ctx.strokeStyle = '#111'; ctx.stroke();
 
   // bandeau d'arrêt de jeu (faute, carton, touche, corner, changement), en bas du terrain
-  const actifs = s.annonces.filter((x) => x.petit && t >= x.t && t < x.t + 2.6);
+  const actifs = s.annonces.filter((x) => x.petit && t >= x.t && t < (x.fin ?? x.t + 2.6));
   actifs.slice(-2).forEach((x, k, l) => {
     ctx.save();
-    ctx.globalAlpha = Math.min(1, (x.t + 2.6 - t) * 3);
+    ctx.globalAlpha = Math.min(1, ((x.fin ?? x.t + 2.6) - t) * 3);
     ctx.font = `700 ${Math.round(22 * z)}px "Barlow Condensed", system-ui, sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const w = ctx.measureText(x.texte).width + 28 * z, h = 32 * z;

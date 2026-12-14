@@ -1,6 +1,7 @@
 /**
  * Création d'une partie à partir des données réelles (data/base-2025-26.json) et des réglages.
  */
+import { completerBallonDor } from './ballon-dor';
 import { suivreClubsHumains } from './archive';
 import { arriveeJeunes } from './club/academie';
 import { fixerObjectifs, objectifPour, rangAttendu } from './club/board';
@@ -8,11 +9,12 @@ import { forceReference, meilleureFormation } from './club/compo';
 import { initialiserFinances, primeParticipationEurope } from './club/finances';
 import { clubsDuChampionnat, creerCompetitionsSaison } from './competitions/creation';
 import { contratInitial, creerJoueurInvente, genererPlafond, genererTraits, joueurVierge, nationaliteJeune } from './joueurs/generation';
+import { plancherOption } from './marche/gardes';
 import { actionVente } from './marche/ia';
 import { calculerValeur, facteurEconomique, mettreAJourValeurs } from './marche/valeur';
 import { difficulte } from './reglages';
 import { borner, rng } from './rng';
-import { actualite, joueursDuClub, nouvellesStats } from './util';
+import { actualite, formaterMontant, joueursDuClub, nouvellesStats } from './util';
 import type { Club, ClubCreeConfig, ConfigPartie, EtatJeu, Ligne, NiveauClubCree } from './types';
 import { completerAvantReels, genererEntraineursInitiaux, migrerHumains, type EntraineurReel } from './entraineurs/generation';
 import { fixerObjectifsIA } from './entraineurs/marche';
@@ -253,8 +255,24 @@ export { joueursDuClub, objectifPour };
  * Mise à niveau d'une partie sauvegardée avec une version plus ancienne du jeu.
  * Parties d'avant la mise en vente initiale : si aucun club de l'ordinateur n'a de joueur sur le marché, on le remplit.
  */
+/** Prêts signés avant le prix plancher : une option d'achat bradée est relevée à ce plancher (une seule fois). */
+function reviserOptionsBradees(etat: EtatJeu): void {
+  for (const j of Object.values(etat.joueurs)) {
+    const pret = j.pret;
+    if (!pret || pret.optionRevue || pret.optionAchat === null) continue;
+    pret.optionRevue = true;
+    const accueil = j.clubId ? etat.clubs[j.clubId] : null;
+    if (!accueil?.manager || etat.clubs[pret.clubPreteur]?.manager || pret.optionAchat >= plancherOption(j)) continue;
+    pret.optionAchat = plancherOption(j);
+    // il faudra la relever en connaissance du nouveau prix
+    delete pret.optionLevee;
+    actualite(etat, 'transfert', `${etat.clubs[pret.clubPreteur].nom} a revu l'option d'achat de ${j.nom} : ${formaterMontant(pret.optionAchat)}.`, [accueil.id], accueil.manager);
+  }
+}
+
 export function mettreAJourPartie(etat: EtatJeu, reels?: EntraineurReel[]): void {
   etat.boite ??= [];
+  reviserOptionsBradees(etat);
   // entraîneurs (parties d'avant leur ajout) : générés comme au début d'une partie, humains repris de leur historique
   if (!etat.entraineurs) {
     genererEntraineursInitiaux(etat, reels);
@@ -271,6 +289,7 @@ export function mettreAJourPartie(etat: EtatJeu, reels?: EntraineurReel[]): void
   etat.scouting ??= {};
   etat.presse ??= {};
   etat.archives ??= [];
+  completerBallonDor(etat);
   // anciennes parties : le suivi commence en cours de saison (arrivées et départs incomplets)
   suivreClubsHumains(etat, true);
   for (const c of Object.values(etat.clubs)) {

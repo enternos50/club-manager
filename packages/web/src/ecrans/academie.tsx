@@ -9,6 +9,7 @@ import {
 import { commande, MOI, useJeu } from '../jeu/session';
 import { Barre, Carte, montant, Note, Vide, poste } from '../ui/commun';
 import { aller } from '../ui/routeur';
+import { BoutonClub } from '../ui/fiche-club';
 import './academie.css';
 
 const AVIS: Record<AvisJeune, [string, string, LucideIcon]> = {
@@ -96,6 +97,7 @@ function RecherchePret({ etat, y }: { etat: EtatJeu; y: JeuneAcademie }) {
           return (
             <li key={p.club}>
               <div><strong>{c.nom}</strong><small class="muet">{c.ligue ? etat.competitions[c.ligue]?.nom : ''} · {LIBELLE_ROLE[p.role]} promis · {Math.round(p.partSalaire * 100)} % du salaire payé</small></div>
+              <BoutonClub id={p.club} />
               <button class="petit" onClick={() => { if (confirm(`Prêter ${y.nom} à ${c.nom} jusqu'au 30 juin ? Il signe son premier contrat professionnel.`)) commande({ type: 'jeuneAcademie', jeune: y.id, action: 'accepterPret', club: p.club }); }}><Check size={15} class="ic" /> Choisir</button>
             </li>
           );

@@ -39,9 +39,13 @@ export { classementsJoueurs, saisonsDuManager, type StatJoueur, type Classements
 export { NIVEAUX_RECRUTEUR, SEMAINES_MIN, SEMAINES_MAX, etatScouting, maxRecruteurs, coutMensuel, ficheEstimee, infoNiveau, type ParamsMission } from './scouting';
 export { estDerby } from './presse';
 export { PATIENCE_MAX, patienceMax, type Proposition } from './marche/direct';
+export { demandeProlongation } from './marche/negociation';
+export { blocageRecrutement, engagements, libreDeRenom, plancherOption, primeAttendue } from './marche/gardes';
+export { MERCATO_GARDES } from './reglages';
 export { DIFFICULTE, difficulte, difficulteClub, type CoefsDifficulte } from './reglages';
 export { decrireBlessure } from './joueurs/blessures';
 export { archiveDe, avancerCeremonie, ceremonieAVoir, mercatoDeLaSaison } from './archive';
+export { palmaresBallonDor, placesBallonDor } from './ballon-dor';
 export { statsDeLaSaison } from './util';
 // Entraîneurs (lot 1) : vues pour l'interface, influence (branchée au lot 2)
 export {

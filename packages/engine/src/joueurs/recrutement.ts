@@ -3,7 +3,7 @@
  * qui se resserre avec la connaissance du joueur (supervision, temps passé au club).
  */
 import { PROGRESSION } from '../reglages';
-import { rng } from '../rng';
+import { borner, rng } from '../rng';
 import type { ClubId, EtatJeu, Joueur } from '../types';
 import { connaissanceDe } from './evolution';
 
@@ -24,7 +24,9 @@ export function projection(j: Joueur, saisons = 2): number {
 export function estimation(etat: EtatJeu, clubId: ClubId, j: Joueur): Estimation {
   const conn = connaissanceDe(etat, clubId, j);
   const incertitude = 1 - conn / 100;
-  const biais = rng(etat.graine, 'biais', clubId, j.id).normal(0, 3.5) * incertitude;
+  // borné sous la marge : une meilleure connaissance resserre la fourchette sans jamais sortir de la précédente,
+  // et le vrai potentiel reste toujours dedans
+  const biais = borner(rng(etat.graine, 'biais', clubId, j.id).normal(0, 3.5), -6.5, 6.5) * incertitude;
   const marge = 1.5 + 8 * incertitude;
   if (j.age >= 29) {
     const p = projection(j) + biais * 0.3;

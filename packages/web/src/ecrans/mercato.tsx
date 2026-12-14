@@ -12,6 +12,7 @@ import { TableJoueurs } from '../ui/table-joueurs';
 import { CarteJoueur } from '../ui/carte-joueur';
 import { aller, lien } from '../ui/routeur';
 import { Recruteurs } from './scouting';
+import { BoutonClub } from '../ui/fiche-club';
 
 type Onglet = 'recherche' | 'offres' | 'recues' | 'liste' | 'recruteurs';
 
@@ -287,16 +288,20 @@ function CarteOffre({ etat, o, sens, ouvrir }: { etat: EtatJeu; o: Offre; sens: 
               <span><b>Réponse le {formaterDate(o.decision)}</b> ({delaiReponse(o.decision - etat.jour)})</span>
               {rivaux.length > 0 && (
                 <span class="offre-rivaux">En course avec toi :
-                  {rivaux.map((r) => <span key={r.id} title={etat.clubs[r.acheteur].nom}><Ecusson club={etat.clubs[r.acheteur]} taille={22} /></span>)}
+                  {rivaux.map((r) => <BoutonClub key={r.id} id={r.acheteur} classe="lien bouton-ecusson"><Ecusson club={etat.clubs[r.acheteur]} taille={22} /></BoutonClub>)}
                 </span>
               )}
             </div>
           )}
           <FaitsJoueur etat={etat} j={j} />
           {aMoi && sens === 'recue' && <p class="muet petit-texte">Réponds avant le {formaterDate(o.decision)}, sinon l'offre expire.</p>}
-          <button type="button" class={aMoi ? 'offre-bouton' : 'offre-bouton secondaire'} tabIndex={-1}>
-            <MessagesSquare size={17} /> {attend ? 'Voir le dossier' : !aMoi ? 'Voir la discussion' : sens === 'recue' ? 'Voir et négocier' : 'Reprendre la discussion'}
-          </button>
+          {o.raison && (!offreActive(o) || o.statut === 'contre_joueur' || o.accordPrincipe) && <p class="muet petit-texte">Pourquoi : {o.raison}.</p>}
+          <div class="offre-actions">
+            <button type="button" class={aMoi ? 'offre-bouton' : 'offre-bouton secondaire'} tabIndex={-1}>
+              <MessagesSquare size={17} /> {attend ? 'Voir le dossier' : !aMoi ? 'Voir la discussion' : sens === 'recue' ? 'Voir et négocier' : 'Reprendre la discussion'}
+            </button>
+            {autre && <BoutonClub id={autre} />}
+          </div>
         </div>
       </div>
     </section>

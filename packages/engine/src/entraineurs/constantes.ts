@@ -56,6 +56,9 @@ export function demandeSalariale(reputation: number): number {
 /** Âge jusqu'auquel la compétence peut encore progresser (vers le potentiel). */
 export const AGE_PROGRESSION = 55;
 
+/** Départs à la retraite au plus en une saison. */
+export const MAX_RETRAITES_SAISON = 28;
+
 /** Probabilité de base de prendre sa retraite à la fin d'une saison. */
 export function probaRetraiteAge(age: number): number {
   if (age >= AGE_MAX) return 1;

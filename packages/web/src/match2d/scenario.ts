@@ -135,8 +135,15 @@ export interface Scenario {
   sifflets: number[];
   /** blessés soignés sur la pelouse, au sol de `t` à `fin` */
   soins: { t: number; fin: number; id: string }[];
-  /** annonces à l'écran : grandes (« PENALTY ! ») ou petit bandeau d'arrêt de jeu (faute, touche, corner…) */
-  annonces: { t: number; texte: string; petit?: boolean; couleur?: string }[];
+  /** annonces à l'écran : grandes (« PENALTY ! ») ou petit bandeau d'arrêt de jeu (faute, touche, corner…) ;
+   *  `fin` : le bandeau reste affiché jusque-là (coup franc : jusqu'à ce qu'il soit joué) */
+  annonces: { t: number; texte: string; petit?: boolean; couleur?: string; fin?: number }[];
+  /** coups francs et penalties : de la faute jusqu'à la frappe, l'écran ralentit pour qu'on voie la mise en place */
+  ralentis: [number, number][];
+  /** tous les tirs joués (dans l'ordre) : équipe, issue, distance au but (m) */
+  tirs: { t: number; equipe: 0 | 1; kind: 'but' | 'arret' | 'poteau' | 'hors' | 'contre'; d: number }[];
+  /** arrêts de jeu : `equipe` = celle qui obtient la remise en jeu (touche, corner, sortie de but, coup franc, penalty) */
+  jeu: { t: number; type: 'touche' | 'corner' | 'sortie' | 'faute' | 'horsjeu' | 'penalty'; equipe: 0 | 1 }[];
   duree: number;
   /** noms courts des joueurs présents */
   noms: Record<string, string>;
@@ -284,6 +291,8 @@ interface Vol {
   degage?: boolean;
   /** receveur hors-jeu au départ de la passe : sifflé à la réception */
   horsJeu?: boolean;
+  /** passeur serré de près : sa passe ratée peut finir hors du terrain (sinon elle s'arrête avant la ligne) */
+  serre?: boolean;
   total: number;
   parcouru: number;
   arc: number;
@@ -295,7 +304,11 @@ interface Vol {
   texteBut?: string;
 }
 
-interface Arret { type: 'engagement' | 'touche' | 'sortie' | 'corner' | 'but' | 'arret' | 'coupfranc' | 'penalty'; taker: SJ | null; t1: number; pt: Point }
+interface Arret {
+  type: 'engagement' | 'touche' | 'sortie' | 'corner' | 'but' | 'arret' | 'coupfranc' | 'penalty'; taker: SJ | null; t1: number; pt: Point;
+  /** coup franc près du but : l'équipe qui défend forme un mur */
+  mur?: boolean;
+}
 interface Action { k: 'conduire' | 'dribbler' | 'attendre'; cible: Point; until: number; def?: SJ }
 
 /** Faute mise en scène : cartons et/ou penalty du moteur. */
@@ -309,9 +322,13 @@ interface Script {
   S: SJ | null; P: SJ | null; periode: number;
   /** joueur qui a pris l'occasion à son compte (seul face au but) : il remplace le tireur prévu d'un tir non marqué */
   tireur?: SJ;
+  /** duels gagnés d'office par l'équipe de l'action : un seul, ensuite la défense temporise et l'action passe par des passes */
+  duels: number;
 }
 
 const M_PORTE = 0, M_VOL = 1, M_LIBRE = 3, M_ARRET = 4;
+/** ballon qui roule librement : vitesse gardée à chaque pas */
+const FROTTEMENT = 0.965;
 
 function laneDist(a: Point, b: Point, opps: SJ[]): number {
   const dx = b[0] - a[0], dy = b[1] - a[1];
@@ -389,7 +406,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
 
   const n = Math.ceil(finMatch / DT) + 3;
   const s: Scenario = {
-    equipes, changements, faits, buts: [], exclusions: [], cartons: [], sifflets: [], soins: [], annonces: [], duree: finMatch, noms: {}, initiales: {}, ids: [], periodes: decoupage, n,
+    equipes, changements, faits, buts: [], exclusions: [], cartons: [], sifflets: [], soins: [], annonces: [], ralentis: [], tirs: [], jeu: [], duree: finMatch, noms: {}, initiales: {}, ids: [], periodes: decoupage, n,
     pos: [new Float32Array(n * 22), new Float32Array(n * 22)],
     bx: new Float32Array(n), by: new Float32Array(n), bh: new Float32Array(n), ox: new Float32Array(n), oy: new Float32Array(n),
     etat: new Uint8Array(n), porteur: new Int16Array(n).fill(-1), receveur: new Int16Array(n).fill(-1), poss: new Uint8Array(n),
@@ -585,17 +602,21 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   const versCorner = (e: 0 | 1): Point => [SENS[e] === 1 ? X0 - 1.8 : X1 + 1.8, clamp(bp[1] + (bp[1] < YC ? -9 : 9), Y0 + 2, Y1 - 2)];
 
   /** Faute : le jeu s'arrête, coup franc pour la victime. */
-  const siffler = (F: SJ, C: SJ, duree: number) => {
-    texte(`Faute de ${nom(F)} sur ${nom(C)}`);
+  const siffler = (F: SJ, C: SJ, duree: number, carton?: 'jaune' | 'rouge') => {
+    // faute dangereuse (celle que le moteur sanctionne d'un carton) : nommée comme telle, la victime reste un moment au sol
+    texte(carton ? `Faute ${carton === 'rouge' ? 'grave' : 'dangereuse'} de ${nom(F)} sur ${nom(C)}` : `Faute de ${nom(F)} sur ${nom(C)}`);
     s.sifflets.push(t);
-    bandeau(`FAUTE de ${nom(F)}`);
+    bandeau(carton ? `FAUTE ${carton === 'rouge' ? 'GRAVE' : 'DANGEREUSE'} de ${nom(F)}` : `FAUTE de ${nom(F)}`);
     s.annonces.push({ t: t + 1.1, texte: `COUP FRANC · ${equipes[C.e].club.court}`, petit: true });
+    s.jeu.push({ t, type: 'faute', equipe: C.e });
     C.lent = t + 0.9;
+    if (carton) { C.sol = t + (carton === 'rouge' ? 2.2 : 1.3); C.v = [0, 0]; C.lent = C.sol + 0.6; }
     // pas de coup franc dans la surface (ce serait un penalty) : le ballon est reculé à son entrée
     const pt: Point = [C.p[0], C.p[1]];
     if (dansSaSurface(F.e, pt)) pt[0] = SENS[F.e] === 1 ? X0 + 18 : X1 - 18;
     lastTouch = null;
     arreter('coupfranc', C, pt, duree);
+    if (arret) arret.mur = dist(pt, [butX(C.e), YC]) < 32;
     F.force = [pt[0] + SENS[C.e] * 2, pt[1] + 1]; F.forceT = t + 1.2;
   };
 
@@ -616,6 +637,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
       taker = act[adv].filter((x) => !x.gk).sort((a, b) => dist(a.p, pt) - dist(b.p, pt))[0];
       texte(`Touche pour ${equipes[adv].club.court}`);
       bandeau(`TOUCHE · ${equipes[adv].club.court}`);
+      s.jeu.push({ t, type: 'touche', equipe: adv });
     } else {
       const droite = bp[0] > LONGUEUR / 2;
       // l'équipe qui attaque ce côté
@@ -627,6 +649,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
         type = 'sortie'; pe = df; taker = gardien(df);
         texte('Sortie de but');
         bandeau('SORTIE DE BUT');
+        s.jeu.push({ t, type: 'sortie', equipe: df });
       } else {
         // corner pour l'attaquant
         pt = [droite ? X1 : X0, bp[1] < YC ? Y0 : Y1];
@@ -634,6 +657,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
         taker = act[att].filter((x) => !x.gk).sort((a, b) => dist(a.p, pt) - dist(b.p, pt))[0];
         texte(`Corner pour ${equipes[att].club.court}`);
         bandeau(`CORNER · ${equipes[att].club.court}`);
+        s.jeu.push({ t, type: 'corner', equipe: att });
       }
     }
     arreter(type, taker ?? null, pt, type === 'corner' ? 3.6 : type === 'sortie' ? 2 : 1.9);
@@ -676,6 +700,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
       aim = [gx + sens * 2.5, YC + cote * r.entre(4.1, 6.2)];
     }
     const total = dist(bp, aim);
+    s.tirs.push({ t, equipe: e, kind, d: Math.round(dist(bp, [gx, YC]) * 10) / 10 });
     vol = { type: 'tir', de: [bp[0], bp[1]], passeur: C, rec: null, aim, v: 27, t0, total, parcouru: 0, arc: 0, kind, blocker, gk: g, ev, assist };
     mode = M_VOL; carrier = null; lastTouch = C; action = null; pe = e;
     log(C, 'tir');
@@ -696,15 +721,16 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   const tirsLibres = [0, 0];
   const tirLibrePermis = (e: 0 | 1) => tirsLibres[e] < Math.min(budgetLibres[e], Math.floor(budgetLibres[e] * (t / finMatch)) + 1);
 
-  /** Tir « libre » : jamais de but. */
+  /** Tir « libre » : jamais de but. Comme en vrai, la plupart ne sont pas cadrés. */
   const tirLibre = (C: SJ) => {
     tirsLibres[C.e]++;
     const ad: 0 | 1 = C.e === 0 ? 1 : 0;
     const bloc = laneDist(C.p, [butX(C.e), YC], act[ad].filter((x) => !x.gk)) < 3;
-    if (!bloc && dist(C.p, [butX(C.e), YC]) < 22) { lancerTir(C, r.x() < 0.88 ? 'arret' : 'poteau', null, null); return; }
+    const pres = dist(C.p, [butX(C.e), YC]) < 22;
     const x = r.x();
-    const cible = 0.3 + (C.tir - 60) * 0.005;
-    const kind: NonNullable<Vol['kind']> = bloc && x < 0.4 ? 'contre' : x < cible + 0.28 ? 'arret' : 'hors';
+    // chances de cadrer : selon le tireur, un peu meilleures près du but sans défenseur sur la trajectoire
+    const cadre = clamp(0.1 + (C.tir - 60) * 0.004 + (!bloc && pres ? 0.08 : 0), 0.05, 0.35);
+    const kind: NonNullable<Vol['kind']> = bloc && x < 0.4 ? 'contre' : x < (bloc ? 0.4 : 0) + cadre ? 'arret' : x > 0.98 ? 'poteau' : 'hors';
     lancerTir(C, kind, null, null);
   };
 
@@ -764,7 +790,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
       if (dp >= 2.5) aim = [clamp(aim[0], X0 + 1.5, X1 - 1.5), clamp(aim[1], Y0 + 1.5, Y1 - 1.5)];
     }
     const total = dist(bp, aim);
-    vol = { type: 'passe', de: [bp[0], bp[1]], passeur: C, rec: null, aim, v: vp, t0: t, total, parcouru: 0, arc };
+    vol = { type: 'passe', de: [bp[0], bp[1]], passeur: C, rec: null, aim, v: vp, t0: t, total, parcouru: 0, arc, serre: dp < 2.5 };
     pending = { passeur: C, t0: t };
     noCap = C; noCapT = t + 0.5;
   };
@@ -795,6 +821,14 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
       if (dansLaSurface || dist(C.p, sc.Z) < 2.5 || (t >= sc.urgent && dg < 20) || (t >= finPer - 0.9 && dg < 25)) { tirerScript(C); return; }
       action = { k: 'conduire', cible: sc.Z, until: t + 1 }; cdec = t + 0.3;
       return;
+    }
+    // serré par un défenseur : l'action avance par une passe plutôt qu'en forçant le passage
+    const gene = act[e === 0 ? 1 : 0].some((o) => !o.gk && dist(o.p, C.p) < 3.5 && (o.p[0] - C.p[0]) * SENS[e] > -0.5);
+    if (gene) {
+      const jouable = (M: SJ | null): M is SJ => !!M && M !== C && estActif(M) && dist(C.p, M.p) >= 5 && dist(C.p, M.p) <= 36 && !horsJeu(M);
+      const versS = t >= sc.tEff - 7 && jouable(S);
+      if (C !== P && jouable(P) && !versS) { passer(C, P, true); return; }
+      if (versS) { passer(C, S, true); return; }
     }
     const finale = !P || C === P;
     if (finale) {
@@ -841,6 +875,23 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   const voieLibre = (C: SJ) => laneDist(C.p, [butX(C.e), YC], act[C.e === 0 ? 1 : 0].filter((x) => !x.gk)) > 2.2;
   /** Seul devant le but : près, dans l'axe, personne entre lui et le gardien. */
   const seulFaceAuBut = (C: SJ) => !C.gk && dist(C.p, [butX(C.e), YC]) < 18 && Math.abs(C.p[1] - YC) < 12 && voieLibre(C);
+  /** Partenaire nettement mieux placé pour frapper : plus près du but et dans l'axe, démarqué, en jeu, passe et frappe dégagées. */
+  const mieuxPlace = (C: SJ): SJ | null => {
+    const ad: 0 | 1 = C.e === 0 ? 1 : 0;
+    const opps = act[ad].filter((x) => !x.gk);
+    const goal: Point = [butX(C.e), YC];
+    const dC = dist(C.p, goal);
+    let best: SJ | null = null, bd = 1e9;
+    for (const M of act[C.e]) {
+      if (M === C || M.gk || t < M.lent) continue;
+      const dM = dist(M.p, goal), dP = dist(C.p, M.p);
+      if (dM > dC - 4 || dM > 16 || Math.abs(M.p[1] - YC) > 10 || dP < 5 || dP > 22 || horsJeu(M)) continue;
+      if (opps.some((o) => dist(o.p, M.p) < 3.5)) continue;
+      if (laneDist(C.p, M.p, act[ad]) < 2.2 || laneDist(M.p, goal, opps) < 2.2) continue;
+      if (dM < bd) { bd = dM; best = M; }
+    }
+    return best;
+  };
 
   /** Remise en jeu pendant une action du moteur : une passe (un centre sur corner) qui sert cette action. */
   const remettreScript = (C: SJ, type: Arret['type']) => {
@@ -899,8 +950,14 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     // seul face au gardien, il frappe toujours (même au-delà de son quota de tirs)
     // (après un coup franc aussi ; pas sur une touche, un corner ou une sortie de but)
     const faceAFace = (!reprise || reprise === 'coupfranc') && seulFaceAuBut(C);
+    const peutTirer = (!reprise || reprise === 'corner') && positionDeTir(C) && tirLibrePermis(e);
+    // un partenaire nettement mieux placé (plus près, démarqué, en jeu) : il le sert au lieu de frapper
+    if ((faceAFace || peutTirer) && reprise !== 'corner') {
+      const M = mieuxPlace(C);
+      if (M) { passer(C, M, false); return; }
+    }
     if (faceAFace) { tirLibre(C); return; }
-    if ((!reprise || reprise === 'corner') && positionDeTir(C) && tirLibrePermis(e)) {
+    if (peutTirer) {
       // devant le but, il frappe
       if (voieLibre(C) || dGoal < 19 || r.x() < 0.12 + (C.tir - 60) * 0.004) { tirLibre(C); return; }
     }
@@ -985,14 +1042,15 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     const dfn = 0.7 * D.def + 0.3 * D.phy;
     let p = 0.46 + (att - dfn) * 0.01 + (force(C.e) - 0.5) * 0.45 + (C.ec - D.ec) * 0.016 + (action?.k === 'dribbler' ? 0.06 : 0);
     p = clamp(p * (C.fm / D.fm), 0.15, 0.85);
-    if (sc && sc.e === C.e) p = 1;
+    if (sc && sc.e === C.e) { p = 1; sc.duels++; }
     else if (sc && sc.e === D.e && t > sc.tStart + 2) p = 0;
     const libre = !sc && !fl;
     // faute sans carton (celles avec carton ou penalty viennent du moteur), jamais dans la surface
-    if (libre && !dansSaSurface(D.e, C.p) && r.x() < clamp(0.11 + (70 - D.def) * 0.002, 0.07, 0.18)) {
+    // (environ 1 faute sur 5 sanctionnée d'un carton, comme dans le football réel)
+    if (libre && !dansSaSurface(D.e, C.p) && r.x() < clamp(0.19 + (70 - D.def) * 0.003, 0.12, 0.28)) {
       D.duelCd = t + 2;
       log(D, 'defKo');
-      siffler(D, C, 3.4);
+      siffler(D, C, 4.2);
       return;
     }
     if (r.x() < p) {
@@ -1056,7 +1114,9 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
           if (d < dd) { dd = d; D = o; }
         }
         if (D && dd < 2.8 && t < cdec - 0.4 && r.x() < 0.12) cdec = t + 0.2;
-        if (D && dd < 2.2 && r.x() < clamp(0.5 + (D.ec - C.ec) * 0.015, 0.25, 0.75)) duel(C, D);
+        // pendant une action du moteur, un seul dribble gagné d'office : ensuite la défense temporise (pas de slalom)
+        const temporise = !!sc && sc.e === C.e && sc.duels >= 1;
+        if (D && dd < 2.2 && !temporise && r.x() < clamp(0.5 + (D.ec - C.ec) * 0.015, 0.25, 0.75)) duel(C, D);
       }
       // arrivé devant le but : il décide tout de suite, sans continuer sa course
       if (carrier === C && t >= holdUntil && cdec > t + 0.15 && positionDeTir(C) && (sc ? C === sc.S : voieLibre(C) && tirLibrePermis(C.e))) {
@@ -1084,6 +1144,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
             const df = act[R.e === 0 ? 1 : 0].filter((x) => !x.gk).sort((a, b) => dist(a.p, R.p) - dist(b.p, R.p))[0];
             if (df) {
               s.sifflets.push(t); bandeau(`HORS-JEU · ${nom(R)}`); texte(`Hors-jeu de ${nom(R)}`);
+              s.jeu.push({ t, type: 'horsjeu', equipe: df.e });
               lastTouch = null;
               arreter('coupfranc', df, R.p, 2.2);
               return;
@@ -1110,7 +1171,22 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
           return;
         }
         if (bp[0] < X0 || bp[0] > X1 || bp[1] < Y0 || bp[1] > Y1) { finPasseEnCours(null, true); sortie(); return; }
-        if (dA <= step) { bv = [ux * V.v * 0.55, uy * V.v * 0.55]; mode = M_LIBRE; vol = null; }
+        if (dA <= step) {
+          bv = [ux * V.v * 0.55, uy * V.v * 0.55];
+          // passe mal dosée d'un joueur libre : elle meurt avant la ligne au lieu de filer en touche
+          if (!V.degage && !V.serre) {
+            const roule = 1 / (1 - FROTTEMENT) * DT;
+            const stop: Point = [bp[0] + bv[0] * roule, bp[1] + bv[1] * roule];
+            let k = 1;
+            if (stop[0] < X0 + 2) k = Math.min(k, (bp[0] - X0 - 2) / Math.max(1e-6, bp[0] - stop[0]));
+            if (stop[0] > X1 - 2) k = Math.min(k, (X1 - 2 - bp[0]) / Math.max(1e-6, stop[0] - bp[0]));
+            if (stop[1] < Y0 + 2) k = Math.min(k, (bp[1] - Y0 - 2) / Math.max(1e-6, bp[1] - stop[1]));
+            if (stop[1] > Y1 - 2) k = Math.min(k, (Y1 - 2 - bp[1]) / Math.max(1e-6, stop[1] - bp[1]));
+            k = clamp(k, 0, 1);
+            bv = [bv[0] * k, bv[1] * k];
+          }
+          mode = M_LIBRE; vol = null;
+        }
         return;
       }
       // tir
@@ -1119,7 +1195,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
         B.force = [bp[0] + ux * 2, bp[1] + uy * 2]; B.forceT = t + 0.3;
         if (dist(B.p, bp) < 1.9) {
           log(B, 'inter'); texte(`Frappe contrée par ${nom(B)}`);
-          if (r.x() < 0.25) degager(B, versCorner(B.e), 15); else { prendre(B); cdec = t + 0.6; }
+          if (r.x() < 0.5) degager(B, versCorner(B.e), 15); else { prendre(B); cdec = t + 0.6; }
           return;
         }
       }
@@ -1139,7 +1215,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
           vol = null;
         } else if (V.kind === 'arret' && V.gk) {
           log(V.gk, 'arret');
-          if (r.x() < 0.2) {
+          if (r.x() < 0.4) {
             // parade : le gardien détourne en corner
             texte(`${nom(V.gk)} détourne en corner`);
             degager(V.gk, versCorner(V.gk.e), 15);
@@ -1160,7 +1236,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     }
     if (mode === M_LIBRE) {
       bp = [bp[0] + bv[0] * DT, bp[1] + bv[1] * DT];
-      bv = [bv[0] * 0.965, bv[1] * 0.965];
+      bv = [bv[0] * FROTTEMENT, bv[1] * FROTTEMENT];
       if (bp[0] < X0 || bp[0] > X1 || bp[1] < Y0 || bp[1] > Y1) {
         if (pending) finPasseEnCours(null, true);
         // but possible uniquement via un tir scénarisé : ici c'est une sortie
@@ -1233,6 +1309,12 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
       } else if (type === 'corner' && pe !== e && J.ligne !== 'A') {
         c = [(sens === 1 ? X0 : X1) + sens * r.entre(4, 12), YC + r.entre(-8, 8)];
         sp = true;
+      } else if (type === 'coupfranc' && pe !== e && arret?.mur && rang >= 0 && rang <= 2) {
+        // coup franc à moins de 32 m : les trois plus proches forment le mur à 9,15 m, entre le ballon et le but
+        const P0 = arret.pt, dg = dist(P0, butP) || 1;
+        const ux = (butP[0] - P0[0]) / dg, uy = (butP[1] - P0[1]) / dg, dec = (rang - 1) * 0.9;
+        c = [P0[0] + ux * 9.15 - uy * dec, P0[1] + uy * 9.15 + ux * dec];
+        sp = dist(J.p, c) > 3;
       } else if (type === 'coupfranc' && pe !== e && dist(zone, bp) < 10) {
         // les adversaires à distance du ballon, côté de leur but
         c = [bp[0] - sens * 9.5, bp[1] + (zone[1] - bp[1]) * 0.8];
@@ -1369,6 +1451,12 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
         && (proches[e][0] === J || (proches[e][1] === J && sc && sc.e === e) || dist(J.p, carrier.p) < (dansSaSurface(e, carrier.p) ? 11 : clamp(6.5 + (force(e) - 0.5) * 14, 5, 9)))) {
         // pressing : droit sur le porteur (en anticipant sa course) pour lui prendre le ballon
         J.cible = borneJ([carrier.p[0] + carrier.v[0] * 0.3, carrier.p[1] + carrier.v[1] * 0.3]); J.sprint = true;
+        if (sc && sc.e === carrier.e && sc.duels >= 1) {
+          // action du moteur déjà lancée : il temporise entre le porteur et son but, sans plonger
+          const gl: Point = [SENS[e] === 1 ? X0 : X1, YC];
+          const dg = dist(carrier.p, gl) || 1;
+          J.cible = borneJ([carrier.p[0] + ((gl[0] - carrier.p[0]) / dg) * 2.8, carrier.p[1] + ((gl[1] - carrier.p[1]) / dg) * 2.8]);
+        }
         if (dist(J.p, carrier.p) < 6) vmaxC = J.vS * 1.05;
         if (avanceDe(e, carrier.p) < 0.4) vmaxC = J.vS * 1.3;
         if ((sc && sc.e === e) || (fl && fl.penalty && fl.phase === 0 && fl.e !== e)) vmaxC = J.vS * 1.35;
@@ -1454,7 +1542,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     // zone de frappe dans la surface, entre le point de penalty et la limite des 16 m
     const Z: Point = [sens === 1 ? X1 - r.entre(7, 13) : X0 + r.entre(7, 13), YC + r.entre(-7, 7)];
     const F: Point = [Z[0] - sens * 12, Z[1] + (Z[1] >= YC ? -9 : 9)];
-    sc = { ev: E.ev, e, tStart: t, tEff, urgent: Math.min(tEff + 6, finPer - 4.5), hard: Math.min(tEff + 12, finPer - 2.5), Z, F, S: null, P: null, periode: E.periode };
+    sc = { ev: E.ev, e, tStart: t, tEff, urgent: Math.min(tEff + 6, finPer - 4.5), hard: Math.min(tEff + 12, finPer - 2.5), Z, F, S: null, P: null, periode: E.periode, duels: 0 };
   };
 
   const resoudreScript = () => {
@@ -1519,6 +1607,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   const abandonner = (f: Faute) => {
     if (f.cartes.length) { s.sifflets.push(t); texte(`${nom(f.fautif)} est averti pour contestation`); }
     enregistrerCartes(f, t, ' (contestation)');
+    if (f.penalty && f.phase === 0) s.jeu.push({ t, type: 'penalty', equipe: f.e === 0 ? 1 : 0 });
     if (f.penalty?.reussi) s.buts.push({ t, equipe: f.e === 0 ? 1 : 0, id: f.penalty.joueur, penalty: true });
   };
 
@@ -1538,7 +1627,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
 
   /** Faute sans penalty : le défenseur fauche le porteur, coup franc pour l'autre équipe. */
   const commettreFaute = (f: Faute, C: SJ, F: SJ) => {
-    siffler(F, C, 3.6 + (f.cartes.includes('rouge') ? 1.6 : 0));
+    siffler(F, C, 5 + (f.cartes.includes('rouge') ? 1.6 : 0), f.cartes.includes('rouge') ? 'rouge' : f.cartes.length ? 'jaune' : undefined);
     enregistrerCartes(f, t + 0.4);
     if (fl === f) fl = null;
   };
@@ -1581,12 +1670,14 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     texte(`Penalty pour ${equipes[vE].club.court} ! Faute de ${nom(F)} sur ${nom(V)}`);
     s.sifflets.push(t);
     s.annonces.push({ t, texte: 'PENALTY !' });
+    s.annonces.push({ t: t + 1.2, texte: `PENALTY · ${equipes[vE].club.court} · ${nom(T)} face au gardien`, petit: true });
+    s.jeu.push({ t, type: 'penalty', equipe: vE });
     V.lent = t + 1.2; F.force = null;
     enregistrerCartes(f, t + 0.5);
     carrier = null; vol = null; pending = null; action = null; lastTouch = null;
     bv = [0, 0];
     mode = M_ARRET; pe = vE;
-    arret = { type: 'penalty', taker: T, t1: t + 6, pt: [butX(vE) - SENS[vE] * 11, YC] };
+    arret = { type: 'penalty', taker: T, t1: t + 7, pt: [butX(vE) - SENS[vE] * 11, YC] };
     for (const e of [0, 1] as const) for (const J of act[e]) J.dec = Math.min(J.dec, t + r.entre(0.05, 0.4));
     f.phase = 1;
   };
@@ -1738,7 +1829,7 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
     }
 
     // fautes du moteur (cartons, penalties) : celles qu'on n'a pas eu le temps de jouer comptent quand même
-    while (kf < fautes.length && (fautes[kf].periode < per || (fautes[kf].periode === per && t >= finPer - (fautes[kf].penalty ? 9 : 7)))) { if (!forcerFaute(fautes[kf])) break; kf++; }
+    while (kf < fautes.length && (fautes[kf].periode < per || (fautes[kf].periode === per && t >= finPer - (fautes[kf].penalty ? 10 : 7)))) { if (!forcerFaute(fautes[kf])) break; kf++; }
     // fin de période proche : la faute en cours est commise tout de suite plutôt que perdue
     if (fl && !fl.penalty && fl.phase === 0 && fl.F && estActif(fl.F) && t >= finPer - 8) {
       const C = auContact(fl, fl.F) ?? rattraper(fl, fl.F, 25);
@@ -1790,6 +1881,23 @@ export function creerScenario(etat: EtatJeu, m: Match): Scenario {
   while (ke < evts.length) butSansScene(evts[ke++]);
   coupePeriode();
   while (ka < attente.length) attente[ka++].appliquer(finMatch - 0.5);
+  // coups francs sur faute et penalties : bandeau affiché jusqu'à la frappe, et ralenti de la faute à la frappe
+  for (const a of s.annonces) {
+    const coupFranc = a.petit && a.texte.startsWith('COUP FRANC');
+    const penalty = a.petit && a.texte.startsWith('PENALTY');
+    if (!coupFranc && !penalty) continue;
+    let i = Math.min(s.n - 1, Math.max(0, Math.round(a.t / DT)));
+    while (i < s.n - 1 && s.etat[i] !== BALLE.ARRET && i * DT < a.t + 2) i++;
+    let j = i;
+    while (j < s.n - 1 && s.etat[j] === BALLE.ARRET) j++;
+    const frappe = j * DT;
+    // faute sifflée juste avant la fin d'une période : la reprise est un engagement, pas ce coup franc
+    const coupure = s.periodes.find((p) => p.fin > a.t - 1.2 && p.fin < frappe + 0.5);
+    if (coupure) { a.fin = Math.max(a.t + 0.01, coupure.fin); continue; }
+    if (frappe - a.t > 20) continue;
+    if (frappe > a.t + 2.6) a.fin = frappe;
+    s.ralentis.push([a.t - 1.2, frappe + (penalty ? 1.6 : 0.8)]);
+  }
   s.annonces.sort((a, b) => a.t - b.t);
   return s;
 }
@@ -1862,6 +1970,41 @@ export function ballonA(s: Scenario, t: number): BalleA {
     porteur: s.porteur[j] >= 0 ? s.ids[s.porteur[j]] : null,
     receveur: s.receveur[j] >= 0 ? s.ids[s.receveur[j]] : null,
     poss: s.poss[j] as 0 | 1,
+  };
+}
+
+/** Coup franc ou penalty en préparation à l'instant t : l'écran ralentit. */
+export function ralentiA(s: Scenario, t: number): boolean {
+  return s.ralentis.some(([a, b]) => t >= a && t < b);
+}
+
+/** Statistiques d'équipe d'un match, comptées sur les actions jouées en 2D (index 0 : domicile, 1 : extérieur). */
+export interface StatsEquipes {
+  possession: [number, number]; tirs: [number, number]; cadres: [number, number]; poteaux: [number, number];
+  corners: [number, number]; fautes: [number, number]; horsJeu: [number, number]; jaunes: [number, number]; rouges: [number, number];
+  penalties: [number, number];
+}
+
+export function statsEquipes(s: Scenario): StatsEquipes {
+  const paire = (f: (e: 0 | 1) => number): [number, number] => [f(0), f(1)];
+  const autre = (e: 0 | 1): 0 | 1 => (e === 0 ? 1 : 0);
+  let p0 = 0, pt = 0;
+  for (let i = 0; i < s.n; i++) if (s.etat[i] !== BALLE.ARRET) { pt++; if (s.poss[i] === 0) p0++; }
+  const pos0 = pt ? Math.round((p0 / pt) * 100) : 50;
+  // un but du moteur que le temps n'a pas permis de jouer compte quand même comme un tir cadré
+  const sansTir = (e: 0 | 1) => Math.max(0, s.buts.filter((b) => b.equipe === e).length - s.tirs.filter((x) => x.equipe === e && x.kind === 'but').length);
+  return {
+    possession: [pos0, 100 - pos0],
+    tirs: paire((e) => s.tirs.filter((x) => x.equipe === e).length + sansTir(e)),
+    cadres: paire((e) => s.tirs.filter((x) => x.equipe === e && (x.kind === 'but' || x.kind === 'arret')).length + sansTir(e)),
+    poteaux: paire((e) => s.tirs.filter((x) => x.equipe === e && x.kind === 'poteau').length),
+    corners: paire((e) => s.jeu.filter((x) => x.type === 'corner' && x.equipe === e).length),
+    // une faute est comptée à l'équipe qui la commet (le coup franc va à l'autre)
+    fautes: paire((e) => s.jeu.filter((x) => (x.type === 'faute' || x.type === 'penalty') && x.equipe === autre(e)).length),
+    horsJeu: paire((e) => s.jeu.filter((x) => x.type === 'horsjeu' && x.equipe === autre(e)).length),
+    jaunes: paire((e) => s.cartons.filter((c) => c.equipe === e && c.type === 'jaune').length),
+    rouges: paire((e) => s.cartons.filter((c) => c.equipe === e && c.type === 'rouge').length),
+    penalties: paire((e) => s.jeu.filter((x) => x.type === 'penalty' && x.equipe === e).length),
   };
 }
 

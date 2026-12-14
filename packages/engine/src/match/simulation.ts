@@ -129,7 +129,15 @@ function forceActuelle(etat: EtatJeu, e: Equipe, ids: JoueurId[]): Force {
 function choisirJoueur(etat: EtatJeu, r: Rng, e: Equipe, minute: number, poids: Record<Ligne, number>, cle: 'TIR' | 'PAS', exclure?: JoueurId): JoueurId | undefined {
   const ids = surLeTerrain(e, minute).filter((id) => id !== exclure);
   if (!ids.length) return undefined;
-  return r.choisirPondere(ids, (id) => { const j = etat.joueurs[id]; const v = j.ligne === 'G' ? j.note : (j.note + attribut(j, cle)) / 2; return poids[e.lignes[id]] * Math.pow(Math.max(30, v) / 70, 4); });
+  const w = new Map(ids.map((id) => { const j = etat.joueurs[id]; const v = j.ligne === 'G' ? j.note : (j.note + attribut(j, cle)) / 2; return [id, poids[e.lignes[id]] * Math.pow(Math.max(30, v) / 70, 4)]; }));
+  if (cle === 'TIR') {
+    // un avant-centre seul en pointe ne marque pas la moitié des buts de son équipe : part plafonnée (hors penalties)
+    const [top, wTop] = [...w].sort((a, b) => b[1] - a[1])[0];
+    const reste = [...w.values()].reduce((a, b) => a + b, 0) - wTop;
+    const plafond = (MATCH.partMaxButeur * reste) / (1 - MATCH.partMaxButeur);
+    if (wTop > plafond && reste > 0) w.set(top, plafond);
+  }
+  return r.choisirPondere(ids, (id) => w.get(id)!);
 }
 
 /** Tirs au but, avec les joueurs encore sur le terrain à l'instant `fin` (dernière minute jouée). */

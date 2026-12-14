@@ -99,7 +99,8 @@ export function connaissanceMensuelle(etat: EtatJeu): void {
   for (const c of humains) {
     for (const id of c.effectif) {
       const j = etat.joueurs[id];
-      if (j) j.connaissance[c.id] = Math.min(100, (j.connaissance[c.id] ?? 40) + 15);
+      // partir de ce que le club sait déjà : la connaissance ne recule jamais (sinon la fourchette s'élargirait)
+      if (j) j.connaissance[c.id] = Math.min(100, connaissanceDe(etat, c.id, j) + 15);
     }
   }
 }

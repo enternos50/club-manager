@@ -157,6 +157,28 @@ describe('simulation de matchs', () => {
     expect(buts.D).toBeGreaterThan(buts.G);
   });
 
+  it('un avant-centre seul en pointe, bien meilleur que ses partenaires, ne marque pas plus de ~35 % des buts dans le jeu', () => {
+    const { etat, A, B } = laboratoire(72, 72);
+    A.tactique.formation = '4-5-1';
+    const buts: Record<string, number> = {};
+    let total = 0;
+    for (let i = 0; i < 300; i++) {
+      for (const c of [A, B]) for (const id of c.effectif) Object.assign(etat.joueurs[id], { note: 72, energie: 100, forme: 0, moral: 50, blessure: null, historiqueBlessures: [], suspension: 0 });
+      for (const id of A.effectif) if (etat.joueurs[id].ligne === 'A') etat.joueurs[id].note = 92;
+      const m: Match = {
+        id: `avant-centre-${i}`, comp: 'LABO', tour: 'test', jour: etat.jour, dom: A.id, ext: B.id, neutre: false, joue: false,
+        score: null, prolongation: false, tab: null, aller: null, elimination: false, evenements: [], compos: null, notes: null, cotes: null,
+      };
+      etat.matchs[m.id] = m;
+      simulerMatch(etat, m);
+      for (const e of m.evenements) if (e.type === 'but' && !e.penalty && e.club === A.id && e.joueur) { buts[e.joueur] = (buts[e.joueur] ?? 0) + 1; total++; }
+    }
+    const meilleur = Math.max(...Object.values(buts));
+    expect(total).toBeGreaterThan(200);
+    // sans plafond : 46 %
+    expect(meilleur / total).toBeLessThan(0.39);
+  });
+
   it('un match à élimination a toujours un vainqueur (prolongation, tirs au but)', () => {
     const { jouer } = laboratoire(75, 75);
     let prolongations = 0, tab = 0;

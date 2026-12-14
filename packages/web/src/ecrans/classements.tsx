@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'preact/hooks';
-import { ChartColumn, ChevronLeft, ChevronRight, Trophy } from 'lucide-preact';
+import { Award, ChartColumn, ChevronLeft, ChevronRight, Trophy } from 'lucide-preact';
 import {
   CHAMPIONNATS, COUPES_NATIONALES, cotesChampionnat, formaterDate, libelleSaison,
   type Competition, type EtatJeu, type LigneClassement, type Zone,
@@ -37,6 +37,7 @@ export function Classements({ comp: compParam }: { comp?: string }) {
   return (
     <div class="pile">
       <a class="bouton secondaire st-lien" href={lien('stats')}><ChartColumn size={18} class="ic" /> Buteurs, entraîneurs et historique</a>
+      <a class="bouton secondaire st-lien" href={lien('ballon-dor')}><Award size={18} class="ic" /> Ballon d'Or</a>
       <div class="selecteur-comp">
         {groupes.map(([titre, ids]) => (
           <div key={titre}>

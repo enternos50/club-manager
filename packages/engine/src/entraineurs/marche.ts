@@ -174,6 +174,9 @@ export function candidatsPour(etat: EtatJeu, club: Club, coachs: Entraineur[], p
     // « pari » des petits clubs : jeune prometteur ou ancien joueur sans expérience
     if (club.reputation < 55 && (palier(e) === 'prometteur' || (e.ancienJoueur && !e.periodes.length))) v += 5;
     if (e.ancienJoueur?.dernierClub === club.id) v += 8;
+    // renouvellement : les clubs modestes tentent des visages neufs, et un coach oublié depuis longtemps perd la cote
+    if (club.reputation < 70 && !e.periodes.length) v += 3;
+    v -= Math.min(6, (joursLibre(etat, e) / 365) * 4);
     notes.push({ e, v });
   }
   return notes.sort((a, b) => b.v - a.v || comparerIds(a.e.id, b.e.id)).slice(0, 3).map((x) => x.e);

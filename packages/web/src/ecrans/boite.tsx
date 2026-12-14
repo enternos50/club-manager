@@ -7,6 +7,7 @@ import { commande, MOI, useJeu } from '../jeu/session';
 import { Buste } from '../ui/buste';
 import { couleursMaillot } from '../ui/carte-joueur';
 import { aller, lien } from '../ui/routeur';
+import { BoutonClub } from '../ui/fiche-club';
 import './boite.css';
 
 const CATEGORIES: Record<CategorieBoite, { libelle: string; icone: LucideIcon }> = {
@@ -31,6 +32,14 @@ function Avatar({ etat, m, taille }: { etat: EtatJeu; m: MessageBoite; taille: n
   return <span class={`boite-avatar cat-${m.categorie}`} style={{ width: taille, height: taille }}><I size={Math.round(taille * 0.5)} /></span>;
 }
 
+/** Clubs qui proposent quelque chose dans ce message (les anciens messages d'offre portent le nom du club). */
+function clubsDuMessage(etat: EtatJeu, m: MessageBoite): string[] {
+  const ids = m.reponses?.map((r) => r.id).filter((id) => id.startsWith('pretjeune:')).map((id) => id.slice('pretjeune:'.length)) ?? [];
+  if (ids.length) return ids.filter((id) => etat.clubs[id]);
+  const club = m.club ?? (m.categorie === 'transfert' ? Object.values(etat.clubs).find((c) => c.nom === m.expediteur)?.id : undefined);
+  return club && etat.clubs[club] ? [club] : [];
+}
+
 function Detail({ etat, m }: { etat: EtatJeu; m: MessageBoite }) {
   const cat = CATEGORIES[m.categorie];
   const choix = m.reponseChoisie ? m.reponses?.find((r) => r.id === m.reponseChoisie)?.texte : null;
@@ -45,6 +54,7 @@ function Detail({ etat, m }: { etat: EtatJeu; m: MessageBoite }) {
         </div>
       </header>
       <p class="boite-corps">{m.corps}</p>
+      {clubsDuMessage(etat, m).map((id, _i, tous) => <BoutonClub key={id} id={id} libelle={tous.length > 1 ? `Fiche : ${etat.clubs[id].court}` : undefined} />)}
       {m.lien && (
         <a class="bouton secondaire boite-lien" href={lien(m.lien)}><ExternalLink size={16} /> {m.lien === 'mercato/recruteurs' ? 'Ouvrir les recruteurs' : m.lien === 'formation' ? "Ouvrir l'académie" : m.lien.startsWith('mercato') ? 'Voir les offres' : m.lien.startsWith('joueur') ? 'Voir la fiche du joueur' : m.lien === 'effectif/fin' ? 'Voir ces joueurs' : 'Ouvrir'}</a>
       )}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Ambulance, CircleCheck, CircleDot, CircleX, Clapperboard, Goal, RefreshCw, Star } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
 import { coteAvantMatch, decrireBlessure, formaterDate, instantEvenement, libelleMinute, prochainMatch, type EtatJeu, type EvenementMatch, type Match } from '@club-manager/engine';
@@ -9,6 +9,7 @@ import { pourcent } from '../ui/aides';
 import { aller, lien } from '../ui/routeur';
 import { Match2D } from '../match2d/Match2D';
 import { Relecture } from '../match2d/Relecture';
+import { scenarioDe, statsEquipes } from '../match2d/scenario';
 import { ResultatFinale } from '../ui/finale';
 import { matchEnDirect, useSuiviDirect } from '../ui/direct-en-cours';
 
@@ -68,7 +69,7 @@ export function EcranMatch({ id, direct }: { id: string; direct: boolean }) {
           </Carte>
           {!enCours && (
             <Carte titre="Statistiques">
-              <Stats m={m} />
+              <Stats etat={e} m={m} />
             </Carte>
           )}
         </div>
@@ -150,17 +151,30 @@ function Chronologie({ etat, m, evts }: { etat: EtatJeu; m: Match; evts: Eveneme
   );
 }
 
-function Stats({ m }: { m: Match }) {
+/**
+ * Statistiques du match : comptées sur les actions jouées dans le match en 2D (le même que celui qu'on regarde),
+ * qui met en scène les buts, occasions, cartons et penalties du moteur. Sans compositions (vieux matchs) : moteur seul.
+ */
+function Stats({ etat, m }: { etat: EtatJeu; m: Match }) {
   const compte = (club: string, types: EvenementMatch['type'][]) => m.evenements.filter((ev) => ev.club === club && types.includes(ev.type)).length;
-  const lignes: [string, number, number][] = [
-    ['Occasions', compte(m.dom, ['but', 'occasion', 'arret', 'poteau']), compte(m.ext, ['but', 'occasion', 'arret', 'poteau'])],
-    ['Occasions cadrées', compte(m.dom, ['but', 'arret']), compte(m.ext, ['but', 'arret'])],
-    ['Poteaux', compte(m.dom, ['poteau']), compte(m.ext, ['poteau'])],
-  ];
-  if (m.evenements.some((ev) => ev.type === 'jaune' || ev.type === 'rouge' || ev.type === 'penalty')) {
-    lignes.push(['Cartons jaunes', compte(m.dom, ['jaune']), compte(m.ext, ['jaune'])]);
-    lignes.push(['Cartons rouges', compte(m.dom, ['rouge']), compte(m.ext, ['rouge'])]);
-    lignes.push(['Penalties obtenus', compte(m.dom, ['penalty']), compte(m.ext, ['penalty'])]);
+  const lignes: [string, number | string, number | string][] = [];
+  const st = useMemo(() => (m.compos?.dom.length && m.compos.ext.length ? statsEquipes(scenarioDe(etat, m)) : null), [m.id, m.evenements]);
+  if (st) {
+    lignes.push(['Possession', `${st.possession[0]} %`, `${st.possession[1]} %`]);
+    lignes.push(['Tirs', ...st.tirs], ['Tirs cadrés', ...st.cadres]);
+    if (st.poteaux[0] + st.poteaux[1]) lignes.push(['Poteaux', ...st.poteaux]);
+    lignes.push(['Corners', ...st.corners], ['Fautes', ...st.fautes], ['Hors-jeu', ...st.horsJeu]);
+    lignes.push(['Cartons jaunes', ...st.jaunes], ['Cartons rouges', ...st.rouges]);
+    if (st.penalties[0] + st.penalties[1]) lignes.push(['Penalties obtenus', ...st.penalties]);
+  } else {
+    lignes.push(['Occasions', compte(m.dom, ['but', 'occasion', 'arret', 'poteau']), compte(m.ext, ['but', 'occasion', 'arret', 'poteau'])]);
+    lignes.push(['Occasions cadrées', compte(m.dom, ['but', 'arret']), compte(m.ext, ['but', 'arret'])]);
+    lignes.push(['Poteaux', compte(m.dom, ['poteau']), compte(m.ext, ['poteau'])]);
+    if (m.evenements.some((ev) => ev.type === 'jaune' || ev.type === 'rouge' || ev.type === 'penalty')) {
+      lignes.push(['Cartons jaunes', compte(m.dom, ['jaune']), compte(m.ext, ['jaune'])]);
+      lignes.push(['Cartons rouges', compte(m.dom, ['rouge']), compte(m.ext, ['rouge'])]);
+      lignes.push(['Penalties obtenus', compte(m.dom, ['penalty']), compte(m.ext, ['penalty'])]);
+    }
   }
   if (m.cotes) lignes.push(['Chances avant match (%)', Math.round(m.cotes[0] * 100), Math.round(m.cotes[2] * 100)]);
   return (

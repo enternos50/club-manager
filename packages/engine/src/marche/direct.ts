@@ -9,8 +9,9 @@ import { budgetDisponible } from './offres';
 import { borner, rng } from '../rng';
 import { difficulte, difficulteClub } from '../reglages';
 import { arrondiMarche, formaterMontant } from '../util';
-import { prixDemande, rangDansEffectif, reponseClubPret, reputationAttendue, salaireDemande, salairePourAccord, utiliteOffre } from './negociation';
+import { facteursOffre, motifs, prixDemande, raisonChoix, rangDansEffectif, reponseClubPret, reputationAttendue, salaireDemande, salairePourAccord, utiliteOffre } from './negociation';
 import { boiteDossier } from '../boite';
+import { blocageRecrutement, libreDeRenom, primeManquante, salaireSansPrime } from './gardes';
 import { conclure, offreActive, passerAuJoueur, vientDeLeVendre } from './offres';
 import type { ClubId, EtatJeu, Joueur, Offre } from '../types';
 
@@ -86,7 +87,8 @@ function acheterAuClub(etat: EtatJeu, o: Offre, p: Proposition): string | null {
   const j = etat.joueurs[o.joueur];
   if (p.action === 'accepter') {
     if (o.contreMontant === null) return "Le club n'a pas encore fait de contre-proposition.";
-    if (o.contreMontant + (o.primeSignature ?? 0) > acheteur.finances.solde) return 'Fonds insuffisants.';
+    const b = blocageRecrutement(etat, { ...o, montant: o.contreMontant });
+    if (b) return b;
     o.montant = o.contreMontant;
     dire(etat, o, 'moi', `D'accord pour ${formaterMontant(o.montant)}.`);
     dire(etat, o, 'club', `Marché conclu. Vous pouvez parler à ${j.nom}.`);
@@ -95,7 +97,8 @@ function acheterAuClub(etat: EtatJeu, o: Offre, p: Proposition): string | null {
   }
   const montant = Math.round(p.montant ?? o.montant);
   if (montant < 0) return 'Montant invalide.';
-  if (montant + (o.primeSignature ?? 0) > acheteur.finances.solde) return 'Fonds insuffisants.';
+  const blocage = blocageRecrutement(etat, { ...o, montant });
+  if (blocage) return blocage;
   o.montant = montant;
   o.echanges++;
   o.decision = etat.jour + 3;
@@ -165,7 +168,10 @@ function convaincreJoueur(etat: EtatJeu, o: Offre, p: Proposition): string | nul
   const j = etat.joueurs[o.joueur];
   if (p.action === 'accepter') {
     if (o.contreSalaire === null) return "Le joueur n'a pas encore fait de demande.";
-    if (o.montant + (o.primeSignature ?? 0) > acheteur.finances.solde) return 'Fonds insuffisants.';
+    const b = blocageRecrutement(etat, { ...o, salaire: o.contreSalaire });
+    if (b) return b;
+    const manque = primeManquante(etat, { ...o, salaire: o.contreSalaire });
+    if (manque) return `Il manque encore ${formaterMontant(manque)} de prime à la signature.`;
     o.salaire = o.contreSalaire;
     dire(etat, o, 'moi', `D'accord pour ${formaterMontant(o.salaire)} par an.`);
     accordJoueur(etat, o, utiliteOffre(etat, o));
@@ -175,7 +181,8 @@ function convaincreJoueur(etat: EtatJeu, o: Offre, p: Proposition): string | nul
   const duree = p.duree ?? o.duree;
   const prime = o.type === 'pret' ? 0 : Math.max(0, Math.round(p.primeSignature ?? o.primeSignature ?? 0));
   if (salaire <= 0 || duree < 1 || duree > 5) return 'Salaire ou durée de contrat invalide.';
-  if (o.montant + prime > acheteur.finances.solde) return 'Fonds insuffisants.';
+  const blocage = blocageRecrutement(etat, { ...o, salaire, primeSignature: prime });
+  if (blocage) return blocage;
   const enReflexion = !!o.reflexion;
   const ameliore = enReflexion && salaire >= o.salaire && prime >= (o.primeSignature ?? 0) && duree === o.duree;
   const atteintSaDemande = o.contreSalaire !== null && salaire >= o.contreSalaire && duree === o.duree && prime >= (o.primeSignature ?? 0);
@@ -193,7 +200,8 @@ function convaincreJoueur(etat: EtatJeu, o: Offre, p: Proposition): string | nul
     return null;
   }
   const u = utiliteOffre(etat, o);
-  if (atteintSaDemande || u >= 0) {
+  const manque = primeManquante(etat, o);
+  if (!manque && (atteintSaDemande || u >= 0)) {
     accordJoueur(etat, o, u);
     return null;
   }
@@ -203,31 +211,46 @@ function convaincreJoueur(etat: EtatJeu, o: Offre, p: Proposition): string | nul
   if (o.type === 'pret' || u < -1) {
     o.statut = 'refusee_joueur';
     j.refusNegociationJusqua = etat.jour + 14; delete j.refusRaison;
-    dire(etat, o, 'joueur', "Désolé, ce projet ne m'intéresse pas.");
+    o.raison = raisonChoix(etat, o, false);
+    dire(etat, o, 'joueur', `Désolé, ce projet ne m'intéresse pas (${o.raison}).`);
     return null;
   }
   o.patience! -= u < -0.45 ? 2 : 1;
   if (o.patience! <= 0) {
     o.statut = 'refusee_joueur';
     j.refusNegociationJusqua = etat.jour + 14; delete j.refusRaison;
-    dire(etat, o, 'joueur', 'On ne trouvera pas d\'accord. Je préfère en rester là.');
+    o.raison = raisonChoix(etat, o, false);
+    dire(etat, o, 'joueur', `On ne trouvera pas d'accord (${o.raison}). Je préfère en rester là.`);
     return null;
   }
-  const voulu = salairePourAccord(o, u);
+  const voulu = manque ? Math.max(salaireSansPrime(etat, o), u < 0 ? salairePourAccord(o, u) : salaire) : salairePourAccord(o, u);
   o.contreSalaire = voulu;
+  if (manque) {
+    o.statut = 'contre_joueur';
+    o.raison = 'libre, il attend une prime à la signature';
+    dire(etat, o, 'joueur', `Je suis libre : il me faut une prime à la signature d'au moins ${formaterMontant((o.primeSignature ?? 0) + manque)}, ou ${formaterMontant(voulu)} par an.`);
+    return null;
+  }
   o.statut = 'contre_joueur';
-  dire(etat, o, 'joueur', u < -0.45
+  // ce qui le freine, salaire compris : la somme demandée compense le reste
+  const frein = motifs(facteursOffre(etat, o), false);
+  o.raison = frein ?? undefined;
+  const demande = u < -0.45
     ? `Franchement, c'est loin de ce que j'attends. Il me faudrait ${formaterMontant(voulu)} par an.`
-    : `C'est intéressant. À ${formaterMontant(voulu)} par an, je signe.`);
+    : `C'est intéressant. À ${formaterMontant(voulu)} par an, je signe.`;
+  dire(etat, o, 'joueur', frein ? `${demande} Ce qui me retient : ${frein}.` : demande);
   return null;
 }
 
 function accordJoueur(etat: EtatJeu, o: Offre, envie: number): void {
   o.contreSalaire = null;
   o.accordPrincipe = true;
+  o.raison = raisonChoix(etat, o, true);
   const r = rng(etat.graine, 'reflexion', o.id);
-  const retour = o.reflexion ? o.decision : echeance(etat, r.entier(2, 4));
-  const emballe = !o.reflexion && envie >= ENVIE_IMMEDIATE;
+  // un joueur libre de renom ne signe jamais sur-le-champ
+  const renom = !!etat.clubs[o.acheteur].manager && libreDeRenom(etat.joueurs[o.joueur]);
+  const retour = o.reflexion ? o.decision : renom ? etat.jour + r.entier(5, 10) : echeance(etat, r.entier(2, 4));
+  const emballe = !renom && !o.reflexion && envie >= ENVIE_IMMEDIATE;
   if (o.type === 'pret' || emballe || retour <= etat.jour) {
     dire(etat, o, 'joueur', emballe ? "C'est exactement ce que je voulais, je signe tout de suite !" : 'Ça me va, je signe !');
     conclure(etat, o);
@@ -237,11 +260,12 @@ function accordJoueur(etat: EtatJeu, o: Offre, envie: number): void {
   o.reflexion = true;
   o.statut = 'attente_joueur';
   o.decision = retour;
-  dire(etat, o, 'joueur', `Les conditions me plaisent. Laissez-moi réfléchir : je vous réponds dans ${retour - etat.jour} jour(s).`);
+  dire(etat, o, 'joueur', `Les conditions me plaisent (${o.raison}). Laissez-moi réfléchir : je vous réponds dans ${retour - etat.jour} jour(s).`);
   if (nouveau) {
     const chances = convoitise(etat.joueurs[o.joueur]);
     const tirage = r.suivant();
-    for (let i = 0; i < (tirage < chances * 0.3 ? 2 : tirage < chances ? 1 : 0); i++) ajouterConcurrent(etat, o);
+    const rivaux = tirage < chances * 0.3 ? 2 : tirage < chances ? 1 : 0;
+    for (let i = 0; i < Math.max(renom ? 1 : 0, rivaux); i++) ajouterConcurrent(etat, o);
   }
 }
 

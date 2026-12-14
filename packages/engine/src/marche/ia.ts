@@ -8,8 +8,9 @@ import { mercatoOuvert } from '../dates';
 import { dureeContrat, creerJoueurInvente, nationaliteJeune } from '../joueurs/generation';
 import { EFFECTIF } from '../reglages';
 import { borner, rng, type Rng } from '../rng';
-import { arrondiMarche, changerClubStats, estHumain, joueursDuClub } from '../util';
-import { prixDemande, rangDansEffectif, reputationAttendue, salaireDemande } from './negociation';
+import { actualite, arrondiMarche, changerClubStats, estHumain, joueursDuClub } from '../util';
+import { blocageLevee } from './gardes';
+import { prixDemande, rangDansEffectif, reputationAttendue, salaireDemande, utiliteOffre } from './negociation';
 import { budgetDisponible, conclure, deposerOffre, libererJoueur, offreActive, passerAuJoueur, proprietaire, vientDeLeVendre } from './offres';
 import { noteValeur, plafondPercu, salaireMarche } from './valeur';
 import type { Club, EtatJeu, Joueur, Ligne } from '../types';
@@ -38,6 +39,11 @@ function niveaux(etat: EtatJeu): Record<string, number> {
 
 function margeSalaire(etat: EtatJeu, club: Club): number {
   return club.finances.budgetSalarial - masseSalariale(etat, club) + 0.05 * club.finances.budgetSalarial;
+}
+
+/** L'agent est sondé avant toute offre : inutile de démarcher un joueur qui n'envisage pas de venir. */
+function ouvertAUnDepart(etat: EtatJeu, j: Joueur, club: Club, seuil: number, type: 'transfert' | 'pret' = 'transfert'): boolean {
+  return utiliteOffre(etat, { joueur: j.id, acheteur: club.id, type, salaire: salaireDemande(etat, j, club), duree: 3, tempsDeJeu: 'rotation' }) >= seuil;
 }
 
 /** Un club de l'ordinateur cherche à renforcer le poste le plus faible. */
@@ -73,6 +79,7 @@ function actionAchat(etat: EtatJeu, club: Club, idx: Index, niv: Record<string, 
     const salaire = salaireDemande(etat, j, club);
     if (salaire > marge) continue;
     if (etat.offres.some((o) => o.joueur === j.id && o.acheteur === club.id && offreActive(o))) continue;
+    if (!ouvertAUnDepart(etat, j, club, -0.25)) continue;
     const score = j.note + (j.age <= 23 ? 0.35 * (plafondPercu(j) - j.note) : 0) - 4 * (budget > 0 ? prix / budget : 0) + (j.enVente ? 2 : 0) + (!j.clubId ? 1.5 : 0) - (j.age >= 30 ? 2 : 0)
       + (j.note > pireTitulaire(ligne) ? 3 : 0);
     candidats.push({ j, score, prix });
@@ -97,6 +104,7 @@ function actionPret(etat: EtatJeu, club: Club, idx: Index, niv: Record<string, n
     const proprio = etat.clubs[j.clubId];
     if (proprio.reputation < club.reputation + 8 || j.note < niveau - 8 || j.note > niveau + 4) continue;
     if (!j.enPret && rangDansEffectif(etat, j, proprio) <= 14) continue;
+    if (!ouvertAUnDepart(etat, j, club, 0, 'pret')) continue;
     deposerOffre(etat, club.id, {
       joueur: j.id, type: 'pret', montant: 0, salaire: j.contrat?.salaire ?? 0, duree: 1, tempsDeJeu: 'titulaire',
       pret: { partSalaire: r.choisir([0.5, 0.75, 1]), optionAchat: r.chance(0.3) ? arrondiMarche(j.valeur * 1.2) : null, obligationAchat: false },
@@ -163,8 +171,9 @@ function offresPourHumains(etat: EtatJeu, niv: Record<string, number>, r: Rng): 
       const prix = j.enVente ? (j.prixVente ?? j.valeur) : j.valeur * r.reel(1.1, 1.5);
       // Les clubs visés vont de ceux un peu plus faibles à ceux que le potentiel du joueur intéresse.
       const acheteurs = clubsIA.filter((c) => !vientDeLeVendre(etat, c.id, j)
-        && (j.enPret ? Math.abs(niv[c.id] - j.note) <= 4 && c.reputation < club.reputation
-          : niv[c.id] >= j.note - 8 && niv[c.id] <= noteValeur(j) + 6 && budgetDisponible(etat, c) >= prix * 0.55));
+        && (j.enPret && !j.enVente ? Math.abs(niv[c.id] - j.note) <= 4 && c.reputation < club.reputation && ouvertAUnDepart(etat, j, c, 0, 'pret')
+          : j.enPret ? Math.abs(niv[c.id] - j.note) <= 4 && c.reputation < club.reputation
+          : niv[c.id] >= j.note - 8 && niv[c.id] <= noteValeur(j) + 6 && budgetDisponible(etat, c) >= prix * 0.55 && ouvertAUnDepart(etat, j, c, -0.45)));
       if (!acheteurs.length) continue;
       const acheteur = r.choisir(acheteurs);
       if (j.enPret && !j.enVente) {
@@ -288,7 +297,12 @@ export function nettoyerLibres(etat: EtatJeu): void {
 
 /** Décision de l'ordinateur sur une option d'achat en fin de prêt. */
 export function decisionOptionAchat(etat: EtatJeu, j: Joueur, accueil: Club): boolean {
-  if (accueil.manager) return !!j.pret?.optionLevee && accueil.finances.solde >= (j.pret?.optionAchat ?? Infinity);
+  if (accueil.manager) {
+    if (!j.pret?.optionLevee) return false;
+    const blocage = blocageLevee(etat, j);
+    if (blocage) actualite(etat, 'transfert', `Option de ${j.nom} non levée. ${blocage}`, [accueil.id], accueil.manager);
+    return !blocage;
+  }
   const niveau = forceReference(etat, accueil);
   return j.note >= niveau - 3 && accueil.finances.solde >= (j.pret?.optionAchat ?? Infinity) * 1.2;
 }

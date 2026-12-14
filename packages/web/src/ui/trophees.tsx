@@ -26,6 +26,28 @@ function etoile(x: number, y: number, r: number): string {
 interface Dessin { metal: Metal; corps: (m: string, d: [string, string, string]) => ComponentChildren }
 
 const DESSINS: Record<string, Dessin> = {
+  // Ballon d'Or (dessin du jeu) : un ballon d'or étoilé, soulevé par deux ailes de laurier
+  BDOR: {
+    metal: 'or',
+    corps: (m, d) => (
+      <>
+        {[-1, 1].map((c) => (
+          <g key={c} transform={c < 0 ? undefined : 'translate(100 0) scale(-1 1)'}>
+            <path d="M47 106 C22 96 9 70 14 40 C20 62 30 76 46 86 Z" fill={m} />
+            {[[18, 52, -28], [21, 66, -42], [29, 79, -54], [39, 89, -66]].map(([x, y, a]) => (
+              <ellipse key={y} cx={x - 5} cy={y - 4} rx="4" ry="9" fill={m} stroke={d[2]} stroke-width=".7" transform={`rotate(${a} ${x - 5} ${y - 4})`} />
+            ))}
+          </g>
+        ))}
+        <path d="M45 106 L47 76 H53 L55 106 Z" fill={m} />
+        <circle cx="50" cy="50" r="27" fill={m} />
+        <path d="M50 39 L61 47 L57 60 H43 L39 47 Z" fill={d[2]} opacity=".85" />
+        <path d="M50 39 V24 M61 47 L75 43 M57 60 L66 72 M43 60 L34 72 M39 47 L25 43" stroke={d[2]} stroke-width="1.4" fill="none" />
+        <ellipse cx="41" cy="35" rx="7" ry="4" fill="#fff" opacity=".55" transform="rotate(-35 41 35)" />
+        <path d={etoile(50, 11, 9)} fill={m} />
+      </>
+    ),
+  },
   // Ligue des champions : un globe étoilé porté par trois lames d'argent
   LDC: {
     metal: 'argent',

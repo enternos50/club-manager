@@ -68,7 +68,7 @@ export function genererJeune(etat: EtatJeu, r: Rng, club: Club, id: string): Jeu
 /** Fourchette de potentiel vue par le manager : se resserre avec la connaissance du jeune. */
 export function estimationJeune(etat: EtatJeu, y: JeuneAcademie): { min: number; max: number; connaissance: number } {
   const incertitude = 1 - y.connaissance / 100;
-  const biais = rng(etat.graine, 'biais-academie', y.id).normal(0, 4) * incertitude;
+  const biais = borner(rng(etat.graine, 'biais-academie', y.id).normal(0, 4), -7.5, 7.5) * incertitude;
   const marge = 1.5 + 9 * incertitude;
   const centre = y.plafond + biais;
   const min = Math.max(Math.round(y.note), Math.round(centre - marge));

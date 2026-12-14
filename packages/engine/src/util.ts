@@ -128,4 +128,16 @@ export function enregistrerMouvement(etat: EtatJeu, c: Club, cle: 'recettes' | '
   const t = c.finances.saison[cle];
   t[poste] = (t[poste] ?? 0) + montant;
   c.finances.solde += cle === 'recettes' ? montant : -montant;
+  if (c.manager && montant >= SEUIL_JOURNAL && !POSTES_REGULIERS.includes(poste)) {
+    const signe = cle === 'recettes' ? montant : -montant;
+    const j = (c.finances.journal ??= []);
+    j.push({ jour: etat.jour, poste, montant: Math.round(signe) });
+    if (j.length > 100) j.splice(0, j.length - 100);
+    // les primes tombent sans que le manager ait rien fait : on le prévient
+    if (cle === 'recettes' && poste.startsWith('prime')) actualite(etat, 'finance', `${formaterMontant(Math.round(montant))} en caisse : ${poste}.`, [c.id], c.manager);
+  }
 }
+
+/** Mouvements réguliers, hors du journal. */
+const POSTES_REGULIERS = ['salaires', 'droits TV', 'sponsors', 'fonctionnement', 'billetterie'];
+const SEUIL_JOURNAL = 5e5;

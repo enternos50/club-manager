@@ -320,7 +320,7 @@ function recrutement(etat: EtatJeu, manager: ManagerId, club: Club, joueurs: Jou
     `Je me permets de t'écrire pour ${j.nom}, ${j.age} ans, ${note} de note, ${situation}. Il cherche un club où jouer, et chez les ${besoin} il ferait mieux que ce que tu as.`,
   ];
   ajouterMessage(etat, {
-    manager, categorie: 'recrutement', expediteur: `Agent de ${j.nom}`, joueur: j.id, cle: `recrut:${j.id}`, lien: `joueur/${j.id}`,
+    manager, categorie: 'recrutement', expediteur: `Agent de ${j.nom}`, joueur: j.id, ...(j.clubId ? { club: j.clubId } : {}), cle: `recrut:${j.id}`, lien: `joueur/${j.id}`,
     sujet: r.choisir([`${j.nom} aimerait rejoindre ${club.court}`, `Proposition : ${j.nom} (${note})`, `${j.nom} est disponible`]),
     corps: r.choisir(textes),
     reponses: [{ id: 'conditions', texte: 'Envoie-moi ses conditions' }, { id: 'pas-interesse', texte: 'Pas intéressé' }],
@@ -337,7 +337,7 @@ export function boiteOffreRecue(etat: EtatJeu, o: Offre): void {
   const acheteur = etat.clubs[o.acheteur];
   const j = etat.joueurs[o.joueur];
   ajouterMessage(etat, {
-    manager, categorie: 'transfert', expediteur: acheteur.nom, joueur: j.id, lien: 'mercato/recues',
+    manager, categorie: 'transfert', expediteur: acheteur.nom, joueur: j.id, club: acheteur.id, lien: 'mercato/recues',
     sujet: o.type === 'pret' ? `Demande de prêt pour ${j.nom}` : `Offre pour ${j.nom}`,
     corps: o.type === 'pret'
       ? `${acheteur.nom} voudrait prendre ${j.nom} en prêt. Tu peux répondre depuis l'écran des offres reçues.`
@@ -356,11 +356,12 @@ export function boiteDossier(etat: EtatJeu, o: Offre, manager: ManagerId): void 
     : o.statut === 'refusee' || o.statut === 'refusee_joueur' || o.statut === 'expiree' ? `Dossier ${j.nom} : c'est non` : null;
   if (!sujet) return;
   const dernier = o.journal[o.journal.length - 1]?.texte ?? '';
+  const autre = vente ? o.acheteur : o.vendeur;
   ajouterMessage(etat, {
-    manager, categorie: 'transfert', expediteur: 'Cellule recrutement', joueur: j.id,
+    manager, categorie: 'transfert', expediteur: 'Cellule recrutement', joueur: j.id, ...(autre ? { club: autre } : {}),
     lien: o.statut === 'conclue' ? `joueur/${j.id}` : 'mercato/offres', sujet,
     corps: o.statut !== 'conclue' ? `${j.nom} : ${dernier}`
-      : vente ? `L'accord entre ${j.nom} et ${etat.clubs[o.acheteur].nom} est officiel.` : `${j.nom} fait désormais partie de ton effectif.`,
+      : `${vente ? `L'accord entre ${j.nom} et ${etat.clubs[o.acheteur].nom} est officiel.` : `${j.nom} fait désormais partie de ton effectif.`}${o.raison ? ` Ce qui l'a décidé : ${o.raison}.` : ''}`,
   });
 }
 
@@ -403,7 +404,7 @@ function envoyerConditions(etat: EtatJeu, manager: ManagerId, j: Joueur | undefi
   const vendeur = j.clubId ? etat.clubs[j.clubId] : null;
   const indemnite = vendeur ? `environ ${formaterMontant(prixDemande(etat, j, vendeur, club))} à payer à ${vendeur.nom}` : 'aucune indemnité, il est libre';
   ajouterMessage(etat, {
-    manager, categorie: 'recrutement', expediteur: `Agent de ${j.nom}`, joueur: j.id, lien: `joueur/${j.id}`,
+    manager, categorie: 'recrutement', expediteur: `Agent de ${j.nom}`, joueur: j.id, ...(j.clubId ? { club: j.clubId } : {}), lien: `joueur/${j.id}`,
     sujet: `Les conditions de ${j.nom}`,
     corps: `Voici ce qu'il faut : un salaire d'environ ${formaterMontant(salaireDemande(etat, j, club))} par an, et ${indemnite}. Fais ton offre depuis sa fiche.`,
   });

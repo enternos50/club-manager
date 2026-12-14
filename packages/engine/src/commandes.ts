@@ -17,6 +17,7 @@ import { discuter, type Proposition, patienceMax } from './marche/direct';
 import { connaissanceDe } from './joueurs/evolution';
 import { superviser } from './joueurs/recrutement';
 import { reponseProlongation } from './marche/negociation';
+import { blocageLevee, blocageLiberation, blocageProlongation } from './marche/gardes';
 import { deposerOffre, libererJoueur, repondreOffre, retirerOffre, type ParamsOffre } from './marche/offres';
 import { FORMATIONS } from './reglages';
 import { actualite, enregistrerMouvement, formaterMontant } from './util';
@@ -59,7 +60,7 @@ export type Commande =
   /** rappel d'un jeune de l'académie prêté (pendant un mercato) */
   | { type: 'rappelerPretJeune'; joueur: JoueurId }
   /** cérémonie de fin de saison : page atteinte */
-  | { type: 'ceremonie'; saison: number; page: number; finie: boolean };
+  | { type: 'ceremonie'; saison: number; page: number; finie: boolean; soiree?: 'ballon' };
 
 export interface ResultatCommande {
   ok: boolean;
@@ -84,7 +85,7 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
   }
   if (cmd.type === 'lireMessage') return lireMessage(etat, managerId, cmd.message) ? ok('Message lu.') : erreur('Message introuvable.');
   if (cmd.type === 'toutLire') { toutLire(etat, managerId); return ok('Tous les messages sont lus.'); }
-  if (cmd.type === 'ceremonie') return avancerCeremonie(etat, managerId, cmd.saison, cmd.page, cmd.finie) ? ok('') : erreur('Saison introuvable.');
+  if (cmd.type === 'ceremonie') return avancerCeremonie(etat, managerId, cmd.saison, cmd.page, cmd.finie, cmd.soiree) ? ok('') : erreur('Saison introuvable.');
   if (cmd.type === 'repondreMessage') {
     const m = etat.boite?.find((x) => x.id === cmd.message && x.manager === managerId);
     const pretJeune = m && man.club ? repondrePretJeune(etat, etat.clubs[man.club], m, cmd.reponse) : null;
@@ -169,6 +170,8 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       if (j.refusNegociationJusqua > etat.jour) return erreur(`${j.nom} refuse de discuter pour le moment.`);
       if (cmd.duree < 1 || cmd.duree > 5) return erreur('Durée invalide (1 à 5 saisons).');
       if (etat.saison + cmd.duree < j.contrat.fin) return erreur(`Son contrat court déjà jusqu'en ${j.contrat.fin + 1} : propose une durée au moins aussi longue.`);
+      const tropCher = blocageProlongation(etat, j, club, cmd.salaire);
+      if (tropCher) return erreur(tropCher);
       const rep = reponseProlongation(etat, j, club, cmd.salaire, cmd.duree);
       if (rep.type === 'accepte') {
         j.contrat = { ...j.contrat, salaire: Math.round(cmd.salaire), fin: etat.saison + cmd.duree };
@@ -180,7 +183,7 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
           sujet: `${j.nom} a prolongé !`,
           corps: `Heureux de continuer ici, coach. Me voilà lié au club jusqu'en ${j.contrat.fin + 1}.`,
         });
-        return ok(`${j.nom} accepte la prolongation.`, rep);
+        return ok(`${j.nom} accepte la prolongation : ${rep.raison}.`, rep);
       }
       const rompre = (raison: string): ResultatCommande => {
         j.refusNegociationJusqua = etat.jour + 14; j.refusRaison = raison;
@@ -193,7 +196,7 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       const reste = avant - (cmd.salaire < rep.salaire * 0.7 ? 2 : 1);
       if (reste <= 0) return rompre("Vos offres sont trop loin de ses attentes, il en reste là.");
       j.patienceProlongation = { jusqua: etat.jour + 14, reste };
-      return { ok: false, message: `${j.nom} demande ${formaterMontant(rep.salaire)}/an.`, donnees: { ...rep, patience: reste } };
+      return { ok: false, message: `${j.nom} demande ${formaterMontant(rep.salaire)}/an${rep.raison ? ` (${rep.raison})` : ''}.`, donnees: { ...rep, patience: reste } };
     }
     case 'mettreEnVente': {
       const j = monJoueur(cmd.joueur);
@@ -211,6 +214,8 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
     case 'liberer': {
       const j = monJoueur(cmd.joueur);
       if (!j || j.pret) return erreur('Joueur introuvable.');
+      const blocage = blocageLiberation(etat, club, j);
+      if (blocage) return erreur(blocage);
       const cout = libererJoueur(etat, club, j);
       return ok(`${j.nom} est libéré (indemnité : ${formaterMontant(cout)}).`);
     }
@@ -222,7 +227,7 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
       if (club.finances.solde < cout) return erreur('Fonds insuffisants.');
       enregistrerMouvement(etat, club, 'depenses', 'recrutement', cout);
       const conn = superviser(etat, club.id, j);
-      return ok(`Rapport du recruteur sur ${j.nom} (connaissance ${conn} %).`);
+      return ok(`Rapport du recruteur sur ${j.nom} (connaissance ${conn} %) : la fourchette se resserre, son potentiel réel ne change pas.`);
     }
     case 'programme': {
       const e = definirProgramme(club, cmd.programme);
@@ -276,6 +281,8 @@ export function appliquerCommande(etat: EtatJeu, managerId: ManagerId, cmd: Comm
     case 'leverOption': {
       const j = etat.joueurs[cmd.joueur];
       if (!j?.pret || j.clubId !== club.id || j.pret.optionAchat === null) return erreur("Pas d'option d'achat sur ce joueur.");
+      const refus = cmd.lever ? blocageLevee(etat, j) : null;
+      if (refus) return erreur(refus);
       j.pret.optionLevee = cmd.lever;
       return ok(cmd.lever ? `L'option d'achat de ${j.nom} sera levée à la fin du prêt.` : 'Option non levée.');
     }

@@ -1,0 +1,8 @@
+.confettis { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+.confettis i { position: absolute; top: -20px; width: 8px; height: 13px; border-radius: 2px; opacity: 0; animation: confetti-chute linear 2 both; }
+.confettis i:nth-child(3n) { width: 6px; height: 6px; border-radius: 50%; }
+@keyframes confetti-chute {
+  0% { transform: translateY(0) rotate(0); opacity: 1; }
+  100% { transform: translateY(105vh) rotate(720deg); opacity: .8; }
+}
+@media (prefers-reduced-motion: reduce) { .confettis { display: none; } }

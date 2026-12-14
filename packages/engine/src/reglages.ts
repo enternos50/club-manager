@@ -16,6 +16,8 @@ export const MATCH = {
   horsPoste: { voisin: 5, autre: 15, gardien: 25 },
   partPasse: 0.7,
   poidsButeur: { G: 0, D: 0.6, M: 2.5, A: 6 } as Record<Ligne, number>,
+  /** part maximale des buts de l'équipe (dans le jeu) pour un seul joueur : ~35 %, comme les meilleurs avant-centres réels */
+  partMaxButeur: 0.35,
   poidsPasseur: { G: 0.05, D: 1.5, M: 4, A: 3 } as Record<Ligne, number>,
   reussiteTab: 0.76,
   /** perte de force (points de note) par joueur exclu non remplacé */
@@ -46,9 +48,9 @@ export const TEMPS_ADDITIONNEL = {
 /** Discipline : probabilités moyennes par match (les deux équipes), calibrées sur le football réel. */
 export const DISCIPLINE = {
   /** jaunes par match, penalties exclus */
-  jaunesParMatch: 2.8,
+  jaunesParMatch: 2.3,
   /** rouges directs par match */
-  rougesDirectsParMatch: 0.06,
+  rougesDirectsParMatch: 0.05,
   penaltiesParMatch: 0.25,
   /** probabilité qu'un penalty soit marqué (à TIR et gardien moyens) */
   conversionPenalty: 0.76,
@@ -145,6 +147,19 @@ export const PRIMES_EUROPE: Record<'LDC' | 'LE' | 'LC', { participation: number;
   LDC: { participation: 18.6e6, victoire: 2.1e6, nul: 0.7e6, tours: { barrages: 1e6, huitiemes: 11e6, quarts: 12.5e6, demies: 15e6, finale: 18.5e6 }, vainqueur: 6.5e6 },
   LE: { participation: 4.3e6, victoire: 0.45e6, nul: 0.15e6, tours: { barrages: 0.3e6, huitiemes: 1.75e6, quarts: 3e6, demies: 4.5e6, finale: 7e6 }, vainqueur: 6e6 },
   LC: { participation: 3.2e6, victoire: 0.4e6, nul: 0.13e6, tours: { barrages: 0.2e6, huitiemes: 0.8e6, quarts: 1.3e6, demies: 2.5e6, finale: 4e6 }, vainqueur: 3e6 },
+};
+
+/** Garde-fous du mercato des managers humains. */
+export const MERCATO_GARDES = {
+  effectifMax: 34,
+  /** option d'achat minimale, en part de la valeur (jeunes de 23 ans et moins : ils prennent de la valeur) */
+  option: 0.9,
+  optionJeune: 1.25,
+  /** joueur libre : prime attendue à partir de cette note, plus élevée pour les stars */
+  noteRenom: 75,
+  noteStar: 80,
+  primeRenom: 0.1,
+  primeStar: 0.2,
 };
 
 export const EFFECTIF = { min: 20, max: 30, cibleIA: 25, minParLigne: { G: 2, D: 6, M: 5, A: 4 } as Record<Ligne, number> };

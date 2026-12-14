@@ -1,6 +1,6 @@
 import { ArrowUpDown, Briefcase, Building2, Crown, Flame, Hexagon, ArrowLeftRight, Ban, FileSignature, MessageSquare, BatteryLow, Coins, Hourglass, Luggage, Mail, Plane, Play, Scale, Shield, Swords, Target, Trophy, TriangleAlert, Ambulance, CircleCheck, CircleX, ChevronRight, Handshake } from 'lucide-preact';
 import {
-  enIntersaison, actionsEnAttente, actualitesPour, messagesADecider, messagesPour, coteAvantMatch, offreActive, PROGRAMMES, programmeDe, dateDe, finMercato, formaterDate, libelleSaison, mercatoOuvert, prochainMatch,
+  archiveDe, enIntersaison, actionsEnAttente, actualitesPour, messagesADecider, messagesPour, coteAvantMatch, offreActive, PROGRAMMES, programmeDe, dateDe, finMercato, formaterDate, libelleSaison, mercatoOuvert, prochainMatch,
   type EtatJeu, type Match, type MessageBoite,
 } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
@@ -14,6 +14,7 @@ import { aller, lien, useRoute } from '../ui/routeur';
 import { classementAffiche, MiniClassement } from './classements';
 import { estFinale } from '../ui/finale';
 import { Trophee } from '../ui/trophees';
+import { BoutonClub } from '../ui/fiche-club';
 
 /** Ordre d'affichage des vainqueurs dans le bilan : coupes d'Europe puis grands championnats. */
 const ORDRE_BILAN = ['LDC', 'LE', 'LC', 'L1', 'PL', 'LIGA', 'SA', 'BL'];
@@ -82,6 +83,7 @@ export function Tableau() {
             <strong>Saison terminée</strong>
             <p>Le championnat est fini : découvre le bilan de ta saison avant de passer à la suivante.</p>
             <button class="jaune" onClick={() => aller('fin-saison')}>Voir le bilan de la saison</button>
+            {!!archiveDe(e, e.saison)?.ballonDor?.nomines.length && <button class="secondaire" onClick={() => aller('ballon-dor')}>Soirée du Ballon d'Or</button>}
           </div>
         </section>
       )}
@@ -221,7 +223,7 @@ export function ouvrirEtLire(chemin: string, messages: MessageBoite[]): void {
   aller(chemin);
 }
 
-interface Alerte extends Presentation { cle: string; titre: string; ligne: string; messages: MessageBoite[] }
+interface Alerte extends Presentation { cle: string; titre: string; ligne: string; messages: MessageBoite[]; /** club qui propose */ club?: string }
 
 function alertes(e: EtatJeu): Alerte[] {
   const man = e.managers[MOI];
@@ -235,12 +237,12 @@ function alertes(e: EtatJeu): Alerte[] {
   // offres et négociations : ce qui attend une réponse
   const dossier = (joueur: string) => nonLus.filter((m) => m.categorie === 'transfert' && m.joueur === joueur && !/(a signé !|a quitté le club|c'est non)$/.test(m.sujet));
   for (const o of attente.offresRecues) {
-    res.push({ cle: o.id, Icone: Mail, ton: 'jaune', chemin: 'mercato/recues', messages: dossier(o.joueur),
+    res.push({ cle: o.id, club: o.acheteur, Icone: Mail, ton: 'jaune', chemin: 'mercato/recues', messages: dossier(o.joueur),
       titre: `${o.type === 'pret' ? 'Prêt demandé' : 'Offre'} pour ${e.joueurs[o.joueur].nom}`,
       ligne: `${e.clubs[o.acheteur].nom}${o.type === 'pret' ? '' : ` · ${montant(o.montant)}`}` });
   }
   for (const o of attente.contrePropositions) {
-    res.push({ cle: o.id, Icone: ArrowLeftRight, ton: 'jaune', chemin: 'mercato/offres', messages: dossier(o.joueur),
+    res.push({ cle: o.id, club: o.vendeur ?? undefined, Icone: ArrowLeftRight, ton: 'jaune', chemin: 'mercato/offres', messages: dossier(o.joueur),
       titre: `À toi de répondre : ${e.joueurs[o.joueur].nom}`,
       ligne: o.statut === 'contre_club' ? 'Contre-proposition du club' : 'Le joueur veut mieux' });
   }
@@ -328,16 +330,20 @@ function APasManquer({ etat }: { etat: EtatJeu }) {
             <span class="apm-boutons">
               <button class="jaune petit" onClick={() => commande({ type: 'emploi', offre: o.id, accepter: true })}>Accepter</button>
               <button class="secondaire petit" onClick={() => commande({ type: 'emploi', offre: o.id, accepter: false })}>Refuser</button>
+              <BoutonClub id={o.club} />
             </span>
           </div>
         ))}
-        {liste.map((a) => (
-          <button class={`apm-carte ton-${a.ton}`} key={a.cle} onClick={() => ouvrirEtLire(a.chemin, a.messages)}>
-            <span class="apm-icone"><a.Icone size={24} /></span>
-            <span class="apm-texte"><strong>{a.titre}</strong><span>{a.ligne}</span></span>
-            <ChevronRight size={20} class="apm-fleche" />
-          </button>
-        ))}
+        {liste.map((a) => {
+          const carte = (
+            <button class={`apm-carte ton-${a.ton}`} key={a.cle} onClick={() => ouvrirEtLire(a.chemin, a.messages)}>
+              <span class="apm-icone"><a.Icone size={24} /></span>
+              <span class="apm-texte"><strong>{a.titre}</strong><span>{a.ligne}</span></span>
+              <ChevronRight size={20} class="apm-fleche" />
+            </button>
+          );
+          return a.club ? <div class="apm-avec-club" key={a.cle}>{carte}<BoutonClub id={a.club} classe="secondaire petit" libelle="Club" /></div> : carte;
+        })}
       </div>
     </section>
   );

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { appliquerCommande, archiveDe, avancerJour, ceremonieAVoir, dateDe, mercatoDeLaSaison, mettreAJourPartie, statsDeLaSaison, type EtatJeu } from '../src/index';
+import { appliquerCommande, archiveDe, avancerJour, ceremonieAVoir, dateDe, mercatoDeLaSaison, mettreAJourPartie, palmaresBallonDor, placesBallonDor, statsDeLaSaison, type EtatJeu } from '../src/index';
 import { CHAMPIONNATS } from '../src/competitions/creation';
 import { cloner, nouvellePartie } from './aide';
 
@@ -196,5 +196,57 @@ describe('cérémonie de fin de saison', () => {
     const m = mercatoDeLaSaison(etat, a, PSG);
     expect(m.provisoire).toBe(false);
     expect(m.arrivees).toBe(a.humains[PSG].arrivees);
+  });
+});
+
+describe("Ballon d'Or", () => {
+  const derniere = () => archiveDe(etat, etat.saison - 1)!;
+
+  it('dix nommés classés, chiffres cohérents, trois par club au plus, sans doublon', () => {
+    const n = derniere().ballonDor!.nomines;
+    expect(n).toHaveLength(10);
+    expect(new Set(n.map((x) => x.joueur)).size).toBe(10);
+    for (let i = 1; i < n.length; i++) expect(n[i].points).toBeLessThanOrEqual(n[i - 1].points);
+    for (const x of n) {
+      expect(x.matchs).toBeGreaterThanOrEqual(20);
+      expect(x.note).toBeGreaterThan(6);
+      expect(derniere().joueurs[x.joueur]?.nom).toBe(x.nom);
+      expect(derniere().clubs[x.club]).toBeTruthy();
+      expect(n.filter((y) => y.club === x.club).length).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('déterministe : recalculé sur les mêmes matchs, même classement', () => {
+    const e = cloner(juin);
+    const a = archiveDe(e, e.saison)!;
+    const attendu = a.ballonDor;
+    delete a.ballonDor;
+    // sauvegarde d'avant le Ballon d'Or, rouverte en juin : il est calculé
+    mettreAJourPartie(e);
+    expect(archiveDe(e, e.saison)!.ballonDor!.nomines.map((x) => x.joueur)).toEqual(attendu!.nomines.map((x) => x.joueur));
+  });
+
+  it('pas décerné si la saison est incomplète ; les saisons passées sans Ballon d\'Or le restent', () => {
+    const e = cloner(juin);
+    delete archiveDe(e, e.saison)!.ballonDor;
+    for (const [id, m] of Object.entries(e.matchs)) if (m.comp === 'L1') delete e.matchs[id];
+    mettreAJourPartie(e);
+    expect(archiveDe(e, e.saison)!.ballonDor!.nomines).toEqual([]);
+    expect(palmaresBallonDor(e)).toEqual([]);
+
+    const passee = cloner(etat);
+    delete archiveDe(passee, passee.saison - 1)!.ballonDor;
+    mettreAJourPartie(passee);
+    expect(archiveDe(passee, passee.saison - 1)!.ballonDor).toBeUndefined();
+  });
+
+  it("palmarès, places d'un joueur et progression de la soirée, séparée de la cérémonie", () => {
+    const e = cloner(juin);
+    const vainqueur = archiveDe(e, e.saison)!.ballonDor!.nomines[0];
+    expect(palmaresBallonDor(e)[0]).toMatchObject({ saison: e.saison, vainqueur: { joueur: vainqueur.joueur } });
+    expect(placesBallonDor(e, vainqueur.joueur)).toEqual([{ saison: e.saison, rang: 1 }]);
+    expect(appliquerCommande(e, 'm1', { type: 'ceremonie', soiree: 'ballon', saison: e.saison, page: 4, finie: false }).ok).toBe(true);
+    expect(archiveDe(e, e.saison)!.ballonDorVu!.m1).toEqual({ page: 4, finie: false });
+    expect(archiveDe(e, e.saison)!.ceremonie?.m1).toBeUndefined();
   });
 });

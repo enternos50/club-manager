@@ -6,9 +6,11 @@ import { debutSaison, mercatoOuvert } from '../dates';
 import { rng } from '../rng';
 import { actualite, actualiteSiHumain, ajouterALEffectif, enregistrerMouvement, estHumain, formaterMontant, retirerDeLEffectif } from '../util';
 import { boiteDossier, boiteOffreRecue } from '../boite';
-import { reponseClubPret, reponseClubTransfert, reponseJoueur, utiliteOffre } from './negociation';
+import { avantageDe, raisonChoix, reponseClubPret, reponseClubTransfert, reponseJoueur, utiliteOffre } from './negociation';
 import { budgetTransferts, margeSalariale } from '../club/finances';
 import { traiterReflexions } from './direct';
+import { blocageRecrutement, indemniteLiberation, libreDeRenom, plancherOption, primeManquante, salaireSansPrime } from './gardes';
+import { salaireDemande } from './negociation';
 import type { Club, ClubId, EtatJeu, Joueur, Offre, StatutOffre, TempsDeJeu, TypeOffre } from '../types';
 
 export const STATUTS_ACTIFS: StatutOffre[] = ['attente_club', 'contre_club', 'attente_joueur', 'contre_joueur'];
@@ -68,10 +70,19 @@ export function deposerOffre(etat: EtatJeu, acheteurId: ClubId, p: ParamsOffre):
   if (type === 'clause' && !j.contrat?.clause) return "Ce joueur n'a pas de clause libératoire.";
   const montant = type === 'clause' ? j.contrat!.clause! : type === 'libre' ? 0 : Math.max(0, Math.round(p.montant));
   const prime = type === 'pret' ? 0 : Math.max(0, Math.round(p.primeSignature ?? 0));
-  if (montant + prime > Math.max(0, acheteur.finances.solde)) return 'Fonds insuffisants pour cette offre.';
+  if (!estHumain(etat, acheteurId) && montant + prime > Math.max(0, acheteur.finances.solde)) return 'Fonds insuffisants pour cette offre.';
   if (p.salaire <= 0 || p.duree < 1 || p.duree > 5) return 'Salaire ou durée de contrat invalide.';
   if (acheteur.effectif.length >= 34) return 'Effectif complet (34 joueurs maximum).';
   if (etat.offres.some((o) => o.joueur === j.id && o.acheteur === acheteurId && offreActive(o))) return 'Vous avez déjà une offre en cours pour ce joueur.';
+  const option = type === 'pret' ? p.pret?.optionAchat ?? null : null;
+  if (option !== null && estHumain(etat, acheteurId) && !estHumain(etat, proprietaire(j)) && option < plancherOption(j)) {
+    return `Option d'achat trop basse : le club demande au moins ${formaterMontant(plancherOption(j))}.`;
+  }
+  const blocage = blocageRecrutement(etat, {
+    id: '', joueur: j.id, acheteur: acheteurId, type, montant, salaire: Math.round(p.salaire), primeSignature: prime,
+    pret: type === 'pret' ? (p.pret ?? { partSalaire: 1, optionAchat: null, obligationAchat: false }) : null,
+  });
+  if (blocage) return blocage;
   etat.compteurs.offre += 1;
   const r = rng(etat.graine, 'offre', etat.compteurs.offre);
   const vendeur = proprietaire(j);
@@ -93,7 +104,8 @@ export function deposerOffre(etat: EtatJeu, acheteurId: ClubId, p: ParamsOffre):
       boiteOffreRecue(etat, o);
     }
   } else {
-    o.decision = etat.jour + r.entier(1, 2);
+    // un joueur libre de renom prend le temps de comparer
+    o.decision = etat.jour + (estHumain(etat, acheteurId) && libreDeRenom(j) ? r.entier(5, 10) : r.entier(1, 2));
     journal(etat, o, type === 'clause' ? `Clause libératoire de ${formaterMontant(montant)} payée : le joueur doit donner son accord.` : `Proposition de contrat envoyée au joueur libre${prime > 0 ? ` (prime à la signature : ${formaterMontant(prime)})` : ''}.`);
   }
   if (demarche) j.courtisans = { mercato, clubs: [...dejaVenus, acheteurId] };
@@ -108,21 +120,30 @@ export function repondreOffre(etat: EtatJeu, clubId: ClubId, offreId: string, re
   const r = rng(etat.graine, 'reponse', o.id, o.echanges);
   if (o.vendeur === clubId && o.statut === 'attente_club') {
     if (reponse === 'accepter') { passerAuJoueur(etat, o, r.entier(1, 2)); journal(etat, o, 'Le club vendeur accepte.'); }
-    else if (reponse === 'refuser') { o.statut = 'refusee'; journal(etat, o, 'Le club vendeur refuse.'); }
+    else if (reponse === 'refuser') { o.statut = 'refusee'; o.raison = 'le club vendeur ne veut pas le laisser partir'; journal(etat, o, 'Le club vendeur refuse.'); }
     else if (montant) { o.statut = 'contre_club'; o.contreMontant = Math.round(montant); o.decision = etat.jour + 3; o.echanges++; journal(etat, o, `Contre-proposition du vendeur : ${formaterMontant(montant)}.`); }
     return null;
   }
   if (o.acheteur === clubId) {
     if (o.statut === 'contre_club') {
+      if (reponse === 'accepter' || (reponse === 'contre' && montant)) {
+        const b = blocageRecrutement(etat, { ...o, montant: reponse === 'accepter' ? o.contreMontant! : Math.round(montant!) });
+        if (b) return b;
+      }
       if (reponse === 'accepter') { o.montant = o.contreMontant!; passerAuJoueur(etat, o, r.entier(1, 2)); journal(etat, o, 'Contre-proposition acceptée.'); }
       else if (reponse === 'refuser') { o.statut = 'retiree'; journal(etat, o, 'Négociation abandonnée.'); }
       else if (montant) {
-        if (montant > etat.clubs[clubId].finances.solde) return 'Fonds insuffisants.';
         o.montant = Math.round(montant); o.statut = 'attente_club'; o.decision = etat.jour + 1; o.echanges++; journal(etat, o, `Nouvelle offre : ${formaterMontant(montant)}.`);
       }
       return null;
     }
     if (o.statut === 'contre_joueur') {
+      if (reponse === 'accepter' || (reponse === 'contre' && salaire)) {
+        const essai = { ...o, salaire: reponse === 'accepter' ? o.contreSalaire! : Math.round(salaire!) };
+        const b = blocageRecrutement(etat, essai);
+        if (b) return b;
+        if (reponse === 'accepter' && primeManquante(etat, essai)) return 'Ce joueur libre attend aussi une prime à la signature.';
+      }
       if (reponse === 'accepter') { o.salaire = o.contreSalaire!; conclure(etat, o); }
       else if (reponse === 'refuser') { o.statut = 'retiree'; journal(etat, o, 'Négociation abandonnée.'); }
       else if (salaire) { o.salaire = Math.round(salaire); o.statut = 'attente_joueur'; o.decision = etat.jour + 1; o.echanges++; journal(etat, o, `Nouveau salaire proposé : ${formaterMontant(salaire)}/an.`); }
@@ -205,7 +226,7 @@ function decisionClub(etat: EtatJeu, offres: Offre[]): void {
       journal(etat, o, o.type === 'pret' ? `${vendeur.nom} demande que vous preniez tout le salaire.` : `${vendeur.nom} fait une contre-proposition : ${formaterMontant(rep.montant)}.`);
       if (o.type === 'pret') { o.pret!.partSalaire = 1; }
     } else {
-      o.statut = 'refusee'; journal(etat, o, `${vendeur.nom} refuse : ${rep.raison}`);
+      o.statut = 'refusee'; o.raison = `${vendeur.nom} : ${rep.raison}`; journal(etat, o, `${vendeur.nom} refuse : ${rep.raison}`);
     }
     notifierAcheteur(etat, o);
   }
@@ -221,24 +242,38 @@ function decisionJoueur(etat: EtatJeu, offres: Offre[]): void {
     const note = (x: { o: Offre; u: number }) => (x.o.accordPrincipe ? Math.max(0, x.u) : x.u);
     const [choix, ...perdants] = classees.filter((x) => note(x) >= 0).sort((a, b) => note(b) - note(a));
     for (const { o } of [...perdants, ...classees.filter((x) => note(x) < 0)]) {
-      o.statut = 'refusee_joueur'; journal(etat, o, `${j.nom} a choisi ${etat.clubs[choix.o.acheteur].nom}.`); notifierAcheteur(etat, o);
+      refuserPourUnAutre(etat, o, choix.o);
     }
     conclure(etat, choix.o);
     return;
   }
   const [premiere, ...autres] = classees;
-  for (const { o } of autres) {
-    o.statut = 'refusee_joueur'; journal(etat, o, `${j.nom} a choisi un autre club.`); notifierAcheteur(etat, o);
-  }
+  for (const { o } of autres) refuserPourUnAutre(etat, o, premiere.o);
   const o = premiere.o;
-  const rep = reponseJoueur(etat, o);
-  if (rep.type === 'accepte') conclure(etat, o);
+  let rep = reponseJoueur(etat, o);
+  if (rep.type !== 'refuse' && primeManquante(etat, o)) {
+    rep = o.echanges < 4
+      ? { type: 'contre', salaire: Math.max(salaireSansPrime(etat, o), rep.type === 'contre' ? rep.salaire : salaireDemande(etat, j, etat.clubs[o.acheteur])), raison: 'libre, il attend une prime à la signature ou un salaire plus élevé' }
+      : { type: 'refuse', raison: "libre, il n'a pas obtenu la prime attendue" };
+  }
+  o.raison = rep.raison;
+  if (rep.type === 'accepte') { journal(etat, o, `${j.nom} accepte : ${rep.raison}.`); conclure(etat, o); }
   else if (rep.type === 'contre') {
     o.statut = 'contre_joueur'; o.contreSalaire = rep.salaire; o.echanges++; o.decision = etat.jour + 3;
-    journal(etat, o, `${j.nom} demande un salaire de ${formaterMontant(rep.salaire)}/an.`);
+    journal(etat, o, `${j.nom} demande un salaire de ${formaterMontant(rep.salaire)}/an (${rep.raison}).`);
   } else {
-    o.statut = 'refusee_joueur'; journal(etat, o, `${j.nom} refuse : ${rep.raison}`);
+    o.statut = 'refusee_joueur'; journal(etat, o, `${j.nom} refuse : ${rep.raison}.`);
   }
+  notifierAcheteur(etat, o);
+}
+
+/** Le joueur part avec un autre club : on dit ce qui a fait la différence. */
+function refuserPourUnAutre(etat: EtatJeu, o: Offre, choisie: Offre): void {
+  const avantage = avantageDe(etat, choisie, o);
+  const nom = etat.clubs[choisie.acheteur].nom;
+  o.statut = 'refusee_joueur';
+  o.raison = `il a préféré ${nom}${avantage ? `, qui offre ${avantage}` : ''}`;
+  journal(etat, o, `${etat.joueurs[o.joueur].nom} a choisi ${nom}${avantage ? ` (${avantage})` : ''}.`);
   notifierAcheteur(etat, o);
 }
 
@@ -256,6 +291,17 @@ export function conclure(etat: EtatJeu, o: Offre): void {
   const acheteur = etat.clubs[o.acheteur];
   const vendeur = o.vendeur ? etat.clubs[o.vendeur] : null;
   if (o.type !== 'libre' && !mercatoOuvert(etat.jour)) { o.statut = 'expiree'; return; }
+  // dernier contrôle : la trésorerie, l'effectif ou les salaires ont pu changer depuis l'offre
+  const blocage = blocageRecrutement(etat, o, true);
+  if (blocage) {
+    o.statut = 'refusee';
+    o.raison = blocage;
+    journal(etat, o, `Signature impossible. ${blocage}`);
+    notifierAcheteur(etat, o);
+    return;
+  }
+  // à calculer avant le transfert : les raisons se lisent depuis son club actuel
+  const raisonAccord = raisonChoix(etat, o, true);
   if (o.montant > 0) {
     enregistrerMouvement(etat, acheteur, 'depenses', o.type === 'pret' ? 'prêts' : 'transferts', o.montant);
     if (vendeur) enregistrerMouvement(etat, vendeur, 'recettes', o.type === 'pret' ? 'prêts' : 'transferts', o.montant);
@@ -264,7 +310,7 @@ export function conclure(etat: EtatJeu, o: Offre): void {
   o.statut = 'conclue';
   if (o.type === 'pret') {
     const fin = debutSaison(etat.saison + 1) - 1;
-    j.pret = { clubPreteur: vendeur!.id, fin, partSalaire: o.pret!.partSalaire, optionAchat: o.pret!.optionAchat, obligationAchat: o.pret!.obligationAchat, minutesDebut: j.stats.minutes, noteDebut: j.note };
+    j.pret = { clubPreteur: vendeur!.id, fin, partSalaire: o.pret!.partSalaire, optionAchat: o.pret!.optionAchat, obligationAchat: o.pret!.obligationAchat, optionRevue: true, minutesDebut: j.stats.minutes, noteDebut: j.note };
     ajouterALEffectif(etat, j, acheteur.id);
     etat.stats.prets++;
     actualiteSiHumain(etat, 'pret', `${j.nom} est prêté par ${vendeur!.nom} à ${acheteur.nom}.`, [acheteur.id, vendeur!.id]);
@@ -285,6 +331,7 @@ export function conclure(etat: EtatJeu, o: Offre): void {
       : `${j.nom} quitte ${vendeur?.nom} pour ${acheteur.nom} (${formaterMontant(o.montant)}${o.type === 'clause' ? ', clause libératoire' : ''}).`;
     if (o.montant >= 25e6 || estHumain(etat, acheteur.id) || estHumain(etat, vendeur?.id ?? null)) actualite(etat, 'transfert', texte, [acheteur.id, ...(vendeur ? [vendeur.id] : [])]);
   }
+  o.raison ??= raisonAccord;
   journal(etat, o, 'Accord conclu !');
   notifierAcheteur(etat, o);
   if (vendeur?.manager) boiteDossier(etat, o, vendeur.manager);
@@ -307,6 +354,11 @@ export function finDesPrets(etat: EtatJeu, leverOption: (j: Joueur, accueil: Clu
       actualiteSiHumain(etat, 'transfert', `${accueil.nom} ${pret.obligationAchat ? 'achète' : 'lève l\'option d\'achat de'} ${j.nom} (${formaterMontant(pret.optionAchat!)}).`, [accueil.id, preteur.id]);
       j.arrivee = etat.jour;
       j.ancienClub = { club: preteur.id, jour: etat.jour };
+      // contrat terminé avec le prêt : l'achat en donne un nouveau, il ne repart jamais libre
+      if (!j.contrat || j.contrat.fin <= etat.saison) {
+        const salaire = Math.max(j.contrat?.salaire ?? 0, salaireDemande(etat, j, accueil));
+        j.contrat = { clause: null, primeBut: 0, ...j.contrat, salaire, fin: etat.saison + 2 };
+      }
     } else if (preteur) {
       ajouterALEffectif(etat, j, preteur.id);
       const progres = j.note - pret.noteDebut;
@@ -331,7 +383,7 @@ export function finDesContrats(etat: EtatJeu): void {
 
 /** Libération d'un joueur sous contrat (indemnité : la moitié du salaire restant). */
 export function libererJoueur(etat: EtatJeu, club: Club, j: Joueur): number {
-  const restant = j.contrat ? (j.contrat.fin - etat.saison + 1) * j.contrat.salaire * 0.5 : 0;
+  const restant = indemniteLiberation(etat, j);
   enregistrerMouvement(etat, club, 'depenses', 'indemnités', restant);
   retirerDeLEffectif(etat, j);
   j.clubId = null; j.contrat = null; j.libreDepuis = etat.jour; j.pret = null;

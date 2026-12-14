@@ -56,6 +56,8 @@ export interface Pret {
   noteDebut: number;
   /** décision du club d'accueil humain de lever l'option d'achat */
   optionLevee?: boolean;
+  /** option au moins égale au plancher (ou prêt déjà revu) */
+  optionRevue?: boolean;
   /** prêt d'un jeune du centre de formation (absent pour les prêts ordinaires) */
   academie?: { debut: number; role: RolePret; dernierSuivi?: number };
 }
@@ -193,6 +195,8 @@ export interface Finances {
   droitsTV: number; // € par an (versés chaque semaine)
   parachute: number; // € par an (après une relégation)
   saison: { recettes: Record<string, number>; depenses: Record<string, number> };
+  /** gros mouvements d'un club humain (montant négatif : dépense) ; absent dans les anciennes sauvegardes */
+  journal?: { jour: number; poste: string; montant: number }[];
 }
 
 export interface ClubCreeInfos {
@@ -395,6 +399,8 @@ export interface Offre {
   reflexion?: boolean;
   /** le joueur est d'accord sur le contrat, il compare avec les autres clubs avant de signer */
   accordPrincipe?: boolean;
+  /** pourquoi le joueur (ou le club) a accepté ou refusé, affiché au manager */
+  raison?: string;
 }
 
 export interface OffreEmploi {
@@ -456,6 +462,8 @@ export interface MessageBoite {
   reponseChoisie?: string;
   /** route de l'interface, par exemple « joueur/j123 » ou « mercato/recues » */
   lien?: string;
+  /** club auteur d'une proposition ou concerné : sa fiche s'ouvre depuis le message */
+  club?: ClubId;
   /** engagement en cours (promesse faite au joueur) */
   suite?: { type: string; jusqua?: number; donnees?: Record<string, unknown> };
   /** clé interne pour éviter les doublons (même type de message sur la même cause) */
@@ -677,7 +685,31 @@ export interface ArchiveSaison {
   humains: Record<ClubId, ClubArchive>;
   /** cérémonie de fin de saison : page atteinte par chaque manager, et s'il l'a vue jusqu'au bout */
   ceremonie?: Record<ManagerId, { page: number; finie: boolean }>;
+  /** Ballon d'Or de la saison (absent des archives d'avant son ajout ; aucun nommé : non décerné) */
+  ballonDor?: BallonDorSaison;
+  /** soirée du Ballon d'Or : étape atteinte par chaque manager */
+  ballonDorVu?: Record<ManagerId, { page: number; finie: boolean }>;
 }
+
+/** Un nommé au Ballon d'Or : ses chiffres sur tous les matchs officiels de la saison. */
+export interface NomineBallonDor {
+  joueur: JoueurId;
+  nom: string;
+  club: ClubId;
+  ligne: Ligne;
+  age: number;
+  matchs: number;
+  buts: number;
+  passes: number;
+  note: number;
+  sansButEncaisse: number;
+  /** compétitions remportées en y prenant une vraie part */
+  titres: CompId[];
+  points: number;
+}
+
+/** Les nommés, du vainqueur au dernier. */
+export interface BallonDorSaison { nomines: NomineBallonDor[] }
 
 export interface StatsGlobales {
   blessures: number;

@@ -194,7 +194,7 @@ export function ficheEstimee(etat: EtatJeu, clubId: string, j: Joueur): { noteMi
   const e = estimation(etat, clubId, j);
   const inc = 1 - e.connaissance / 100;
   const marge = Math.round(1 + 4 * inc);
-  const biais = rng(etat.graine, 'biais-note', clubId, j.id).normal(0, 2) * inc;
+  const biais = Math.max(-3, Math.min(3, rng(etat.graine, 'biais-note', clubId, j.id).normal(0, 2))) * inc;
   const c = j.note + biais;
   return { noteMin: Math.round(c - marge), noteMax: Math.round(c + marge), potMin: e.min, potMax: e.max, connaissance: e.connaissance };
 }

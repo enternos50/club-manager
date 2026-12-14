@@ -43,3 +43,7 @@ div.apm-carte { flex-wrap: wrap; }
 .avancer-bureau { display: flex; flex-direction: column; gap: .5rem; }
 .avancer-bureau > div { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
 .avancer-bureau p { margin: 0; text-align: center; color: var(--muet); font-size: .88rem; }
+
+/* carte d'offre accompagnée du bouton « fiche du club » (bouton dans un bouton interdit) */
+.apm-avec-club { display: flex; gap: .4rem; align-items: stretch; min-width: 0; }
+.apm-avec-club > .apm-carte { flex: 1; min-width: 0; }

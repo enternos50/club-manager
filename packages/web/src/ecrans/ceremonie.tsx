@@ -1,6 +1,7 @@
 /**
  * Cérémonie de fin de saison : six pages plein écran aux couleurs du club, lues dans l'archive de la saison.
  * La page atteinte est enregistrée par manager (commande « ceremonie »), pour reprendre où l'on s'était arrêté.
+ * À la première ouverture, un lever de rideau précède les pages ; la dernière mène à la soirée du Ballon d'Or.
  */
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
@@ -16,6 +17,8 @@ import { commande, MOI, useJeu } from '../jeu/session';
 import { lancerContinuer } from '../ui/continuer';
 import { aller } from '../ui/routeur';
 import { Ecusson, montant } from '../ui/commun';
+import { Trophee } from '../ui/trophees';
+import { Confettis } from '../ui/confettis';
 import './ceremonie.css';
 
 const PAGES = ['Classement', 'Bilan', 'Récompenses', 'Onze type', 'Mon club', 'Mercato'] as const;
@@ -36,22 +39,32 @@ export function Ceremonie({ archive, h }: { archive: ArchiveSaison; h: ClubArchi
   const derniere = PAGES.length - 1;
   const [page, setPage] = useState(() => Math.min(archive.ceremonie?.[MOI]?.page ?? 0, derniere));
 
+  // lever de rideau : seulement tant que ce manager n'a pas ouvert la cérémonie
+  const [rideau, setRideau] = useState(() => !archive.ceremonie?.[MOI]);
+  // sens de la transition entre deux pages
+  const [recule, setRecule] = useState(false);
+  // soirée du Ballon d'Or à suivre, si le trophée a été décerné et pas encore vu
+  const ballon = !!archive.ballonDor?.nomines.length && !archive.ballonDorVu?.[MOI]?.finie;
+
   const aller_ = (p: number) => {
     const q = Math.max(0, Math.min(derniere, p));
+    if (q !== page) setRecule(q < page);
     setPage(q);
     commande({ type: 'ceremonie', saison: archive.saison, page: q, finie: q === derniere }, true);
   };
   // la page de départ compte aussi (cérémonie ouverte directement sur la dernière page)
-  useEffect(() => { aller_(page); }, []);
+  useEffect(() => { if (!rideau) aller_(page); }, []);
+  const ouvrir = () => { setRideau(false); aller_(page); };
   useEffect(() => {
     const touche = (ev: KeyboardEvent) => {
-      if (ev.key === 'ArrowRight') aller_(page + 1);
+      if (ev.key === 'Escape') aller('tableau');
+      else if (rideau) { if (ev.key === 'ArrowRight') ouvrir(); }
+      else if (ev.key === 'ArrowRight') aller_(page + 1);
       else if (ev.key === 'ArrowLeft') aller_(page - 1);
-      else if (ev.key === 'Escape') aller('tableau');
     };
     window.addEventListener('keydown', touche);
     return () => window.removeEventListener('keydown', touche);
-  }, [page]);
+  }, [page, rideau]);
 
   const [c1, c2] = h.couleurs;
   const accent = clarte(c1) > 0.3 ? c1 : clarte(c2) > 0.3 ? c2 : '#ffffff';
@@ -65,28 +78,60 @@ export function Ceremonie({ archive, h }: { archive: ArchiveSaison; h: ClubArchi
   else if (page === 4) contenu = <PageClub a={archive} h={h} />;
   else contenu = <PageMercato etat={e} a={archive} h={h} />;
 
+  const champion = h.rang === 1;
+
+  if (rideau) {
+    return (
+      <div class="cm" style={style} role="dialog" aria-modal="true" aria-label={`Cérémonie de fin de saison ${libelleSaison(archive.saison)}`}>
+        <div class="cm-bandes" aria-hidden="true" />
+        <div class="cm-rideau">
+          <Ecusson club={h} taille={120} />
+          <small>Saison {libelleSaison(archive.saison)}</small>
+          <h1>Cérémonie de fin de saison</h1>
+          <p>{h.nom} · {h.matchs.joues} matchs, l'heure des comptes et des récompenses.</p>
+          <button class="cm-suivant gros" onClick={ouvrir}><Play size={16} class="ic" fill="currentColor" /> Ouvrir la cérémonie</button>
+          <button class="lien cm-lien" onClick={() => aller('tableau')}>Plus tard</button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div class="cm" style={style} role="dialog" aria-modal="true" aria-label={`Cérémonie de fin de saison ${libelleSaison(archive.saison)}`}>
       <div class="cm-bandes" aria-hidden="true" />
+      {champion && page === 0 && <Confettis couleurs={[c1, c2, '#f2c94c', '#ffffff']} />}
       <header class="cm-haut">
         <Ecusson club={h} taille={34} />
         <div>
           <strong>{h.nom}</strong>
-          <small>Saison {libelleSaison(archive.saison)} · {PAGES[page]}</small>
+          <small>Saison {libelleSaison(archive.saison)} · {page + 1}/{PAGES.length} · {PAGES[page]}</small>
         </div>
         <button class="icone cm-fermer" title="Revenir au bureau (la cérémonie reprendra ici)" onClick={() => aller('tableau')}><X size={22} /></button>
       </header>
 
-      <main class="cm-page" key={page}>{contenu}</main>
+      <main class={`cm-page ${recule ? 'recule' : ''}`} key={page}>
+        {contenu}
+        {page === derniere && ballon && (
+          <div class="cm-ballon">
+            <Trophee comp="BDOR" taille={54} />
+            <div>
+              <strong>La soirée du Ballon d'Or t'attend</strong>
+              <button class="lien cm-lien" disabled={occupe} onClick={() => lancerContinuer('fin-saison')}>Passer et commencer la saison suivante</button>
+            </div>
+          </div>
+        )}
+      </main>
 
       <footer class="cm-pied">
-        <button class="secondaire" disabled={page === 0} onClick={() => aller_(page - 1)}><ChevronLeft size={18} class="ic" /> Précédent</button>
+        <button class="secondaire" aria-label="Précédent" disabled={page === 0} onClick={() => aller_(page - 1)}><ChevronLeft size={18} class="ic" /> <span class="cm-prec">Précédent</span></button>
         <div class="cm-points" aria-label={`Page ${page + 1} sur ${PAGES.length}`}>
           {PAGES.map((nom, i) => <button key={nom} class={`cm-point ${i === page ? 'actif' : ''}`} title={nom} aria-label={nom} onClick={() => aller_(i)} />)}
         </div>
         {page < derniere
           ? <button class="cm-suivant" onClick={() => aller_(page + 1)}>Suivant <ChevronRight size={18} class="ic" /></button>
-          : <button class="jaune cm-suivant" disabled={occupe} onClick={() => lancerContinuer('fin-saison')}><Play size={16} class="ic" fill="currentColor" /> Saison suivante</button>}
+          : ballon
+            ? <button class="jaune cm-suivant" onClick={() => aller('ballon-dor')}>Ballon d'Or <ChevronRight size={18} class="ic" /></button>
+            : <button class="jaune cm-suivant" disabled={occupe} onClick={() => lancerContinuer('fin-saison')}><Play size={16} class="ic" fill="currentColor" /> Saison suivante</button>}
       </footer>
     </div>
   );
@@ -122,6 +167,7 @@ function PageClassement({ a, h }: { a: ArchiveSaison; h: ClubArchive }) {
   return (
     <>
       <Titre sur="Classement final">{nomComp(a, h.comp) || 'Saison terminée'}</Titre>
+      {h.rang === 1 && h.comp && <div class="cm-trophee"><Trophee comp={h.comp} taille={110} titre={`Trophée : champion de ${nomComp(a, h.comp)}`} /></div>}
       {h.rang ? (
         <div class="cm-rang">
           <strong>{rangOrdinal(h.rang)}</strong>
@@ -176,6 +222,13 @@ function PageBilan({ h }: { h: ClubArchive }) {
         <div><strong class="rouge">{m.d}</strong><span>défaites</span></div>
         <div><strong>{m.bp}–{m.bc}</strong><span>buts</span></div>
       </div>
+      {parcours.some((p) => p.titre) && (
+        <div class="cm-vitrine">
+          {parcours.filter((p) => p.titre).map((p) => (
+            <figure key={p.comp}><Trophee comp={p.comp} taille={72} /><figcaption>{p.nom}</figcaption></figure>
+          ))}
+        </div>
+      )}
       <ul class="cm-carte cm-parcours">
         {parcours.map((p) => (
           <li key={p.comp} class={p.titre ? 'or' : ''}>

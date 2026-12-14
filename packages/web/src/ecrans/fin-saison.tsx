@@ -6,6 +6,7 @@ import { useJeu, MOI } from '../jeu/session';
 import { lancerContinuer } from '../ui/continuer';
 import { aller, lien } from '../ui/routeur';
 import { Carte, Ecusson, Vide } from '../ui/commun';
+import { Trophee } from '../ui/trophees';
 import './fin-saison.css';
 
 const EUROPE = { LDC: 'Ligue des champions', LE: 'Ligue Europa', LC: 'Ligue Conférence' } as const;
@@ -22,10 +23,14 @@ export function EcranFinSaison() {
   const h = archive ? Object.values(archive.humains).find((x) => x.manager === MOI) : undefined;
   if (archive && h) return <Ceremonie key={archive.saison} archive={archive} h={h} />;
   const bilan = enIntersaison(e) ? bilanFinSaison(e, MOI) : null;
+  // sans cérémonie de club (manager sans club, club repris en route), le Ballon d'Or reste accessible
+  const ballon = enIntersaison(e) && !!archiveDe(e, e.saison)?.ballonDor?.nomines.length;
+  const lienBallon = ballon && <a class="fs-lien" href={lien('ballon-dor')}><Trophee comp="BDOR" taille={28} /> Soirée du Ballon d'Or</a>;
   if (!bilan) {
     return (
       <div class="fs-vide">
-        <Vide>La saison n'est pas encore terminée : il n'y a pas de bilan à afficher.</Vide>
+        <Vide>{enIntersaison(e) ? 'La saison est terminée : pas de bilan de club pour toi cette fois.' : "La saison n'est pas encore terminée : il n'y a pas de bilan à afficher."}</Vide>
+        {lienBallon}
         <a class="fs-lien" href={lien('tableau')}>Revenir au bureau</a>
       </div>
     );
@@ -43,6 +48,7 @@ export function EcranFinSaison() {
         <Academie b={bilan} />
       </div>
       <footer class="fs-pied">
+        {lienBallon}
         <button class="jaune gros" disabled={occupe} onClick={() => lancerContinuer('fin-saison')}>
           <Play size={18} class="ic" fill="currentColor" /> Passer à la saison suivante
         </button>

@@ -11,6 +11,7 @@ let base: EtatJeu;
 beforeAll(() => {
   base = nouvellePartie({ mode: 'solo', managers: [{ id: M, nom: 'Test', club: PSG }] });
   base.clubs[PSG].finances.solde = 1e9;
+  base.clubs[PSG].finances.budgetSalarial += 1e8; // assez de marge pour les salaires proposés plus bas
 });
 
 /** Dépose une offre pour le dernier joueur de l'OM et renvoie son identifiant. */

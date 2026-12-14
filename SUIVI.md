@@ -354,3 +354,50 @@ au doigt) · 4 fin de saison · 5 compos enregistrées · 6 mercato IA et agents
   seulement à défaut (tous les clubs). `placesDuOnze` (coût réel), `feuilleDuMatch` (onze exact du match).
   Moteur de match inchangé. Avant-match : onze exact, remplaçants des absents, hors poste, transfert du jour signalé.
   Tactique : encadré après un changement de système. Test `compo-postes.test.ts`, test long OK.
+
+## Mission globale « audit et amélioration » (2026-12-12, non commité)
+Trois sous-agents, puis vérification d'ensemble : typecheck OK, 297 tests OK (erreur vitest `onTaskUpdate` connue),
+build OK, test long 20 saisons OK. **Rien vu à l'écran.** Commit et publication seulement sur demande.
+- Match : slalom réduit (4,3 → 1,05 dribble gagné par but), fautes 11 → 15/match (21 % avec carton), « FAUTE DANGEREUSE »,
+  coups francs et penalties plus lisibles (mur, ralenti, bandeau), stats comptées sur le match 2D, part d'un buteur
+  plafonnée à 35 % (`MATCH.partMaxButeur` ; max en championnat 44 → 37). Cartons du moteur inchangés (2,9 jaunes/match).
+- Mercato : refus et acceptations selon Europe, division, âge, temps de jeu, raisons affichées ; l'IA ne démarche plus
+  les joueurs qui ne veulent pas venir ; humeur retirée une seule fois ; bouton « Fiche du club » (`ui/fiche-club.tsx`).
+- Scouting : la fourchette de potentiel ne sort plus de la précédente ; ses propres joueurs ne sont plus « oubliés ».
+- Fin de saison : lever de rideau, transitions, trophées, confettis. Ballon d'Or (`ballon-dor.ts`, `#/ballon-dor`) :
+  soirée à part après la cérémonie, 10 nommés, 3 max par club, palmarès et distinctions sur la fiche joueur.
+- À confirmer par l'utilisateur : 10 nommés (30 en vrai) ; lever de rideau avant les 6 pages ; plus d'arrêts de jeu ;
+  refus des prêts vers un club bien moins coté.
+- Limites : transferts IA en hausse (~400 en saison 1, ~1500 en saison 8) ; part d'anciens joueurs chez les coachs
+  proche de la limite du test (50 %) ; stats d'un vieux match revu recalculées avec les attributs actuels ; actions de
+  but partant souvent de sa moitié de terrain.
+
+### Suite (2026-12-14) : choix validés et vérification à l'écran
+- Validé (« tout oui ») : 10 nommés au Ballon d'Or, plus de fautes gardées, refus de prêt assouplis (un club moins coté
+  pèse 2,5 fois moins), cartons baissés (`jaunesParMatch` 2,3, `rougesDirectsParMatch` 0,05).
+- Vu à l'écran (aperçu 4173, partie générée) : import, finale, cérémonie 6 pages (375 px), soirée du Ballon d'Or
+  (375 px), bouton « Club » sur les offres, match 2D en direct. Aucune erreur console.
+- Trouvé et corrigé : en 2D, 70 à 87 % des tirs étaient cadrés (un tir libre près du but ne ratait jamais le cadre) ;
+  maintenant ~42-44 %. Parades et contres donnent un peu plus souvent un corner.
+- À surveiller : peu de fautes dans les matchs très déséquilibrés (~12), corners encore rares (1 à 3 par équipe),
+  un joueur à 55 buts toutes compétitions vu dans la partie de vérification.
+
+## Verrouillage mercato et finances (2026-12-14, non commité)
+Managers humains seulement (`marche/gardes.ts`, réglages `MERCATO_GARDES`) : trésorerie, effectif (34) et marge
+salariale contrôlés avec les engagements en cours, à l'offre, à chaque accord et à la signature ; option d'achat
+minimale 0,9 × valeur (1,25 × jusqu'à 23 ans) ; joueur libre 75+ : prime 10 % de la valeur (20 % à 80+) ou salaire
+majoré, 5 à 10 jours de réflexion, au moins un concurrent. Option levée : nouveau contrat 3 saisons. Bouton
+« Estimation : X €/an » (prolongation : vraie demande, `demandeProlongation`). Journal « Gros mouvements » (≥ 500 k€)
+et explication dans Club > Finances. 308 tests OK.
+- Trous corrigés ensuite (312 tests) : budget salarial aux prolongations et aux levées d'option (et trésorerie), libération refusée
+  si elle mettrait la trésorerie dans le rouge, options bradées des anciens prêts relevées au plancher au chargement.
+  Reste à décider : prime faible pour les vétérans (leur valeur est basse).
+
+### REPRISE (commité et publié le 2026-12-14)
+- Mission globale, verrouillage mercato et trous : codés, commités et publiés.
+- Vérifications finales (2026-12-14) : test long 20 saisons OK avec le plafond `MAX_RETRAITES_SAISON` = 28. Le plafond
+  retenait aussi des coachs de 74 ans (test court en échec) : corrigé, la limite d'âge passe avant le plafond (sans effet
+  sur le test long, sauf à dépasser 28 départs obligatoires ; non relancé). Typage OK, 312 tests OK (erreur vitest
+  `onTaskUpdate` connue, code de sortie 1), build OK.
+- Ensuite : étape « mode en ligne » (à cadrer avec l'utilisateur).
+- Question ouverte : minimum d’un an de salaire pour la prime d’un vétéran libre.

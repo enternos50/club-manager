@@ -27,9 +27,11 @@ import { EcranEntrainement } from './ecrans/entrainement';
 import { EcranAcademie } from './ecrans/academie';
 import { EcranStatistiques } from './ecrans/statistiques';
 import { EcranFinSaison } from './ecrans/fin-saison';
+import { EcranBallonDor } from './ecrans/ballon-dor';
 import { EcranAvantMatch, RetourAvantMatch } from './ecrans/avant-match';
 import { finaleAMontrer, ResultatFinaleEnAttente } from './ui/finale';
 import { matchEnDirect } from './ui/direct-en-cours';
+import { BoutonClub } from './ui/fiche-club';
 import './bureau.css';
 import './nav.css';
 
@@ -112,6 +114,7 @@ function Coque() {
     case 'entrainement': contenu = <EcranEntrainement />; break;
     case 'formation': contenu = <EcranAcademie />; break;
     case 'fin-saison': contenu = <EcranFinSaison />; break;
+    case 'ballon-dor': contenu = <EcranBallonDor saison={route.params[0]} />; break;
     case 'avant-match': contenu = <EcranAvantMatch />; break;
     case 'stats':contenu = <EcranStatistiques key={route.params[0] ?? ''} vue={route.params[0]} />; break;
     default: contenu = <Tableau />;
@@ -179,7 +182,7 @@ function Coque() {
       </main>
 
       {/* aussi sur le résultat du match, sinon les nouveautés de plusieurs matchs s’empilent */}
-      {!live && !occupe && !tuto && ecran !== 'fin-saison' && <Nouveautes />}
+      {!live && !occupe && !tuto && ecran !== 'fin-saison' && ecran !== 'ballon-dor' && <Nouveautes />}
       {tuto && <Tutoriel onFin={() => setTuto(false)} />}
       {finaleHorsDirect && <ResultatFinaleEnAttente key={finaleHorsDirect.id} etat={e} m={finaleHorsDirect} />}
 
@@ -221,12 +224,13 @@ function Nouveautes() {
         <div class="contenu apm-grille une">
           {neufs.map((m) => {
             const { Icone, ton, chemin } = presenter(m)!;
-            return (
+            const carte = (
               <button class={`apm-carte ton-${ton}`} key={m.id} onClick={() => { nouveautesVues(); ouvrirEtLire(chemin, [m]); }}>
                 <span class="apm-icone"><Icone size={24} /></span>
                 <span class="apm-texte"><strong>{m.sujet}</strong><span>{m.expediteur}</span></span>
               </button>
             );
+            return m.club ? <div class="apm-avec-club" key={m.id}>{carte}<BoutonClub id={m.club} libelle="Club" /></div> : carte;
           })}
         </div>
         <footer>

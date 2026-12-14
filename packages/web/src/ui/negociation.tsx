@@ -4,12 +4,13 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Check, ChevronRight, Handshake, Hourglass, Minus, PartyPopper, Plus, Send, TrendingUp, X, XCircle } from 'lucide-preact';
 import {
-  attributsCarte, estimation, formaterDate, mercatoOuvert, offreActive, patienceMax, resumeFinances, salaireDemande, tempsDeJeuProbable,
+  attributsCarte, demandeProlongation, engagements, estimation, formaterDate, plancherOption, primeAttendue, mercatoOuvert, offreActive, patienceMax, resumeFinances, salaireDemande, tempsDeJeuProbable,
   type Commande, type EtatJeu, type Joueur, type Offre, type TempsDeJeu, type TypeOffre,
 } from '@club-manager/engine';
 import { commande, MOI, useJeu } from '../jeu/session';
 import { Barre, Ecusson, Forme, LIGNES, Modale, montant, Onglets, postes } from './commun';
 import { CarteJoueur } from './carte-joueur';
+import { BoutonClub } from './fiche-club';
 import '../negociation.css';
 
 // ───────────────────────── Budget ─────────────────────────
@@ -17,10 +18,8 @@ import '../negociation.css';
 /** Argent encore disponible pour les transferts (solde moins les offres en cours) et marge sur les salaires. */
 export function budgets(etat: EtatJeu, clubId: string, sauf?: string) {
   const club = etat.clubs[clubId];
-  const engage = etat.offres
-    .filter((o) => o.acheteur === clubId && o.id !== sauf && offreActive(o))
-    .reduce((s, o) => s + o.montant + (o.primeSignature ?? 0), 0);
-  return { engage, transferts: club.finances.solde - engage, salaires: resumeFinances(etat, club).margeSalariale };
+  const e = engagements(etat, clubId, sauf ?? null);
+  return { engage: e.argent, transferts: club.finances.solde - e.argent, salaires: resumeFinances(etat, club).margeSalariale - e.salaires };
 }
 
 /** Les deux chiffres à surveiller ; avec `apres`, montre aussi ce qu'il restera après l'opération. */
@@ -55,9 +54,11 @@ function arrondi(x: number): number {
   return Math.round(x / p) * p;
 }
 
-function ReglageMontant({ label, valeur, changer, max, reference, pas }: {
+function ReglageMontant({ label, valeur, changer, max, reference, pas, unite = '' }: {
   label: string; valeur: number; changer: (v: number) => void; max: number;
   reference?: [string, number]; pas?: number;
+  /** ajouté après le montant du bouton de référence (« /an ») */
+  unite?: string;
 }) {
   const haut = Math.max(arrondi(max), valeur);
   const cran = Math.max(1000, arrondi(max / 300));
@@ -70,7 +71,13 @@ function ReglageMontant({ label, valeur, changer, max, reference, pas }: {
         onInput={(ev) => changer(arrondi(Number((ev.target as HTMLInputElement).value)))} />
       <div class="reglage-boutons">
         <button type="button" class="secondaire petit" onClick={moins}>{pas ? <><Minus size={14} /> {montant(pas)}</> : '−5 %'}</button>
-        {reference && <button type="button" class="secondaire petit" onClick={() => changer(arrondi(reference[1]))}>{reference[0]}</button>}
+        {reference && (
+          // la valeur exacte, pas arrondie : c'est elle qui suffit à l'interlocuteur
+          <button type="button" class={`secondaire petit reglage-reference ${valeur === reference[1] ? 'actif' : ''}`} aria-pressed={valeur === reference[1]}
+            onClick={() => changer(reference[1])}>
+            {valeur === reference[1] && <Check size={14} />} {reference[0]}{reference[1] > 0 ? ` : ${montant(reference[1])}${unite}` : ''}
+          </button>
+        )}
         <button type="button" class="secondaire petit" onClick={plus}>{pas ? <><Plus size={14} /> {montant(pas)}</> : '+5 %'}</button>
       </div>
     </div>
@@ -210,6 +217,7 @@ function Attente({ etat, o, j, clubId, signaler, fermer }: {
                 <li key={r.id}>
                   <Ecusson club={etat.clubs[r.acheteur]} taille={28} />
                   <div><strong>{etat.clubs[r.acheteur].nom}</strong><span class={classe}>{texte}</span></div>
+                  <BoutonClub id={r.acheteur} />
                 </li>
               );
             })}
@@ -248,7 +256,7 @@ function CommandesAmelioration({ etat, o, j, clubId, signaler, fini }: {
   return (
     <>
       <ReglageMontant label="Salaire par an" valeur={salaire} changer={(v) => setSalaire(Math.max(o.salaire, v))}
-        max={Math.max(demande * 3, o.salaire * 2)} reference={['Actuel', o.salaire]} />
+        max={Math.max(demande * 3, o.salaire * 2)} reference={['Actuel', o.salaire]} unite="/an" />
       <ReglageMontant label="Prime à la signature" valeur={prime} changer={(v) => setPrime(Math.max(primeActuelle, v))}
         max={Math.max(demande * 3, primeActuelle * 2, 5e5)} pas={Math.max(10_000, arrondi(demande * 0.1))} reference={['Actuelle', primeActuelle]} />
       <BandeauBudget etat={etat} clubId={clubId} sauf={o.id} apres={{ transferts: b.transferts - o.montant - prime, salaires: b.salaires - salaire }} />
@@ -369,9 +377,9 @@ export function Negociation({ joueurId, offreId, fermer }: { joueurId: string; o
       <Modale titre={titre} fermer={fermer}>
         <Fete etat={e} j={j} fermer={fermer}
           titre={vente ? `${j.nom} est ${pret ? 'prêté' : 'vendu'} !` : pret ? `${j.nom} arrive en prêt !` : `${j.nom} a signé !`}
-          detail={pret ? `Jusqu'à la fin de la saison${o!.montant ? ` · ${montant(o!.montant)}` : ''}.`
+          detail={pret ? `Jusqu'à la fin de la saison${o!.montant ? ` · ${montant(o!.montant)}` : ''}.${o!.raison ? ` Pourquoi il a dit oui : ${o!.raison}.` : ''}`
             : vente ? `${montant(o!.montant)} dans les caisses.`
-              : `${o!.montant ? `${montant(o!.montant)} · ` : ''}${montant(o!.salaire)}/an sur ${o!.duree} saison${o!.duree > 1 ? 's' : ''}.`} />
+              : `${o!.montant ? `${montant(o!.montant)} · ` : ''}${montant(o!.salaire)}/an sur ${o!.duree} saison${o!.duree > 1 ? 's' : ''}.${o!.raison ? ` Pourquoi il a dit oui : ${o!.raison}.` : ''}`} />
       </Modale>
     );
   }
@@ -388,6 +396,7 @@ export function Negociation({ joueurId, offreId, fermer }: { joueurId: string; o
           {autreClub
             ? <div class="neg-club"><Ecusson club={autreClub} taille={30} /><div><small>{vente ? 'Club acheteur' : 'Club actuel'}</small><strong>{autreClub.nom}</strong></div></div>
             : <div class="neg-club"><div><small>Joueur libre</small><strong>Aucune indemnité</strong></div></div>}
+          {autreClub && <BoutonClub id={autreClub.id} />}
           {!vente && <p class="muet">Valeur {montant(j.valeur)}</p>}
           {o?.type !== 'pret' && vente && <p class="muet">Son offre actuelle : <b>{montant(o!.montant)}</b></p>}
           {enDiscussion && !attend && !ferme && genre !== 'pret' && (
@@ -401,7 +410,7 @@ export function Negociation({ joueurId, offreId, fermer }: { joueurId: string; o
       {rate && (
         <Echec fermer={fermer}
           titre={o!.statut === 'retiree' || (vente && o!.dialogue?.at(-1)?.qui === 'moi') ? 'Discussions arrêtées' : o!.statut === 'expiree' ? 'Offre expirée' : 'Pas d\'accord'}
-          texte={o!.statut === 'refusee_joueur' ? `${j.nom} ne viendra pas.` : vente ? `${j.nom} reste chez toi.` : o!.statut === 'refusee' ? `${noms.club} garde ${j.nom}.` : undefined} />
+          texte={o!.statut === 'refusee_joueur' ? `${j.nom} ne viendra pas${o!.raison ? ` : ${o!.raison}` : ''}.` : vente ? `${j.nom} reste chez toi.` : o!.statut === 'refusee' ? `${noms.club} garde ${j.nom}.` : undefined} />
       )}
       {accordVente && (
         <div class="accord">
@@ -492,7 +501,8 @@ function CommandesClub(props: PropsCommandes) {
           <Segments label="Part du salaire payée par ton club" valeur={part} changer={setPart} choix={[[0.25, '25 %'], [0.5, '50 %'], [0.75, '75 %'], [1, '100 %']]} />
           <details class="neg-plus">
             <summary>Option d'achat</summary>
-            <ReglageMontant label="Option d'achat (0 = aucune)" valeur={option} changer={setOption} max={j.valeur * 3} reference={['Sa valeur', j.valeur]} />
+            <ReglageMontant label="Option d'achat (0 = aucune)" valeur={option} changer={setOption} max={j.valeur * 3} reference={['Minimum', plancherOption(j)]} />
+            <p class="muet petit-texte">Le club n'accepte pas d'option sous {montant(plancherOption(j))}{obligation ? ' · une obligation d\'achat est comptée dans ton argent engagé' : ''}.</p>
             {option > 0 && <label class="case"><input type="checkbox" checked={obligation} onChange={(ev) => setObligation((ev.target as HTMLInputElement).checked)} /> Obligation d'achat</label>}
           </details>
         </>
@@ -542,10 +552,12 @@ function CommandesJoueur(props: PropsCommandes) {
       {!pret && (
         <>
           <ReglageMontant label="Salaire par an" valeur={salaire} changer={setSalaire}
-            max={Math.max(demande * 3, (o?.contreSalaire ?? 0) * 1.3, 2e5)} reference={['Estimation', demande]} />
+            max={Math.max(demande * 3, (o?.contreSalaire ?? 0) * 1.3, 2e5)} reference={['Estimation', demande]} unite="/an" />
           <Segments label="Durée du contrat" valeur={duree} changer={setDuree} choix={DUREES} />
           <ReglageMontant label="Prime à la signature" valeur={prime} changer={setPrime}
-            max={Math.max(demande * 3, 5e5)} pas={Math.max(10_000, arrondi(demande * 0.1))} reference={['Aucune', 0]} />
+            max={Math.max(demande * 3, 5e5, primeAttendue(j) * 2)} pas={Math.max(10_000, arrondi(demande * 0.1), arrondi(primeAttendue(j) * 0.1))}
+            reference={primeAttendue(j) ? ['Attendue', primeAttendue(j)] : ['Aucune', 0]} />
+          {primeAttendue(j) > 0 && <p class="muet petit-texte">Joueur libre très demandé : il attend une prime d'environ {montant(primeAttendue(j))} (ou autant en salaire sur la durée), et il prendra quelques jours pour choisir.</p>}
         </>
       )}
       <BandeauBudget etat={etat} clubId={clubId} sauf={o?.id} apres={{ transferts: b.transferts - indemnite - (pret ? 0 : prime), salaires: b.salaires - charge }} />
@@ -594,11 +606,11 @@ export function Prolongation({ joueurId, fermer }: { joueurId: string; fermer: (
   const j = e.joueurs[joueurId];
   // Salaire et fin du contrat avant la discussion.
   const [ancien] = useState(() => j.contrat?.salaire ?? 0);
-  const demande = salaireDemande(e, j, club);
-  const [salaire, setSalaire] = useState(() => Math.max(ancien, demande));
   // jamais plus court que le contrat actuel
   const [minimum] = useState(() => Math.max(1, (j.contrat?.fin ?? e.saison) - e.saison));
   const [duree, setDuree] = useState(() => Math.min(5, Math.max(minimum, j.age >= 32 ? 1 : j.age >= 29 ? 2 : 3)));
+  const demande = demandeProlongation(e, j, club, duree);
+  const [salaire, setSalaire] = useState(() => Math.max(ancien, demande));
   const [repliques, setRepliques] = useState<Replique[]>([{ qui: 'joueur', texte: 'Vous vouliez parler de mon contrat ?' }]);
   const [contre, setContre] = useState<number | null>(null);
   const [fin, setFin] = useState<'signe' | 'refuse' | null>(null);
@@ -609,11 +621,12 @@ export function Prolongation({ joueurId, fermer }: { joueurId: string; fermer: (
     setSalaire(montantPropose);
     const r = commande({ type: 'prolonger', joueur: j.id, salaire: montantPropose, duree }, true);
     const d = r.donnees as { type: 'accepte' | 'contre' | 'refuse'; salaire?: number; raison?: string; patience?: number } | undefined;
+    const motif = d?.type === 'contre' && d.raison ? ` Ce qui me retient : ${d.raison}.` : '';
     if (!d) { setErreur(r.message); return; }
     setErreur(null);
     setRepliques((l) => [...l,
       { qui: 'moi', texte: `Nous te proposons ${montant(montantPropose)} par an sur ${duree} saison(s).` },
-      { qui: 'joueur', texte: d.type === 'accepte' ? 'Ça me va, je signe !' : d.type === 'contre' ? `${montantPropose < d.salaire! * 0.7 ? "On est loin du compte. " : ''}Il me faudrait ${montant(d.salaire!)} par an.${d.patience === 1 ? ' Ce sera ma dernière proposition.' : ''}` : `Non. ${d.raison ?? ''}` },
+      { qui: 'joueur', texte: d.type === 'accepte' ? 'Ça me va, je signe !' : d.type === 'contre' ? `${montantPropose < d.salaire! * 0.7 ? "On est loin du compte. " : ''}Il me faudrait ${montant(d.salaire!)} par an.${motif}${d.patience === 1 ? ' Ce sera ma dernière proposition.' : ''}` : `Non. ${d.raison ?? ''}` },
     ]);
     setContre(d.type === 'contre' ? d.salaire! : null);
     if (d.type !== 'contre') setFin(d.type === 'accepte' ? 'signe' : 'refuse');
@@ -645,7 +658,7 @@ export function Prolongation({ joueurId, fermer }: { joueurId: string; fermer: (
           <div class="neg-commandes">
             <Patience nom="du joueur" valeur={j.patienceProlongation && j.patienceProlongation.jusqua > e.jour ? j.patienceProlongation.reste : patienceMax(e)} max={patienceMax(e)} />
             <ReglageMontant label="Salaire par an" valeur={salaire} changer={setSalaire}
-              max={Math.max(demande * 3, ancien * 2, (contre ?? 0) * 1.3, 2e5)} reference={['Estimation', demande]} />
+              max={Math.max(demande * 3, ancien * 2, (contre ?? 0) * 1.3, 2e5)} reference={['Estimation', demande]} unite="/an" />
             <Segments label={`Nouveau contrat jusqu'en ${e.saison + duree + 1}`} valeur={duree} changer={setDuree} choix={DUREES.filter(([d]) => d >= minimum)} />
             <BandeauBudget etat={e} clubId={clubId} apres={{ transferts: b.transferts, salaires: b.salaires - (salaire - ancien) }} />
             <div class="neg-actions">
